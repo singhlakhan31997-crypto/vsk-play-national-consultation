@@ -1,9 +1,7 @@
-name: Render Keep-Warm Ping Bot
+name: Render Keep-Warm Ping Bot (Manual Trigger in Private Repo)
 
 on:
-  schedule:
-    # Ping every 8 minutes 24/7 so Render free instance stays awake before the 15-minute sleep threshold
-    - cron: '*/8 * * * *'
+  # Scheduled */8 cron runs free 24/7 in the public deploy repo (LakhanSingh07/vsk-play-live)
   workflow_dispatch:
 
 permissions:
