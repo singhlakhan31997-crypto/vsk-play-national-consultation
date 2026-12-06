@@ -224,7 +224,7 @@ img { max-width: 100%; display: block; }
   font-size: 22px;
 }
 .brand-logo {
-  height: 52px;
+  height: 58px;
   width: auto;
   object-fit: contain;
   filter: drop-shadow(0 3px 6px rgba(36, 48, 71, 0.14));

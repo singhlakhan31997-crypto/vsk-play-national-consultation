@@ -11,7 +11,7 @@ export function renderLanding({ content, soundEnabled }) {
     <main class="landing-wrap">
       <section class="landing-hero pop-in">
         <div>
-          <img src="/assets/vsk_play_logo.webp" class="hero-logo" alt="VSK PLAY — National Intelligence Challenge">
+          <span class="kicker-pill">🏛️ Rashtriya Vidya Samiksha Kendra</span>
           <h1>Small Steps.<br>Big Futures.</h1>
           <p>Join your mixed State/UT mascot squad for <strong>VSK Arcade Rush</strong> — scan the auditorium QR code or enter your 6-character room PIN below to begin together.</p>
           <div style="display:flex;gap:12px;flex-wrap:wrap">

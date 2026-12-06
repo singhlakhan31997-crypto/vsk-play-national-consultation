@@ -169,8 +169,7 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
         </div>
 
         <div class="led-qr-card">
-          <img src="/assets/vsk_play_logo.webp" class="qr-logo" alt="VSK PLAY">
-          <span style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--indigo)">Scan on Your Phone to Join</span>
+          <span style="font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--indigo)">📱 Scan on Your Phone to Join</span>
           <div class="led-qr-box">
             <img src="/api/${encodeURIComponent(snap.code)}/qr" alt="Join QR Code">
           </div>

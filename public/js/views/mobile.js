@@ -254,7 +254,7 @@ export function renderMobile({ snap, content, local, timeLeft, connected, soundE
       <main class="mobile-shell">
         <div class="m-hud">
           <div class="m-hud-team">
-            <img src="/assets/vsk_play_logo.webp" style="height:36px;width:auto;object-fit:contain" alt="VSK PLAY">
+            <img src="/assets/vsk_play_logo.webp" style="height:44px;width:auto;object-fit:contain" alt="VSK PLAY">
             <div class="m-hud-meta">
               <small>Room ${escapeHtml(snap.code)}</small>
             </div>
@@ -266,9 +266,6 @@ export function renderMobile({ snap, content, local, timeLeft, connected, soundE
         </div>
 
         <section class="card pop-in" style="padding:18px">
-          <div style="text-align:center;margin-bottom:10px">
-            <img src="/assets/vsk_play_logo.webp" style="height:74px;width:auto;margin:0 auto;object-fit:contain" alt="VSK PLAY">
-          </div>
           <div style="border-radius:16px;overflow:hidden;margin-bottom:14px;border:2px solid var(--line)">
             <img src="/assets/env/arrival_plaza.webp" alt="Arrival Plaza" style="aspect-ratio:2.1;width:100%;object-fit:cover">
           </div>
