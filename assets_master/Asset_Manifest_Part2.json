@@ -1,0 +1,218 @@
+{
+  "project": "VSK PLAY \u2014 Small Steps. Big Futures.",
+  "art_direction": "Direction D1 \u2014 School Companions (Locked)",
+  "part": "Part 2: Master World, 7 Environments, 8 Modular Object Kits & 6 Cinematic Keyframes",
+  "format": "WebP (web-optimized, full resolution, RGBA alpha preserved on transparent sprites)",
+  "palette": {
+    "marigold": "#FFBE45",
+    "mint": "#91D5AC",
+    "lavender": "#B5A3E8",
+    "terracotta": "#F47C68",
+    "sky_blue": "#75C7E8",
+    "pistachio": "#D5E77C",
+    "indigo": "#4057D6",
+    "deep_ink": "#243047",
+    "warm_ivory": "#FFF6E5"
+  },
+  "total_files": 22,
+  "assets": [
+    {
+      "path": "03_World/Vidya_Valley_Master_World.webp",
+      "category": "master_world",
+      "description": "Master Vidya Valley Indian education adventure world (16:9)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 277340
+    },
+    {
+      "path": "04_Environments/01_Arrival_Plaza.webp",
+      "category": "environment",
+      "description": "Round 1 \u2014 Hello, India (Arrival Plaza)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 185796
+    },
+    {
+      "path": "04_Environments/02_Discovery_Lab.webp",
+      "category": "environment",
+      "description": "Round 2 \u2014 Perception vs Reality (Discovery Lab)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 180148
+    },
+    {
+      "path": "04_Environments/03_Suryapur_Mystery.webp",
+      "category": "environment",
+      "description": "Round 3 \u2014 The Suryapur Mystery",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 243588
+    },
+    {
+      "path": "04_Environments/04_Secure_Data_Station.webp",
+      "category": "environment",
+      "description": "Round 4 \u2014 Connect & Protect (Secure Data Station)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 170312
+    },
+    {
+      "path": "04_Environments/05_Idea_Garden.webp",
+      "category": "environment",
+      "description": "Round 5 \u2014 Idea Garden (Innovation Valley)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 260616
+    },
+    {
+      "path": "04_Environments/06_Future_Park.webp",
+      "category": "environment",
+      "description": "Round 6 \u2014 Vision 90 (Future Park)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 167742
+    },
+    {
+      "path": "04_Environments/07_Grand_Finale.webp",
+      "category": "environment",
+      "description": "Round 7 \u2014 Grand Finale (Connected Vidya Valley)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 281866
+    },
+    {
+      "path": "05_Game_Objects/01_School_Kit.webp",
+      "category": "game_objects",
+      "description": "School Kit (6 modular objects)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 97822
+    },
+    {
+      "path": "05_Game_Objects/02_Mystery_Kit.webp",
+      "category": "game_objects",
+      "description": "Mystery Kit (6 modular objects)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 69742
+    },
+    {
+      "path": "05_Game_Objects/03_Data_Shield_Kit.webp",
+      "category": "game_objects",
+      "description": "Data Shield Kit (7 modular objects)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 74458
+    },
+    {
+      "path": "05_Game_Objects/04_Network_Kit.webp",
+      "category": "game_objects",
+      "description": "Network Kit (7 modular objects)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 70474
+    },
+    {
+      "path": "05_Game_Objects/05_Discovery_Kit.webp",
+      "category": "game_objects",
+      "description": "Discovery Kit (6 modular objects)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 63990
+    },
+    {
+      "path": "05_Game_Objects/06_Garden_Kit.webp",
+      "category": "game_objects",
+      "description": "Garden Kit (6 modular objects)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 70650
+    },
+    {
+      "path": "05_Game_Objects/07_Landscape_Kit.webp",
+      "category": "game_objects",
+      "description": "Landscape Kit (7 modular objects)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 73148
+    },
+    {
+      "path": "05_Game_Objects/08_Reward_Kit.webp",
+      "category": "game_objects",
+      "description": "Reward Kit (6 modular objects)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 49778
+    },
+    {
+      "path": "09_Cinematics/01_A_Quiet_World.webp",
+      "category": "cinematic_keyframe",
+      "description": "Opening Keyframe 01 \u2014 A Quiet World",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 210044
+    },
+    {
+      "path": "09_Cinematics/02_The_First_Discovery.webp",
+      "category": "cinematic_keyframe",
+      "description": "Opening Keyframe 02 \u2014 The First Discovery",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 182904
+    },
+    {
+      "path": "09_Cinematics/03_Meet_The_Friends.webp",
+      "category": "cinematic_keyframe",
+      "description": "Opening Keyframe 03 \u2014 Meet the Friends",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 277606
+    },
+    {
+      "path": "09_Cinematics/04_Connecting_Intelligence.webp",
+      "category": "cinematic_keyframe",
+      "description": "Opening Keyframe 04 \u2014 Connecting Intelligence",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 277376
+    },
+    {
+      "path": "09_Cinematics/05_The_World_Awakens.webp",
+      "category": "cinematic_keyframe",
+      "description": "Opening Keyframe 05 \u2014 The World Awakens",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 302410
+    },
+    {
+      "path": "09_Cinematics/06_Adventure_Begins.webp",
+      "category": "cinematic_keyframe",
+      "description": "Opening Keyframe 06 \u2014 Adventure Begins",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 235114
+    }
+  ]
+}

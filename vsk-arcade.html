@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VSK Arcade: Play. Protect. Connect.</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light;--bg:#f1f4fc;--card:#fff;--ink:#16213e;--mut:#5d6b8a;--line:#dde5f7;--pri:#4157e8;--mint:#17b890;--sun:#ffc43d;--coral:#ff6a5a;--sky:#46a9ff;--sh:0 5px 0 #d3dbf2;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "DM Sans",system-ui,sans-serif}
+.d,h1,h2,h3{font-family:"Bricolage Grotesque",Georgia,serif;font-weight:800;letter-spacing:-.02em;margin:0}
+.top{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;max-width:1100px;margin:auto}
+.logo{display:flex;gap:10px;align-items:center;font:800 22px "Bricolage Grotesque"}
+.pill{background:var(--card);border-radius:99px;padding:8px 16px;box-shadow:var(--sh);font-weight:700}
+main{max-width:1100px;margin:auto;padding:0 20px 40px;position:relative}
+.card{background:var(--card);border-radius:24px;padding:20px;box-shadow:var(--sh)}
+.btn{font:700 16px "DM Sans";cursor:pointer;border:0;border-radius:14px;padding:13px 20px;background:var(--pri);color:#fff;box-shadow:0 5px 0 #2b3cb3;transition:transform .1s,box-shadow .1s}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #2b3cb3}
+.btn.ghost{background:#fff;color:var(--ink);box-shadow:0 5px 0 #d3dbf2;border:2px solid var(--line)}
+.btn.sm{padding:8px 14px;font-size:14px}
+.btn:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.hero{display:grid;grid-template-columns:1fr auto;gap:20px;align-items:center;background:var(--pri);color:#fff;box-shadow:0 5px 0 #2b3cb3}
+.hero h1{font-size:clamp(30px,5vw,48px);line-height:1.05}.hero p{max-width:50ch;margin:10px 0 16px;color:#dfe5ff}
+.hero .btn{background:var(--sun);color:#3a2a00;box-shadow:0 5px 0 #c99410}
+@media(max-width:700px){.hero{grid-template-columns:1fr}.hero svg{display:none}}
+.g{display:grid;gap:16px;margin-top:16px}.g4{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.g3{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}.g2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.kpi{display:flex;align-items:center;gap:12px}.kpi b{display:block;font:800 30px/1 "Bricolage Grotesque"}.kpi small{color:var(--mut)}
+.tile{border-radius:24px;padding:20px;box-shadow:var(--sh);cursor:pointer;transition:transform .2s;position:relative}
+.tile:hover{transform:translateY(-6px) rotate(-.6deg)}
+.tile h3{font-size:24px;margin:12px 0 4px}.tile p{margin:0 0 14px;color:#3d4a6b}
+.ic{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;animation:bob 3s ease-in-out infinite}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;border-radius:5px;animation:wd 1s both}
+.rc{display:grid;grid-template-columns:70px 1fr 34px;gap:10px;align-items:center;margin:9px 0;font-size:14px}.rc.me{font-weight:700;color:var(--pri)}
+.ins{margin:8px 0;padding:10px 12px;border-radius:12px;background:#eef1ff;animation:sl .5s both;font-size:14px}
+.gh{display:flex;gap:14px;align-items:center;margin:6px 0 14px}.gh p{margin:2px 0 0;color:var(--mut)}.gh h2{font-size:28px}
+.tbar{height:12px;background:var(--line);border-radius:6px;overflow:hidden;margin-bottom:12px}.tbar i{display:block;height:100%;width:100%;background:var(--coral);border-radius:6px}
+.pile,.tray{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding:6px;min-height:60px}
+.dc,.tl{background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px 14px;font-weight:700;box-shadow:0 4px 0 #d3dbf2;cursor:grab;user-select:none;touch-action:none;max-width:230px;text-align:center;font-size:14px}
+.tl{background:var(--sun);border-color:#e7a91a;box-shadow:0 4px 0 #c99410;color:#3a2a00}
+.dc.lift,.tl.lift{cursor:grabbing;box-shadow:0 14px 24px rgba(40,60,140,.25);transform-origin:center}
+.dc.no,.tl.no{animation:wob .4s}
+.dc.pl{cursor:default;box-shadow:none;background:#fff;font-size:12px;padding:6px 10px;animation:pop .4s}
+.zones{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}
+.zone{border-radius:22px;padding:14px;min-height:190px;border:3px dashed;text-align:center}
+.zone b{font:800 20px "Bricolage Grotesque"}.zone small{display:block;color:var(--mut);margin-bottom:8px}
+.zone .in{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.zone.L{background:#ffe9e5;border-color:var(--coral)}.zone.S{background:#dcf7ee;border-color:var(--mint)}
+.fb{min-height:26px;text-align:center;color:var(--mut);margin:12px 0}
+#cv{width:100%;height:auto;background:#fff;border-radius:20px;box-shadow:var(--sh);touch-action:none;cursor:crosshair;display:block}
+.ring{position:relative;max-width:520px;aspect-ratio:1;margin:0 auto}
+.ring svg{position:absolute;inset:0;width:100%;height:100%}
+.wl{stroke:var(--mint);stroke-width:3;stroke-linecap:round;vector-effect:non-scaling-stroke;stroke-dasharray:60;stroke-dashoffset:60;animation:dr .8s forwards}
+.hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:24%;aspect-ratio:1;border-radius:50%;background:var(--pri);color:#fff;display:grid;place-content:center;text-align:center;box-shadow:0 5px 0 #2b3cb3;font-size:13px}
+.hub b{font:800 24px "Bricolage Grotesque"}.hub.full{background:var(--mint);box-shadow:0 5px 0 #0c8a6c;animation:pop .6s}
+.sk{position:absolute;transform:translate(-50%,-50%);width:31%;min-height:66px;background:#fff;border:3px dashed var(--line);border-radius:16px;padding:8px;text-align:center;font-size:12px;line-height:1.25;display:grid;place-content:center;gap:4px}
+.sk em{font:800 14px "Bricolage Grotesque";font-style:normal;color:var(--mint)}.sk.on{border:3px solid var(--mint);background:#dcf7ee;animation:pop .4s}
+.ov{position:fixed;inset:0;background:rgba(22,33,62,.45);display:grid;place-items:center;z-index:30;padding:20px}
+.ov .card{max-width:420px;text-align:center}.ov .big{font-size:44px;color:var(--pri);margin:8px 0}.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.pop{animation:pop .5s both}
+@keyframes pop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
+@keyframes bob{50%{transform:translateY(-5px) rotate(3deg)}}
+@keyframes wob{25%{transform:translateX(-8px)}50%{transform:translateX(8px)}75%{transform:translateX(-4px)}}
+@keyframes wd{from{width:0}}@keyframes sl{from{opacity:0;transform:translateX(-14px)}}
+@keyframes rg{from{stroke-dashoffset:var(--c)}}@keyframes dr{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style></head><body>
+<div class="top"><div class="logo"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#4157e8"/><path d="M17 7l8 3v6c0 5-3.5 8.5-8 10-4.500-1.500-8-5-8-10v-6z" fill="#ffc43d"/></svg>VSK Arcade</div><div class="pill">Team Blue · <span id="sc">0</span> pts</div></div>
+<main id="v"></main>
+<script>
+const $=id=>document.getElementById(id);
+const S={score:0,safe:null,gaps:null,hub:0,ins:[],pl:{a:0,b:0,c:0}};let T;
+const shuffle=a=>[...a].sort(()=>Math.random()-.5);
+function add(n,m){S.score+=n;if(m)S.ins.unshift(m);$("sc").textContent=S.score;}
+function boom(x,y){const cs=["#4157e8","#17b890","#ffc43d","#ff6a5a","#46a9ff"];for(let i=0;i<28;i++){const e=document.createElement("i");e.style.cssText=`position:fixed;left:${x}px;top:${y}px;width:9px;height:9px;border-radius:2px;background:${cs[i%5]};pointer-events:none;z-index:50`;document.body.appendChild(e);const a=Math.random()*6.28,d=70+Math.random()*150;e.animate([{transform:"translate(0,0) rotate(0)",opacity:1},{transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d+70}px) rotate(${Math.random()*720}deg)`,opacity:0}],{duration:900+Math.random()*500,easing:"cubic-bezier(.2,.8,.3,1)"}).onfinish=()=>e.remove();}}
+function drag(el,drop){let sx,sy,on=0;el.onpointerdown=e=>{if(el.dataset.lock)return;on=1;sx=e.clientX;sy=e.clientY;el.setPointerCapture(e.pointerId);el.style.transition="none";el.style.zIndex=20;el.classList.add("lift");el.classList.remove("no")};
+el.onpointermove=e=>{if(on)el.style.transform=`translate(${e.clientX-sx}px,${e.clientY-sy}px) rotate(${(e.clientX-sx)/40}deg)`};
+el.onpointerup=e=>{if(!on)return;on=0;el.classList.remove("lift");el.style.pointerEvents="none";const t=document.elementFromPoint(e.clientX,e.clientY);el.style.pointerEvents="";const ok=t&&drop(el,t.closest("[data-z]"),e);if(!ok){el.style.transition="transform .4s cubic-bezier(.3,1.6,.5,1)";el.style.transform="";void el.offsetWidth;el.classList.add("no")}el.style.zIndex=""};}
+function head(t,s){return `<div class="gh"><button class="btn ghost sm" onclick="go('h')">← Home</button><div><h2>${t}</h2><p>${s}</p></div></div>`}
+function res(t,b,p,again){$("v").insertAdjacentHTML("beforeend",`<div class="ov"><div class="card pop"><h2>${t}</h2><p>${b}</p><div class="big d">+${p} pts</div><div class="row"><button class="btn" onclick="go('${again}')">Play again</button><button class="btn ghost" onclick="go('h')">Dashboard</button></div></div></div>`)}
+function ring(p,col,txt){const c=2*Math.PI*26;return `<svg viewBox="0 0 64 64" width="64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="#e6ecfb" stroke-width="9"/><circle cx="32" cy="32" r="26" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-p)}" transform="rotate(-90 32 32)" style="--c:${c};animation:rg 1s both"/><text x="32" y="37" text-anchor="middle" font-size="14" font-weight="700" fill="#16213e">${txt}</text></svg>`}
+function go(v){clearTimeout(T);({h:home,a:gA,b:gB,c:gC})[v]();window.scrollTo(0,0);}
+function home(){const mx=Math.max(S.score,52);const tm=[["Green",38],["Orange",52],["Purple",27],["Pink",44],["Cyan",33],["Blue (you)",S.score]];
+ $("v").innerHTML=`<section class="card hero pop"><div><h1>Play. Protect. Connect.</h1><p>Three quick missions about school data. Every move scores for your team and updates the dashboard below.</p><button class="btn" onclick="go('a')">Start the first mission</button></div><svg width="170" height="130" viewBox="0 0 170 130" aria-hidden="true"><circle cx="45" cy="45" r="34" fill="#17b890"/><circle cx="110" cy="60" r="40" fill="#ffc43d"/><circle cx="70" cy="95" r="28" fill="#ff6a5a"/><path d="M45 28l16 6v10c0 10-7 17-16 20-9-3-16-10-16-20V34z" fill="#fff"/></svg></section>
+ <section class="g g4"><div class="card kpi"><div><small>Team score</small><b>${S.score}</b></div></div><div class="card kpi">${ring((S.safe||0)/100,"#17b890",S.safe==null?"–":S.safe+"%")}<div><small>Data kept safe</small></div></div><div class="card kpi">${ring((S.gaps||0)/12,"#ffc43d",S.gaps==null?"–":S.gaps)}<div><small>Gap schools found</small></div></div><div class="card kpi">${ring(S.hub/6,"#46a9ff",S.hub+"/6")}<div><small>Hub wired</small></div></div></section>
+ <section class="g g3">
+ <div class="tile" style="background:#d9f6ec" onclick="go('a')"><div class="ic" style="background:#17b890"><svg width="34" height="34" viewBox="0 0 34 34"><path d="M17 4l11 4v8c0 7-5 12-11 14-6-2-11-7-11-14V8z" fill="#fff"/></svg></div><h3>Data Shield</h3><p>Drag cards into the vault or the share box. Protect children’s data.</p><button class="btn sm">Play · 40 sec</button></div>
+ <div class="tile" style="background:#fff0c9" onclick="go('b')"><div class="ic" style="background:#ffc43d"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"><circle cx="15" cy="15" r="9"/><path d="M22 22l8 8"/></svg></div><h3>Spot the Gap</h3><p>Draw a circle around the schools the district average is hiding.</p><button class="btn sm">Play · 30 sec</button></div>
+ <div class="tile" style="background:#dcedff" onclick="go('c')"><div class="ic" style="background:#46a9ff"><svg width="34" height="34" viewBox="0 0 34 34" stroke="#fff" stroke-width="3"><path d="M17 17L6 7M17 17l11-10M17 17v13" /><circle cx="17" cy="17" r="5" fill="#fff"/><circle cx="6" cy="7" r="3" fill="#fff"/><circle cx="28" cy="7" r="3" fill="#fff"/><circle cx="17" cy="30" r="3" fill="#fff"/></svg></div><h3>Wire the Hub</h3><p>Move each A of VSK onto its socket to light up the national hub.</p><button class="btn sm">Play · 45 sec</button></div></section>
+ <section class="g g2"><div class="card"><h3>Team race</h3><p style="color:var(--mut);margin:2px 0 8px;font-size:14px">Mixed teams, not States. Rivals are simulated.</p>${tm.map(t=>`<div class="rc ${t[0].includes("you")?"me":""}"><span>${t[0]}</span><div class="bar"><i style="width:${t[1]/mx*100}%;background:${t[0].includes("you")?"var(--pri)":"#b7c2e6"}"></i></div><span>${t[1]}</span></div>`).join("")}</div>
+ <div class="card"><h3>What you learned</h3>${S.ins.slice(0,4).map(i=>`<div class="ins">${i}</div>`).join("")||`<p style="color:var(--mut)">Play a mission to unlock insights for your report.</p>`}</div></section>
+ <p style="color:var(--mut);font-size:12px;margin-top:16px">Prototype. All data, scores and rivals are fictional and illustrative, not official RVSK figures.</p>`;}
+const DA=[["Child name + Aadhaar number","L","Identifiers of children stay locked."],["Block-wise attendance %","S","Aggregated numbers are safe to share."],["Student photo with school ID","L","Photos identify a child, so they stay locked."],["District learning-gap trend","S","Trends without names can be shared."],["Teacher mobile number","L","Contact details stay locked."],["School-wise enrolment totals","S","Totals reveal no individual."],["Parent bank account","L","Financial details always stay locked."],["State-level dropout rate","S","A single rate is safe to share."]];
+function gA(){S.pl.a++;let left=8,ok=0,bad=0;
+ $("v").innerHTML=head("Data Shield","Drag each card into the right box before time runs out.")+`<div class="tbar"><i id="tb"></i></div><div class="pile">${DA.map((d,k)=>`<div class="dc" data-k="${k}">${d[0]}</div>`).join("")}</div><div class="zones"><div class="zone L" data-z="L"><b>Locked vault</b><small>Personal data</small><div class="in"></div></div><div class="zone S" data-z="S"><b>Open to share</b><small>Aggregated, no names</small><div class="in"></div></div></div><p class="fb" id="fb">Tip: anything that identifies a person stays locked.</p>`;
+ const tb=$("tb");requestAnimationFrame(()=>requestAnimationFrame(()=>{tb.style.transition="width 40s linear";tb.style.width="0"}));
+ const end=t=>{const p=Math.max(0,ok*10-bad*3);S.safe=Math.round(ok/8*100);add(p,"Personal identifiers stay locked. Only anonymised, aggregated numbers travel to VSK dashboards.");res(t?"Time’s up":"Vault secured",`You protected ${ok} of 8 cards with ${bad} wrong drop${bad==1?"":"s"}.`,p,"a")};
+ T=setTimeout(()=>end(1),40000);
+ document.querySelectorAll(".dc").forEach(c=>drag(c,(el,z,e)=>{if(!z)return false;const k=+el.dataset.k;if(z.dataset.z!=DA[k][1]){bad++;$("fb").textContent="Not that box. "+DA[k][2];return false}ok++;z.querySelector(".in").appendChild(el);el.style.transform="";el.dataset.lock=1;el.classList.add("pl");$("fb").textContent=DA[k][2];boom(e.clientX,e.clientY);if(--left==0){clearTimeout(T);setTimeout(()=>end(0),500)}return true}));}
+function gB(){S.pl.b++;const W=640,H=380;let D=[],path=[],dr=0,done=0;const cx=130+Math.random()*(W-260),cy=100+Math.random()*(H-200);
+ for(let i=0;i<12;i++){const a=Math.random()*6.28,r=Math.sqrt(Math.random())*46;D.push({x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r,c:1})}
+ while(D.length<90){const x=20+Math.random()*(W-40),y=20+Math.random()*(H-40);if(Math.hypot(x-cx,y-cy)<95)continue;D.push({x,y,c:0,low:D.length>=87})}
+ $("v").innerHTML=head("Spot the Gap","Draw a loop around the coral schools clustered below 60% attendance.")+`<canvas id="cv" width="${W}" height="${H}" aria-label="School map"></canvas><p class="fb" id="fb">Coral dots are under 60% attendance. Mint dots are healthy. Beware of lone coral dots.</p><div class="row"><button class="btn ghost sm" onclick="go('b')">New map</button></div>`;
+ const cv=$("cv"),x=cv.getContext("2d");
+ const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]};
+ const draw=()=>{x.clearRect(0,0,W,H);x.strokeStyle="#eef1fb";x.lineWidth=1;for(let i=0;i<W;i+=40){x.beginPath();x.moveTo(i,0);x.lineTo(i,H);x.stroke()}for(let j=0;j<H;j+=40){x.beginPath();x.moveTo(0,j);x.lineTo(W,j);x.stroke()}
+  D.forEach(d=>{x.beginPath();x.arc(d.x,d.y,7,0,6.3);x.fillStyle=d.c||d.low?"#ff6a5a":"#17b890";x.fill();x.lineWidth=d.hit?4:2;x.strokeStyle=d.hit?"#16213e":"#fff";x.stroke()});
+  if(path.length){x.beginPath();path.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.strokeStyle="#4157e8";x.lineWidth=5;x.lineCap="round";x.lineJoin="round";x.stroke()}};
+ cv.onpointerdown=e=>{if(done)return;dr=1;cv.setPointerCapture(e.pointerId);path=[pt(e)];D.forEach(d=>d.hit=0);draw()};
+ cv.onpointermove=e=>{if(dr){path.push(pt(e));draw()}};
+ cv.onpointerup=e=>{if(!dr)return;dr=0;if(path.length<12)return;const xs=path.map(p=>p[0]),ys=path.map(p=>p[1]),a=Math.min(...xs),b=Math.max(...xs),c=Math.min(...ys),d2=Math.max(...ys);
+  if(Math.hypot(path[0][0]-path.at(-1)[0],path[0][1]-path.at(-1)[1])>70){$("fb").textContent="Close the loop so it ends where it started.";return}
+  const ex=(a+b)/2,ey=(c+d2)/2,rx=(b-a)/2+6,ry=(d2-c)/2+6;D.forEach(q=>q.hit=((q.x-ex)/rx)**2+((q.y-ey)/ry)**2<=1);draw();
+  const got=D.filter(q=>q.hit&&q.c).length,extra=D.filter(q=>q.hit&&!q.c).length;
+  if(got>=10&&extra<=5){done=1;S.gaps=got;const p=Math.max(0,got*8-extra*3);boom(e.clientX,e.clientY);add(p,"District averages hide small clusters. Spotting them needs school-level data, not just totals.");setTimeout(()=>res("Gap found",`You circled ${got} of 12 hidden schools and ${extra} others. Average attendance there is about 48%.`,p,"b"),700)}
+  else $("fb").textContent=`You caught ${got} of 12 gap schools and ${extra} others. Try a tighter loop.`};
+ draw();}
+const A6=[["Attendance","Who showed up today?"],["Assessment","What are children really learning?"],["Administration","How are schools run day to day?"],["Accreditation","Do schools meet quality standards?"],["Adaptive Learning","Is help matched to each child’s level?"],["Responsible AI","Insights, with humans checking"]];
+const POS=[[50,11],[86,31],[86,69],[50,89],[14,69],[14,31]];
+function gC(){S.pl.c++;let n=0,bad=0;
+ $("v").innerHTML=head("Wire the Hub","Move each tile onto the question it answers to connect the national hub.")+`<div class="ring"><svg viewBox="0 0 100 100" id="wr" preserveAspectRatio="none" aria-hidden="true"></svg><div class="hub" id="hub"><b>VSK</b><small id="hn">0 of 6</small></div>${A6.map((a,k)=>`<div class="sk" data-z="${k}" style="left:${POS[k][0]}%;top:${POS[k][1]}%"><span>${a[1]}</span><em></em></div>`).join("")}</div><div class="tray">${shuffle([0,1,2,3,4,5]).map(k=>`<div class="tl" data-k="${k}">${A6[k][0]}</div>`).join("")}</div><p class="fb" id="fb">Tip: each A answers one question about a school.</p>`;
+ document.querySelectorAll(".tl").forEach(t=>drag(t,(el,z,e)=>{const k=+el.dataset.k;if(!z||+z.dataset.z!=k){bad++;$("fb").textContent="That tile does not answer this question.";return false}
+  z.classList.add("on");z.querySelector("em").textContent=A6[k][0];el.remove();$("wr").insertAdjacentHTML("beforeend",`<line class="wl" x1="50" y1="50" x2="${POS[k][0]}" y2="${POS[k][1]}"/>`);n++;$("hn").textContent=n+" of 6";boom(e.clientX,e.clientY);
+  if(n==6){S.hub=6;$("hub").classList.add("full");const p=Math.max(0,60-bad*4);add(p,"Six data streams together give one picture of each child’s schooling.");setTimeout(()=>res("National hub connected","All six data streams are wired together.",p,"c"),900)}return true}));}
+home();
+</script></body></html>

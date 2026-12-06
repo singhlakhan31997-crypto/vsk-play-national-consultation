@@ -1,0 +1,355 @@
+{
+  "states": [
+    "Andaman and Nicobar Islands",
+    "Andhra Pradesh",
+    "Arunachal Pradesh",
+    "Assam",
+    "Bihar",
+    "Chandigarh",
+    "Chhattisgarh",
+    "Dadra and Nagar Haveli and Daman and Diu",
+    "Delhi",
+    "Goa",
+    "Gujarat",
+    "Haryana",
+    "Himachal Pradesh",
+    "Jammu and Kashmir",
+    "Jharkhand",
+    "Karnataka",
+    "Kerala",
+    "Ladakh",
+    "Lakshadweep",
+    "Madhya Pradesh",
+    "Maharashtra",
+    "Manipur",
+    "Meghalaya",
+    "Mizoram",
+    "Nagaland",
+    "Odisha",
+    "Puducherry",
+    "Punjab",
+    "Rajasthan",
+    "Sikkim",
+    "Tamil Nadu",
+    "Telangana",
+    "Tripura",
+    "Uttar Pradesh",
+    "Uttarakhand",
+    "West Bengal"
+  ],
+  "roles": [
+    "Secretary",
+    "SPD",
+    "Nodal Officer",
+    "MIS/Technical",
+    "Other"
+  ],
+  "rounds": [
+    "Hello, India!",
+    "Perception vs Reality",
+    "The Suryapur Mystery",
+    "Connect & Protect",
+    "Idea Garden",
+    "Vision 90",
+    "The Grand Finale"
+  ],
+  "areas": [
+    "Attendance",
+    "Assessment",
+    "Administration",
+    "Accreditation",
+    "Adaptive Learning"
+  ],
+  "topics": [
+    "Attendance",
+    "Assessment",
+    "Administration",
+    "Accreditation",
+    "Adaptive Learning",
+    "AI",
+    "Data integration",
+    "Data quality",
+    "Data protection",
+    "Capacity building"
+  ],
+  "questions": [
+    [
+      "How many States/UTs have implemented Attendance?",
+      34,
+      "Count implementation against the 36 States/UTs."
+    ],
+    [
+      "How many have integrated Assessment with RVSK?",
+      12,
+      "Implementation in 33 jurisdictions and integration in 12 measure different milestones."
+    ],
+    [
+      "How many have integrated Administration?",
+      25,
+      "A live national connection is a separate milestone from local implementation."
+    ],
+    [
+      "How many have implemented Accreditation?",
+      20,
+      "The provisional snapshot lists five integrations."
+    ],
+    [
+      "How many have implemented Adaptive Learning?",
+      16,
+      "API initiation is a status. It does not give a completed integration count."
+    ]
+  ],
+  "cases": [
+    [
+      "The Suryapur Mystery",
+      "A district with 92% attendance reports only 41% maths proficiency. Where would you start?",
+      [
+        "Compare cluster results and verify local barriers",
+        "Roll out district-wide teacher recruitment",
+        "Attribute the gap to transport alone"
+      ],
+      [
+        "Same reporting day: 20 remote schools, 2,000 enrolled, 1,120 present (56%).",
+        "60 urban schools: 11,760/12,000 present (98%). Other 20 schools: 5,520/6,000 present (92%).",
+        "Same cohort, term assessment: 460/2,000 remote, 5,880/12,000 urban and 1,860/6,000 other learners proficient.",
+        "98 of 100 scheduled teacher posts filled. Transport interruptions are anecdotal."
+      ],
+      "Compare schools and verify access barriers. An association cannot establish a cause."
+    ],
+    [
+      "The Vanishing Attendance",
+      "Attendance falls sharply on a reporting screen.",
+      [
+        "Mark all missing returns absent",
+        "Check calendar and reporting status",
+        "Send a district-wide student notice"
+      ],
+      [
+        "50 schools expected. 10 had scheduled holidays.",
+        "32 of the 40 open schools uploaded; eight are pending.",
+        "A red cell means no return. It contains no attendance count."
+      ],
+      "Reporting coverage is 32/40 = 80% of open schools. Pending returns cannot establish absence."
+    ],
+    [
+      "The Duplicate School",
+      "A register suddenly gains ten campuses.",
+      [
+        "Open ten inspection visits",
+        "Accept the larger total",
+        "Reconcile stable school identifiers"
+      ],
+      [
+        "110 rows contain 100 distinct school IDs.",
+        "Ten renamed schools have both old and new labels.",
+        "A new dashboard was released yesterday."
+      ],
+      "Count stable identifiers after verifying aliases. A label change does not create a school."
+    ],
+    [
+      "The Perfect Dashboard",
+      "A chart shows full reporting coverage.",
+      [
+        "Check freshness against the reporting window",
+        "Publish the headline",
+        "Count every populated cell as current"
+      ],
+      [
+        "All 80 school tiles contain a value.",
+        "Only 56 values were updated this week.",
+        "The other 24 values carry last month’s timestamp."
+      ],
+      "Current coverage is 56/80 = 70%. A populated tile can be stale."
+    ],
+    [
+      "The Missing Teachers",
+      "A roster shows 15 gaps in a training week.",
+      [
+        "Assume unauthorised absence",
+        "Reconcile duty status first",
+        "Deduct pay from the roster alone"
+      ],
+      [
+        "100 teachers scheduled; 85 clocked in.",
+        "Ten approved training orders match missing staff.",
+        "Five records still need verification."
+      ],
+      "Resolve approved duties and investigate five unknowns before any consequence."
+    ],
+    [
+      "The Learning Puzzle",
+      "A district mean masks a skill gap.",
+      [
+        "Use one worksheet for everyone",
+        "Rank schools by enrolment",
+        "Examine skill-level assessment results"
+      ],
+      [
+        "100 pupils attempted both tasks.",
+        "80 solved addition; 40 solved division.",
+        "Overall task accuracy is 120/200."
+      ],
+      "The 60% overall result hides a 40-point skill gap. Check prerequisites before grouping support."
+    ],
+    [
+      "The AI Alert",
+      "A model flags a school as unusually quiet.",
+      [
+        "Verify the data feed and speak with staff",
+        "Publish a risk label",
+        "Assume students stopped attending"
+      ],
+      [
+        "20 scheduled returns; four recorded.",
+        "The gateway was offline for 16 intervals.",
+        "No independent attendance observation is available."
+      ],
+      "An alert is a prompt to verify a feed, not proof of student behaviour."
+    ],
+    [
+      "The Open Data Door",
+      "A public chart has a filter for a very small cohort.",
+      [
+        "Publish because names are removed",
+        "Review disclosure risk and combine groups",
+        "Add a unique identifier"
+      ],
+      [
+        "40 learners form the district aggregate.",
+        "A school and age filter isolates two learners.",
+        "One learner’s status is already known locally."
+      ],
+      "Removing names alone is insufficient. Review filtering and suppression before release."
+    ],
+    [
+      "The Connected State",
+      "A new connection doubles one programme count.",
+      [
+        "Celebrate doubled enrolment",
+        "Delete the old platform",
+        "Reconcile overlapping source records"
+      ],
+      [
+        "Source A has 600 records and source B has 500.",
+        "200 verified records occur in both sources.",
+        "Both sources cover the same reference week."
+      ],
+      "The verified union is 600 + 500 − 200 = 900. Document linkage and scope."
+    ]
+  ],
+  "keys": [
+    0,
+    1,
+    2,
+    0,
+    1,
+    2,
+    0,
+    1,
+    2
+  ],
+  "packets": [
+    [
+      "Student name and ID",
+      "Restricted",
+      "Direct identifiers require an authorised purpose."
+    ],
+    [
+      "Identifiable school photo",
+      "Restricted",
+      "A recognisable face can identify a child."
+    ],
+    [
+      "Parent telephone number",
+      "Restricted",
+      "Limit access to authorised contact staff."
+    ],
+    [
+      "Bank details for a benefit",
+      "Restricted",
+      "Restrict financial records to the payment workflow."
+    ],
+    [
+      "Cleared district attendance for internal analysts",
+      "Authorised analytics",
+      "The audience and reporting purpose have been approved."
+    ],
+    [
+      "A two-child breakdown",
+      "Review",
+      "A filter may identify a child even after removing names."
+    ],
+    [
+      "School enrolment by a rare condition",
+      "Review",
+      "Small categories need disclosure review."
+    ],
+    [
+      "Approved district learning trend for the analysis team",
+      "Authorised analytics",
+      "Use within the approved audience and scope."
+    ]
+  ],
+  "wire": [
+    "Who attended?",
+    "What skills need support?",
+    "Where are posts vacant?",
+    "Which standards are met?",
+    "Which practice fits the learner?"
+  ],
+  "checks": [
+    "Collection",
+    "Validation",
+    "Standardisation",
+    "Authorisation",
+    "Secure integration",
+    "Analytics"
+  ],
+  "ai": [
+    [
+      "Spot unusual gaps in incoming returns",
+      "AI assist"
+    ],
+    [
+      "Verify the reason for an alert",
+      "Human review"
+    ],
+    [
+      "Approve a consequential student intervention",
+      "Human review"
+    ],
+    [
+      "Flag missing fields for inspection",
+      "AI assist"
+    ],
+    [
+      "Review possible bias before acting",
+      "Human review"
+    ]
+  ],
+  "source": "Organiser-supplied provisional RVSK figures",
+  "date": "",
+  "figures": [
+    [
+      34,
+      34
+    ],
+    [
+      33,
+      12
+    ],
+    [
+      33,
+      25
+    ],
+    [
+      20,
+      5
+    ],
+    [
+      16,
+      null
+    ]
+  ],
+  "approved": false
+}

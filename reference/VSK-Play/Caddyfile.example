@@ -1,0 +1,4 @@
+# Replace with the organiser-provisioned public or venue hostname.
+valley.example.org {
+    reverse_proxy 127.0.0.1:8080
+}

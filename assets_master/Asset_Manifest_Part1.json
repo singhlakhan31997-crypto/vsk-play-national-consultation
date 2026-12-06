@@ -1,0 +1,227 @@
+{
+  "project": "VSK PLAY \u2014 Small Steps. Big Futures.",
+  "art_direction": "Direction D1 \u2014 School Companions (Locked)",
+  "part": "Part 1: Art Direction, Characters, Expressions, Sprite Sheets, Stickers & UI Icons",
+  "format": "WebP (web-optimized, full resolution, RGBA alpha preserved on transparent sprites)",
+  "palette": {
+    "marigold": "#FFBE45",
+    "mint": "#91D5AC",
+    "lavender": "#B5A3E8",
+    "terracotta": "#F47C68",
+    "sky_blue": "#75C7E8",
+    "pistachio": "#D5E77C",
+    "indigo": "#4057D6",
+    "deep_ink": "#243047",
+    "warm_ivory": "#FFF6E5"
+  },
+  "total_files": 23,
+  "assets": [
+    {
+      "path": "01_Art_Direction/D1_School_Companions_Locked_Master.webp",
+      "category": "art_direction",
+      "description": "Locked Direction D1 School Companions master reference",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 72120
+    },
+    {
+      "path": "02_Characters/Master_Character_Turnaround_Sheet.webp",
+      "category": "character_model_sheet",
+      "description": "4-view turnaround model sheet for all 6 mascots",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 128184
+    },
+    {
+      "path": "02_Characters/Attu/attu_idle.webp",
+      "category": "character_transparent",
+      "description": "Attu 1024x1024 genuine transparent RGBA idle PNG",
+      "width": 1024,
+      "height": 1024,
+      "has_alpha": true,
+      "bytes": 63870
+    },
+    {
+      "path": "02_Characters/Attu/attu_expressions_8.webp",
+      "category": "character_expressions",
+      "description": "Attu 8 full-body expression poses (4x2 grid)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 102138
+    },
+    {
+      "path": "02_Characters/Assi/assi_idle.webp",
+      "category": "character_transparent",
+      "description": "Assi 1024x1024 genuine transparent RGBA idle PNG",
+      "width": 1024,
+      "height": 1024,
+      "has_alpha": true,
+      "bytes": 38424
+    },
+    {
+      "path": "02_Characters/Assi/assi_expressions_8.webp",
+      "category": "character_expressions",
+      "description": "Assi 8 full-body expression poses (4x2 grid)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 86210
+    },
+    {
+      "path": "02_Characters/Admi/admi_idle.webp",
+      "category": "character_transparent",
+      "description": "Admi 1024x1024 genuine transparent RGBA idle PNG",
+      "width": 1024,
+      "height": 1024,
+      "has_alpha": true,
+      "bytes": 43284
+    },
+    {
+      "path": "02_Characters/Admi/admi_expressions_8.webp",
+      "category": "character_expressions",
+      "description": "Admi 8 full-body expression poses (4x2 grid)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 73556
+    },
+    {
+      "path": "02_Characters/Accu/accu_idle.webp",
+      "category": "character_transparent",
+      "description": "Accu 1024x1024 genuine transparent RGBA idle PNG",
+      "width": 1024,
+      "height": 1024,
+      "has_alpha": true,
+      "bytes": 44866
+    },
+    {
+      "path": "02_Characters/Accu/accu_expressions_8.webp",
+      "category": "character_expressions",
+      "description": "Accu 8 full-body expression poses (4x2 grid)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 74410
+    },
+    {
+      "path": "02_Characters/Adap/adap_idle.webp",
+      "category": "character_transparent",
+      "description": "Adap 1024x1024 genuine transparent RGBA idle PNG",
+      "width": 1024,
+      "height": 1024,
+      "has_alpha": true,
+      "bytes": 53468
+    },
+    {
+      "path": "02_Characters/Adap/adap_expressions_8.webp",
+      "category": "character_expressions",
+      "description": "Adap 8 full-body expression poses (4x2 grid)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 92590
+    },
+    {
+      "path": "02_Characters/Aivi/aivi_idle.webp",
+      "category": "character_transparent",
+      "description": "Aivi 1024x1024 genuine transparent RGBA idle PNG",
+      "width": 1024,
+      "height": 1024,
+      "has_alpha": true,
+      "bytes": 46674
+    },
+    {
+      "path": "02_Characters/Aivi/aivi_expressions_8.webp",
+      "category": "character_expressions",
+      "description": "Aivi 8 full-body expression poses (4x2 grid)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 70248
+    },
+    {
+      "path": "06_Stickers/VSK_PLAY_Reaction_Stickers_24.webp",
+      "category": "stickers",
+      "description": "24 custom reaction stickers (6x4 grid)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 150816
+    },
+    {
+      "path": "07_UI_Icons/UI_Icons_Color_40.webp",
+      "category": "ui_icons",
+      "description": "40 colourful custom UI icons (8x5 grid)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 134592
+    },
+    {
+      "path": "07_UI_Icons/UI_Icons_Monochrome_40.webp",
+      "category": "ui_icons",
+      "description": "40 monochrome deep-ink UI icons (8x5 grid)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 67070
+    },
+    {
+      "path": "08_Sprite_Sheets/attu_walk_8f.webp",
+      "category": "sprite_sheet",
+      "description": "Attu 8-frame looping walk cycle (4x2 grid)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 84258
+    },
+    {
+      "path": "08_Sprite_Sheets/assi_idle_8f.webp",
+      "category": "sprite_sheet",
+      "description": "Assi 8-frame looping idle cycle (4x2 grid)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 73674
+    },
+    {
+      "path": "08_Sprite_Sheets/admi_wave_8f.webp",
+      "category": "sprite_sheet",
+      "description": "Admi 8-frame looping wave cycle (4x2 grid)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 64890
+    },
+    {
+      "path": "08_Sprite_Sheets/accu_celebrate_8f.webp",
+      "category": "sprite_sheet",
+      "description": "Accu 8-frame looping celebration cycle (4x2 grid)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 74444
+    },
+    {
+      "path": "08_Sprite_Sheets/adap_jump_8f.webp",
+      "category": "sprite_sheet",
+      "description": "Adap 8-frame looping jump & flutter cycle (4x2 grid)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 80232
+    },
+    {
+      "path": "08_Sprite_Sheets/aivi_float_8f.webp",
+      "category": "sprite_sheet",
+      "description": "Aivi 8-frame looping float cycle (4x2 grid)",
+      "width": 1376,
+      "height": 768,
+      "has_alpha": false,
+      "bytes": 62520
+    }
+  ]
+}
