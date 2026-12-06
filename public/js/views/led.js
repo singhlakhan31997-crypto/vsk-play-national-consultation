@@ -3,8 +3,107 @@ import { escapeHtml } from '../fx.js';
 
 /**
  * 2. Auditorium LED Presentation (`view=led`).
- * High-contrast 16:9 theatrical display built for distant auditorium legibility.
+ * Showcases live Lobby QR + Stickers, 5 Interactive Mini-Game Missions,
+ * Squad Live Progress, Reveal Takeaways, Animated Mascot Race, and Round 2.
  */
+function renderLedMissionPreview(q) {
+  if (q.type === 'sort2' || q.type === 'sort3') {
+    return `
+      <div style="display:grid;grid-template-columns:repeat(${q.zones.length},1fr);gap:12px;margin-top:14px">
+        ${q.zones.map((z) => `
+          <div style="background:${z.bg};border:3px dashed ${z.border};border-radius:18px;padding:14px;text-align:center">
+            <b style="display:block;font-family:var(--font-display);font-size:20px">${escapeHtml(z.label)}</b>
+            <small style="color:var(--ink-soft);font-weight:700">${escapeHtml(z.sub)}</small>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+  if (q.type === 'lasso') {
+    return `
+      <div style="margin-top:12px;background:#F4F7FF;border:2.5px solid var(--line);border-radius:18px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:14px">
+        <div>
+          <b style="display:block;font-size:17px">District Survey Radar (42 Schools)</b>
+          <small style="color:var(--ink-soft);font-weight:600">Phones are circling the hidden &lt;60% attendance cluster while avoiding decoys.</small>
+        </div>
+        <span class="pill" style="background:#FFE7E2;border-color:var(--terracotta-dark);color:var(--terracotta-dark)">Draw Loop</span>
+      </div>
+    `;
+  }
+  if (q.type === 'wire') {
+    return `
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px">
+        ${q.nodes.map((n) => `
+          <span class="pill" style="border-color:${n.color};background:#FFFFFF;font-size:13px">🔌 ${escapeHtml(n.pillar)}</span>
+        `).join('')}
+      </div>
+    `;
+  }
+  if (q.type === 'order') {
+    return `
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:14px">
+        ${['1. School', '2. Block', '3. District', '4. State', '5. National'].map((s, i) => `
+          <span class="pill" style="font-size:13px;background:var(--ivory)">${s}</span>${i < 4 ? '<span style="font-weight:800;color:var(--indigo)">→</span>' : ''}
+        `).join('')}
+      </div>
+    `;
+  }
+  return '';
+}
+
+function renderLedRevealSummary(q) {
+  if (q.type === 'sort2' || q.type === 'sort3') {
+    return `
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px">
+        ${q.items.map((it) => {
+          const z = q.zones.find((zn) => zn.key === it.target);
+          return `
+            <div style="background:${z.bg};border:2px solid ${z.border};border-radius:12px;padding:8px 10px;font-size:13px">
+              <b style="display:block">${escapeHtml(it.text)}</b>
+              <small style="color:${z.border};font-weight:800">→ ${escapeHtml(z.label)}</small>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+  if (q.type === 'lasso' && q.map) {
+    return `
+      <div style="margin-top:10px">
+        <svg viewBox="0 0 ${q.map.width} ${q.map.height}" style="width:100%;max-height:210px;background:#F4F7FF;border:2.5px solid var(--ink);border-radius:16px">
+          ${q.map.cx ? `<circle cx="${q.map.cx}" cy="${q.map.cy}" r="58" fill="rgba(244,124,104,0.18)" stroke="#BD4533" stroke-width="4" stroke-dasharray="8 6"/>` : ''}
+          ${q.map.points.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="${p.cluster ? 8 : 6}" fill="${p.low ? '#F47C68' : '#26B88F'}" stroke="#243047" stroke-width="1.5"/>`).join('')}
+        </svg>
+      </div>
+    `;
+  }
+  if (q.type === 'wire') {
+    return `
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px">
+        ${q.nodes.map((n) => `
+          <div style="background:#F4F7FF;border:2px solid ${n.color};border-radius:12px;padding:8px 10px;font-size:13px">
+            <b style="color:var(--indigo)">${escapeHtml(n.pillar)}</b>
+            <small style="display:block;color:var(--ink-soft);font-weight:600">→ ${escapeHtml(n.question)}</small>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+  if (q.type === 'order') {
+    return `
+      <div style="display:grid;gap:6px;margin-top:10px">
+        ${q.steps.map((s, idx) => `
+          <div style="display:flex;align-items:center;gap:10px;background:#DCF8EF;border:2px solid var(--mint-dark);border-radius:11px;padding:6px 10px;font-size:13px;font-weight:700">
+            <span style="width:22px;height:22px;border-radius:50%;background:var(--mint-dark);color:#FFF;display:grid;place-items:center;font-size:12px">${idx + 1}</span>
+            <span>${escapeHtml(s.label)}</span>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+  return '';
+}
+
 export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) {
   const cfg = snap.config;
   const roundMeta = content.rounds[cfg.round] || content.rounds[0];
@@ -16,7 +115,6 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
 
   let stageHtml = '';
 
-  // Round 0: Animated Live Lobby (Arrival Plaza + 6 Mascot Tents + Big QR)
   if (cfg.round === 0 || cfg.phase === 'lobby') {
     stageHtml = `
       <div class="led-lobby-grid">
@@ -70,12 +168,9 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
         </div>
       </div>
     `;
-  }
-
-  // Round 1, Phase Question: Reality Rush Live Stage (Guesses hidden!)
-  else if (cfg.round === 1 && cfg.phase === 'question') {
+  } else if (cfg.round === 1 && cfg.phase === 'question') {
     const q = snap.question;
-    const hostMascot = content.teams[q.teamIndex] || content.teams[1];
+    const hostMascot = content.teams[q.teamIndex] || content.teams[0];
     const totalP = Math.max(1, snap.stats.totalPlayers);
     const subPct = Math.round((snap.stats.submittedCurrent / totalP) * 100);
     const urgent = timeLeft <= 5 && !cfg.paused;
@@ -87,53 +182,53 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
           <div style="position:relative;z-index:2">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:14px">
               <span class="pill" style="background:var(--ivory);border-color:var(--marigold-dark)">
-                Question ${q.index + 1} of ${snap.totalQuestions} · ${escapeHtml(q.pillar)}
+                Mission ${q.index + 1} of ${snap.totalQuestions} · ${escapeHtml(q.title)}
               </span>
               <div class="led-timer-circle num ${urgent ? 'urgent' : ''}" id="led-timer">
                 ${cfg.paused ? '⏸' : Math.ceil(Math.max(0, timeLeft))}
               </div>
             </div>
-            <h1>${escapeHtml(q.prompt)}</h1>
-            <p style="font-size:18px;font-weight:700;color:var(--ink-soft);margin:0">${escapeHtml(q.sourceNote)} · Scale: 0 to 36 States &amp; UTs</p>
+            <h1 style="font-size:clamp(26px,2.9vw,40px)">${escapeHtml(q.prompt)}</h1>
+            <p style="font-size:16px;font-weight:700;color:var(--ink-soft);margin:0">${escapeHtml(q.subtitle)}</p>
+            ${renderLedMissionPreview(q)}
           </div>
 
           <div style="position:relative;z-index:2;display:flex;align-items:center;gap:18px;background:var(--bg);padding:14px 18px;border-radius:20px;border:2.5px solid var(--line);margin-top:16px">
-            ${spriteAnim(hostMascot, 82)}
+            ${spriteAnim(hostMascot, 76)}
             <div style="flex:1">
               <div style="display:flex;justify-content:space-between;font-weight:800;font-size:16px;margin-bottom:6px">
-                <span>Live Room Lock-Ins</span>
+                <span>Missions Completed</span>
                 <span class="num">${snap.stats.submittedCurrent} / ${snap.stats.totalPlayers} (${subPct}%)</span>
               </div>
               <div class="rush-timer-bar" style="height:18px">
                 <div class="rush-timer-fill" style="width:${subPct}%;background:linear-gradient(90deg, var(--indigo), var(--mint))"></div>
               </div>
-              <small style="color:var(--ink-soft);font-weight:600;display:block;margin-top:6px">Individual estimates stay hidden until Reveal to prevent bias!</small>
+              <small style="color:var(--ink-soft);font-weight:600;display:block;margin-top:6px">Play interactively on your phone — 0-mistake clean sweeps earn +150 bonus!</small>
             </div>
           </div>
         </div>
 
         <div class="race-board" style="justify-content:flex-start;gap:14px">
           <div style="display:flex;justify-content:space-between;align-items:center">
-            <h3 style="font-size:22px">⚡ Squad Readiness</h3>
-            <span style="font-size:13px;font-weight:700;color:var(--ink-soft)">Full squad lock-in = +50 Synergy!</span>
+            <h3 style="font-size:22px">⚡ Live Squad Progress</h3>
+            <span style="font-size:13px;font-weight:700;color:var(--ink-soft)">Full squad finish = +50 Synergy!</span>
           </div>
           <div style="display:grid;gap:10px;flex:1;align-content:space-evenly">
             ${snap.teams.map((t) => {
               const meta = content.teams[t.teamIndex];
-              const mCount = Math.max(1, t.memberCount);
-              const tPct = t.memberCount ? Math.round((t.submittedNow / mCount) * 100) : 0;
+              const pct = t.liveProgressPct || 0;
               const allIn = t.memberCount > 0 && t.submittedNow >= t.memberCount;
               return `
                 <div class="race-lane" style="${allIn ? `background:#E5FBF3;border-color:var(--mint-dark)` : ''}">
                   <div style="text-align:center">${mascotImg(meta, allIn ? 'celebrate' : 'think', 42)}</div>
                   <div>
                     <b style="display:block;font-size:15px">${escapeHtml(meta.name)}</b>
-                    <small style="color:var(--ink-soft);font-weight:700">${allIn ? '✓ ALL LOCKED!' : `${t.submittedNow}/${t.memberCount} locked`}</small>
+                    <small style="color:var(--ink-soft);font-weight:700">${allIn ? '✓ ALL FINISHED!' : `${t.submittedNow}/${t.memberCount} finished`}</small>
                   </div>
                   <div class="race-track-rail" style="height:26px;overflow:hidden">
-                    <div class="race-track-fill" style="width:${tPct}%;min-width:${tPct ? '14px' : '0'};background:${meta.color};border-right:${tPct ? `2px solid ${meta.dark}` : 'none'}"></div>
+                    <div class="race-track-fill" style="width:${pct}%;min-width:${pct ? '14px' : '0'};background:${meta.color};border-right:${pct ? `2px solid ${meta.dark}` : 'none'}"></div>
                   </div>
-                  <div style="text-align:right;font-weight:800" class="num">${tPct}%</div>
+                  <div style="text-align:right;font-weight:800" class="num">${pct}%</div>
                 </div>
               `;
             }).join('')}
@@ -141,53 +236,34 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
         </div>
       </div>
     `;
-  }
-
-  // Round 1, Phase Reveal: Perception vs Reality + Animated Team Racing Leaderboard
-  else if (cfg.round === 1 && cfg.phase === 'reveal') {
+  } else if (cfg.round === 1 && cfg.phase === 'reveal') {
     const q = snap.question;
     const rev = snap.reveal || {};
-    const meanVal = rev.roomMean ?? 0;
-    const maxBucket = Math.max(1, ...(rev.buckets || [1]));
-    const bucketLabels = ['0–6', '7–12', '13–18', '19–24', '25–30', '31–36'];
 
     stageHtml = `
       <div class="led-rush-grid">
         <div class="led-q-card">
           <div>
             <div style="display:flex;justify-content:space-between;align-items:center">
-              <span class="pill" style="background:#E3F9F1;border-color:var(--mint-dark);color:var(--mint-dark)">Perception vs Reality · Q${q.index + 1}/${snap.totalQuestions}</span>
+              <span class="pill" style="background:#E3F9F1;border-color:var(--mint-dark);color:var(--mint-dark)">Mission ${q.index + 1}/${snap.totalQuestions} · ${escapeHtml(q.title)}</span>
               ${cfg.auto_advance ? `<span class="pill num" id="led-timer">Next in ${Math.max(1, Math.ceil(timeLeft))}s</span>` : ''}
             </div>
-            <h2 style="font-size:clamp(22px,2.4vw,32px);margin:12px 0 8px">${escapeHtml(q.prompt)}</h2>
-            <p style="margin:0;color:var(--ink-soft);font-weight:700;font-size:16px">${escapeHtml(q.insight)}</p>
+            <h2 style="font-size:clamp(20px,2.1vw,28px);margin:10px 0 6px">${escapeHtml(q.insight)}</h2>
+            ${renderLedRevealSummary(q)}
           </div>
 
-          <div class="compare-bars">
-            <div class="cbar-row">
-              <span>Official RVSK</span>
-              <div class="cbar-track"><div class="cbar-fill" style="width:${(q.target / 36) * 100}%;background:var(--mint)"></div></div>
-              <span class="num" style="font-size:22px;color:var(--mint-dark)">${q.target} / 36</span>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px">
+            <div style="background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:10px;text-align:center">
+              <b class="num" style="font-family:var(--font-display);font-size:24px;color:var(--mint-dark)">${rev.cleanRatePct ?? 0}%</b>
+              <small style="display:block;font-weight:700;color:var(--ink-soft)">Clean Sweeps</small>
             </div>
-            <div class="cbar-row">
-              <span>Room Mean</span>
-              <div class="cbar-track"><div class="cbar-fill" style="width:${(meanVal / 36) * 100}%;background:var(--indigo)"></div></div>
-              <span class="num" style="font-size:22px;color:var(--indigo)">${rev.roomMean ?? '–'}</span>
+            <div style="background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:10px;text-align:center">
+              <b class="num" style="font-family:var(--font-display);font-size:24px;color:var(--indigo)">${rev.avgTimeSec ?? '–'}s</b>
+              <small style="display:block;font-weight:700;color:var(--ink-soft)">Avg Solve Time</small>
             </div>
-          </div>
-
-          <div>
-            <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:var(--ink-soft);margin-bottom:4px">
-              <span>Room Distribution (${rev.responses || 0} answers)</span>
-              <span>${rev.exactOrClose || 0} within ±1</span>
-            </div>
-            <div class="hist-grid">
-              ${(rev.buckets || [0, 0, 0, 0, 0, 0]).map((cnt, idx) => `
-                <div class="hist-col">
-                  <div class="hist-bar" style="height:${cnt ? Math.max(12, Math.round((cnt / maxBucket) * 64)) : 4}px;${cnt ? '' : 'opacity:0.2'}"></div>
-                  <small>${bucketLabels[idx]}</small>
-                </div>
-              `).join('')}
+            <div style="background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:10px;text-align:center">
+              <b class="num" style="font-family:var(--font-display);font-size:24px;color:var(--terracotta-dark)">${rev.avgMistakes ?? 0}</b>
+              <small style="display:block;font-weight:700;color:var(--ink-soft)">Avg Mistakes</small>
             </div>
           </div>
         </div>
@@ -195,17 +271,14 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
         ${raceTrack(content.teams, snap.leaderboard)}
       </div>
     `;
-  }
-
-  // Round 1, Phase Podium
-  else if (cfg.round === 1 && cfg.phase === 'podium') {
+  } else if (cfg.round === 1 && cfg.phase === 'podium') {
     const top3 = snap.leaderboard.slice(0, 3);
     const ordered = [top3[1], top3[0], top3[2]].filter(Boolean);
     stageHtml = `
       <div class="led-world-card" style="padding:26px;text-align:center;justify-content:space-around">
         <img class="led-env-bg" src="/assets/env/grand_finale.webp" alt="" style="opacity:0.3">
         <div style="position:relative;z-index:2">
-          <span class="kicker-pill" style="background:var(--marigold);color:var(--ink);border-color:#FFF">Reality Rush Champions</span>
+          <span class="kicker-pill" style="background:var(--marigold);color:var(--ink);border-color:#FFF">VSK Arcade Rush Champions</span>
           <h1 style="font-size:clamp(34px,4.5vw,58px);margin:10px 0 18px">Vidya Valley Podium!</h1>
 
           <div class="podium-wrap">
@@ -226,15 +299,12 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
           </div>
 
           <div style="margin-top:20px;display:inline-flex;align-items:center;gap:12px;background:#FFFFFF;color:var(--ink);padding:10px 22px;border-radius:99px;border:3px solid var(--ink);font-weight:800">
-            ${cfg.auto_advance ? `<span>🚀 Next Round: <b>The Suryapur Mystery</b> starting in <span class="num" id="led-timer">${Math.max(1, Math.ceil(timeLeft))}s</span>…</span>` : '<span>Reality Rush Complete — Ready for Round 2!</span>'}
+            ${cfg.auto_advance ? `<span>🚀 Next Round: <b>The Suryapur Mystery</b> starting in <span class="num" id="led-timer">${Math.max(1, Math.ceil(timeLeft))}s</span>…</span>` : '<span>Arcade Rush Complete — Ready for Round 2!</span>'}
           </div>
         </div>
       </div>
     `;
-  }
-
-  // Round 2: Auto-Transition Arrival Screen
-  else {
+  } else {
     const sp = content.suryapurPreview;
     stageHtml = `
       <div class="led-world-card" style="padding:32px;justify-content:center">

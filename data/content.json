@@ -144,64 +144,104 @@
   ],
   "rounds": [
     { "index": 0, "id": "lobby", "title": "Hello, India!", "subtitle": "Arrival Plaza · Mixed State/UT Squads", "env": "/assets/env/arrival_plaza.webp" },
-    { "index": 1, "id": "reality_rush", "title": "Reality Rush", "subtitle": "Discovery Lab · Perception vs National Reality", "env": "/assets/env/discovery_lab.webp" },
+    { "index": 1, "id": "arcade_rush", "title": "VSK Arcade Rush", "subtitle": "5 Interactive Data & Governance Missions", "env": "/assets/env/discovery_lab.webp" },
     { "index": 2, "id": "suryapur", "title": "The Suryapur Mystery", "subtitle": "Round 2 · Why Does 92% Attendance Show 41% Maths Proficiency?", "env": "/assets/env/suryapur_mystery.webp" }
   ],
   "questions": [
     {
       "index": 0,
-      "pillar": "Attendance",
+      "id": "shield",
+      "type": "sort2",
+      "title": "Data Shield",
+      "pillar": "Privacy & Governance",
       "teamIndex": 0,
-      "prompt": "How many States/UTs have implemented Attendance systems?",
-      "shortLabel": "Attendance Implemented",
-      "target": 34,
-      "max": 36,
-      "insight": "34 of 36 States/UTs actively track Attendance — our strongest national foundation.",
-      "sourceNote": "Provisional RVSK 6A Snapshot"
+      "prompt": "Drag each data card into Locked Vault or Open Share!",
+      "subtitle": "Protect personal and small-cell identities before dashboards go public.",
+      "zones": [
+        { "key": "L", "label": "Locked Vault", "sub": "Personal / identifiable", "bg": "#FFE7E2", "border": "#BD4533" },
+        { "key": "S", "label": "Open to Share", "sub": "Safe aggregate", "bg": "#DCF8EF", "border": "#137D5F" }
+      ],
+      "items": [
+        { "text": "Child name + Aadhaar number", "target": "L", "why": "Direct child identifiers always stay locked." },
+        { "text": "Block-wise attendance %", "target": "S", "why": "Block aggregates reveal no individual child." },
+        { "text": "Student photo with school ID", "target": "L", "why": "Photos and school IDs identify a student." },
+        { "text": "District learning-gap trend", "target": "S", "why": "Macro trends without names are safe to share." },
+        { "text": "Filter isolating 2 learners in a block", "target": "L", "why": "Tiny 2-child filters risk re-identification!" },
+        { "text": "Teacher personal mobile number", "target": "L", "why": "Personal staff contact details stay private." }
+      ],
+      "insight": "Personal IDs, photos, and tiny <5 learner filters stay locked — only safe aggregates travel to open dashboards."
     },
     {
       "index": 1,
-      "pillar": "Assessment",
+      "id": "gap",
+      "type": "lasso",
+      "title": "Spot the Gap",
+      "pillar": "Field Analytics",
       "teamIndex": 1,
-      "prompt": "How many States/UTs have integrated Assessment with RVSK?",
-      "shortLabel": "Assessment Integrated",
-      "target": 12,
-      "max": 36,
-      "insight": "33 States/UTs run local assessments, while 12 have completed live RVSK integration.",
-      "sourceNote": "Implementation vs Live Integration"
+      "prompt": "Draw a loop around the clustered schools below 60% attendance!",
+      "subtitle": "A 92% district average hides a struggling pocket — circle the tight coral cluster (avoid lone decoys!).",
+      "insight": "District averages hide local distress clusters. School-level spatial views expose pockets needing urgent support."
     },
     {
       "index": 2,
-      "pillar": "Administration",
-      "teamIndex": 2,
-      "prompt": "How many States/UTs have integrated Administration streams?",
-      "shortLabel": "Administration Integrated",
-      "target": 25,
-      "max": 36,
-      "insight": "25 States/UTs connect Administration records directly to the national hub.",
-      "sourceNote": "Live National Connection"
+      "id": "hub",
+      "type": "wire",
+      "title": "Wire the 6A Hub",
+      "pillar": "Systems Architecture",
+      "teamIndex": 4,
+      "prompt": "Drag each VSK pillar onto the school question it answers!",
+      "subtitle": "Connect all six live streams to light up the National VSK Hub.",
+      "nodes": [
+        { "id": 0, "pillar": "Attendance", "question": "Who showed up in class today?", "color": "#FFBE45" },
+        { "id": 1, "pillar": "Assessment", "question": "Which skills need support?", "color": "#26B88F" },
+        { "id": 2, "pillar": "Administration", "question": "Where are teacher posts vacant?", "color": "#8A6EE8" },
+        { "id": 3, "pillar": "Accreditation", "question": "Do schools meet quality norms?", "color": "#F47C68" },
+        { "id": 4, "pillar": "Adaptive Learning", "question": "Is help matched to each child?", "color": "#39A3E8" },
+        { "id": 5, "pillar": "Responsible AI", "question": "Insights checked by humans", "color": "#89C22B" }
+      ],
+      "insight": "Six connected data streams form one coherent view of every school and child — with humans guiding AI alerts."
     },
     {
       "index": 3,
-      "pillar": "Accreditation",
-      "teamIndex": 3,
-      "prompt": "How many States/UTs have implemented Accreditation?",
-      "shortLabel": "Accreditation Implemented",
-      "target": 20,
-      "max": 36,
-      "insight": "20 States/UTs have implemented Accreditation frameworks (with 5 live national integrations).",
-      "sourceNote": "Framework vs Hub Integration"
+      "id": "pipeline",
+      "type": "order",
+      "title": "Data Pipeline",
+      "pillar": "Operational Flow",
+      "teamIndex": 2,
+      "prompt": "Drag the 5 steps in order — from classroom to National Hub!",
+      "subtitle": "Fix quality gaps closest to the source before consolidating upward.",
+      "steps": [
+        { "id": 0, "label": "School captures daily attendance" },
+        { "id": 1, "label": "Block checks holidays & missing returns" },
+        { "id": 2, "label": "District reconciles duplicate school IDs" },
+        { "id": 3, "label": "State VSK integrates programme feeds" },
+        { "id": 4, "label": "National RVSK spots macro trends" }
+      ],
+      "insight": "Clean data starts at school and block verification — fixing holidays and duplicate IDs before national roll-up."
     },
     {
       "index": 4,
-      "pillar": "Adaptive Learning",
-      "teamIndex": 4,
-      "prompt": "How many States/UTs have implemented Adaptive Learning?",
-      "shortLabel": "Adaptive Learning Active",
-      "target": 16,
-      "max": 36,
-      "insight": "16 States/UTs have initiated Adaptive Learning programmes and pilot APIs.",
-      "sourceNote": "Early Implementation & API Pilots"
+      "id": "gate",
+      "type": "sort3",
+      "title": "Role & Phish Gate",
+      "pillar": "Security & Responsible AI",
+      "teamIndex": 3,
+      "prompt": "Drag each card to Teacher, Nodal Officer, or Report/Block!",
+      "subtitle": "Apply least-privilege access, human AI review, and phish defense.",
+      "zones": [
+        { "key": "T", "label": "Teacher", "sub": "Own class only", "bg": "#FFF2CE", "border": "#B87A08" },
+        { "key": "N", "label": "Nodal Officer", "sub": "Ops & AI review", "bg": "#DFF2FE", "border": "#196FA8" },
+        { "key": "B", "label": "Report / Block!", "sub": "Phish or scam", "bg": "#FFE7E2", "border": "#BD4533" }
+      ],
+      "items": [
+        { "text": "Own class daily attendance register", "target": "T", "why": "Teachers view and manage their own classroom." },
+        { "text": "Verify cause behind an AI dropout alert", "target": "N", "why": "Nodal officers verify alerts before acting." },
+        { "text": "‘VSK login expires! Click bit.ly/vsk-now’", "target": "B", "why": "Urgent shortened login links are classic phishing!" },
+        { "text": "District data-quality exception flags", "target": "N", "why": "Operational quality flags belong to nodal officers." },
+        { "text": "‘Share your OTP to sync state dashboard’", "target": "B", "why": "Never share OTPs — report immediately." },
+        { "text": "Own students’ formative quiz scores", "target": "T", "why": "Formative marks stay with the classroom teacher." }
+      ],
+      "insight": "Least privilege keeps VSK trusted: teachers hold classroom views, nodal officers verify AI flags, and phishing is blocked."
     }
   ],
   "stickers": [

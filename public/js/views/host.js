@@ -12,7 +12,7 @@ export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled }) {
         <section class="card pop-in">
           <span style="font-size:12px;font-weight:800;color:var(--indigo);text-transform:uppercase;letter-spacing:.08em">Moderator Control Centre</span>
           <h1 style="font-size:34px;margin:4px 0 8px">Launch a National Session</h1>
-          <p style="color:var(--ink-soft);margin:0 0 18px">Create an authoritative multiplayer room synced across Participant Phones, Auditorium LED, and Live Analytics.</p>
+          <p style="color:var(--ink-soft);margin:0 0 18px">Create an authoritative multiplayer room with 5 tactile interactive VSK missions synced across Phones, LED, and Live Analytics.</p>
 
           <form id="host-create-form">
             <label class="field-label">
@@ -21,11 +21,12 @@ export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled }) {
             </label>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
               <label class="field-label">
-                Reality Rush Timer / Question
+                Time per Interactive Mission
                 <select id="host-dur" class="select">
-                  <option value="15">15 seconds (Fast)</option>
-                  <option value="20" selected>20 seconds (Recommended)</option>
-                  <option value="30">30 seconds (Discussion)</option>
+                  <option value="25">25 seconds (Fast Arcade)</option>
+                  <option value="35" selected>35 seconds (Recommended)</option>
+                  <option value="45">45 seconds (Conclave Pace)</option>
+                  <option value="60">60 seconds (Relaxed)</option>
                 </select>
               </label>
               <label class="field-label">
@@ -52,7 +53,7 @@ export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled }) {
         <aside class="card" style="background:var(--ivory)">
           <img src="/assets/env/arrival_plaza.webp" alt="Arrival Plaza" style="border-radius:16px;border:2px solid var(--line);margin-bottom:14px">
           <h3 style="font-size:20px;margin-bottom:8px">Venue Network Readiness</h3>
-          <p style="font-size:14px;color:var(--ink-soft);margin:0 0 10px">Open the Moderator Desk at a hostname/IP reachable by participant phones so the generated QR points to the server rather than <code>localhost</code>.</p>
+          <p style="font-size:14px;color:var(--ink-soft);margin:0 0 10px">Open the Moderator Desk at a hostname/IP reachable by participant phones so the QR points directly to this server.</p>
           ${lanInfo?.lanIps?.length ? `<div style="background:#FFF;border:2px solid var(--line);border-radius:12px;padding:10px;font-size:13px"><b>Detected LAN Address:</b><br><code>http://${escapeHtml(lanInfo.lanIps[0])}:${lanInfo.port}/?view=host</code></div>` : ''}
         </aside>
       </div>
@@ -72,7 +73,7 @@ export function renderHostRoom({ snap, content, timeLeft, connected, soundEnable
   const phaseLabel = cfg.round === 0
     ? 'Live Lobby (QR Join Open)'
     : cfg.round === 1
-      ? `Reality Rush · Q${cfg.q_idx + 1}/${snap.totalQuestions} (${cfg.phase.toUpperCase()})`
+      ? `${q.title} · Mission ${cfg.q_idx + 1}/${snap.totalQuestions} (${cfg.phase.toUpperCase()})`
       : 'Round 2 · The Suryapur Mystery';
 
   return `
@@ -81,7 +82,7 @@ export function renderHostRoom({ snap, content, timeLeft, connected, soundEnable
       <div class="kpi-strip">
         <div class="kpi-card"><small>Participants</small><b class="num">${snap.stats.totalPlayers}</b></div>
         <div class="kpi-card"><small>States / UTs</small><b class="num">${snap.stats.uniqueStates} / 36</b></div>
-        <div class="kpi-card"><small>Locked Current Q</small><b class="num">${snap.stats.submittedCurrent} / ${snap.stats.totalPlayers}</b></div>
+        <div class="kpi-card"><small>Completed Mission</small><b class="num">${snap.stats.submittedCurrent} / ${snap.stats.totalPlayers}</b></div>
         <div class="kpi-card"><small>Stage Clock</small><b class="num" id="host-timer">${cfg.paused ? 'PAUSED' : cfg.phase_end ? `${Math.ceil(Math.max(0, timeLeft))}s` : 'READY'}</b></div>
       </div>
 
@@ -99,7 +100,7 @@ export function renderHostRoom({ snap, content, timeLeft, connected, soundEnable
 
           <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px">
             ${cfg.round === 0 ? `
-              <button type="button" class="btn btn-sun" data-host-act="start">🚀 Launch Reality Rush (3-2-1 Sync)</button>
+              <button type="button" class="btn btn-sun" data-host-act="start">🚀 Launch Arcade Rush (3-2-1 Sync)</button>
             ` : `
               <button type="button" class="btn ${cfg.paused ? 'btn-mint' : 'btn-ghost'}" data-host-act="${cfg.paused ? 'resume' : 'pause'}">${cfg.paused ? '▶ Resume Timer' : '⏸ Pause Timer'}</button>
               <button type="button" class="btn btn-ghost" data-host-act="extend">+15s Extend</button>
@@ -121,16 +122,16 @@ export function renderHostRoom({ snap, content, timeLeft, connected, soundEnable
 
           ${cfg.round === 1 ? `
             <div style="background:#F4F7FF;border:2px solid var(--line);border-radius:16px;padding:14px;margin-bottom:16px">
-              <span style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--indigo)">Moderator Reference (Hidden from Players Until Reveal)</span>
-              <h3 style="font-size:19px;margin:4px 0">${escapeHtml(q.prompt)}</h3>
-              <p style="margin:0;font-size:14px;font-weight:700;color:var(--mint-dark)">Target: ${q.target} / 36 · ${escapeHtml(q.insight)}</p>
+              <span style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--indigo)">Active Mission · ${escapeHtml(q.type.toUpperCase())}</span>
+              <h3 style="font-size:19px;margin:4px 0">${escapeHtml(q.title)} — ${escapeHtml(q.prompt)}</h3>
+              <p style="margin:0;font-size:14px;font-weight:700;color:var(--mint-dark)">Key Insight: ${escapeHtml(q.insight)}</p>
             </div>
           ` : ''}
 
           <h3 style="font-size:18px;margin-bottom:8px">Live Squad Standings</h3>
           <table class="data-table">
             <thead>
-              <tr><th>Rank</th><th>Squad</th><th>Members</th><th>States</th><th>Locked Q</th><th>Score</th></tr>
+              <tr><th>Rank</th><th>Squad</th><th>Members</th><th>States</th><th>Progress</th><th>Score</th></tr>
             </thead>
             <tbody>
               ${snap.leaderboard.map((t) => {
@@ -141,7 +142,7 @@ export function renderHostRoom({ snap, content, timeLeft, connected, soundEnable
                     <td><span style="display:inline-flex;align-items:center;gap:8px">${mascotImg(meta, 'idle', 28)} <b>${escapeHtml(meta.name)}</b></span></td>
                     <td class="num">${t.memberCount}</td>
                     <td class="num">${t.uniqueStates}</td>
-                    <td class="num">${t.submittedNow}/${t.memberCount}</td>
+                    <td class="num">${t.submittedNow}/${t.memberCount} (${t.liveProgressPct}%)</td>
                     <td class="num"><b>${t.score.toLocaleString()}</b></td>
                   </tr>
                 `;

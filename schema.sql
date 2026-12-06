@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS answers (
     room TEXT NOT NULL,
     player_id TEXT NOT NULL,
     q_idx INTEGER NOT NULL,
-    estimate INTEGER NOT NULL,
+    meta TEXT NOT NULL DEFAULT '{}',
     elapsed_ms INTEGER NOT NULL,
     accuracy_pts INTEGER NOT NULL,
     speed_pts INTEGER NOT NULL,
@@ -56,4 +56,4 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS idx_events_room ON events(room, id);
 
-PRAGMA user_version=2;
+PRAGMA user_version=3;

@@ -25,7 +25,13 @@
 
 - **`round = 0`, `phase = "lobby"`**: QR join open, mixed-State/UT team allocation active, live reaction stickers float to LED.
 - **`round = 1`, `phase = "countdown"`**: Synchronised 3.5-second `3… 2… 1… GO!` countdown triggered by Moderator `start`. Server schedules automatic transition to `phase = "question"`.
-- **`round = 1`, `phase = "question"`, `q = 0..4`**: Active Reality Rush timer (15s / 20s / 30s configurable; default 20s). Tracks `started_at` & `deadline` in UTC epoch seconds. Auto-transitions to `"reveal"` when timer expires OR all connected active human players submit.
+- **`round = 1`, `phase = "question"`, `q = 0..4`**: Active VSK Arcade Rush mission timer (`25s / 35s / 45s / 60s` configurable; default `35s`). Each mission features a distinct tactile interactive mini-game testing smart VSK practitioner judgment:
+  - `M1`: **Data Shield (`sort2`)** — drag-drop card deck into Locked Vault vs Open Share (including small-cell disclosure awareness)
+  - `M2`: **Spot the Gap (`lasso`)** — draw a closed finger loop on HTML5 Canvas around the hidden low-attendance school cluster (validated via server-side ray-casting point-in-polygon)
+  - `M3`: **Wire the 6A Hub (`wire`)** — drag live glowing SVG wires connecting all 6 VSK pillars to their school questions
+  - `M4`: **Data Pipeline (`order`)** — drag 5 scrambled operational steps into sequence `1 → 5`
+  - `M5`: **Role & Phish Gate (`sort3`)** — 3-zone drag-drop across Classroom Teacher, Nodal Officer / AI Review, and Phish Report/Block
+  - Live partial progress streams via `POST /api/{code}/progress` to LED Squad Progress bars. Auto-transitions to `"reveal"` when timer expires OR all active players finish.
 - **`round = 1`, `phase = "reveal"`, `q = 0..4`**: Server reveals official RVSK truth, room distribution, room mean, per-player deltas, and updated 6-Team Race rankings. If `auto_advance` is enabled, runs an 8-second showcase countdown then transitions to `q + 1` (or `phase = "podium"` after `q = 4`).
 - **`round = 1`, `phase = "podium"`**: Final Reality Rush Mascot Podium & MVP highlights. Runs a 10-second auto-transition countdown (if `auto_advance` is enabled) -> automatically enters **Round 2: The Suryapur Mystery (`round = 2, phase = "briefing"`)**.
 - **`round = 2`, `phase = "briefing"`**: Automated arrival at Round 2 showcasing `03_Suryapur_Mystery.webp` and team investigation circle briefing.
@@ -39,14 +45,14 @@ Always balances across all **6 Mascot Teams** (`0..5`: Attu, Assi, Admi, Accu, A
 `(team_member_count, same_state_in_team, same_role_in_team, index)`
 so even small sessions activate multiple mixed-State mascot teams and large 300+ rooms achieve optimal cross-India mixing.
 
-### Reality Rush Scoring (Computed Server-Side Only)
-When participant submits `{ q, estimate }` before `deadline`:
-- `delta = abs(estimate - actual)`
-- `accuracy_pts = max(50, round(1000 * max(0.0, 1.0 - delta / 18.0)))` (exact match = `1000`)
-- `remaining_ratio = max(0.0, min(1.0, (deadline - now) / question_duration))`
-- `speed_pts = round(300 * remaining_ratio)` if `delta <= 6` else `0` (prevents blind instant spam from beating accuracy!)
-- `streak_pts = 100` if `delta <= 3` and previous question also had `delta <= 3` else `0`
-- `player_q_score = accuracy_pts + speed_pts + streak_pts`
+### VSK Arcade Rush Scoring (Computed Server-Side Only)
+When participant completes mission `q` (via `POST /api/{code}/answer` with `{ qIdx, payload, mistakes }`):
+- Server validates `payload` against the mission's authoritative rules (`sort2`, `sort3`, `wire`, `order`, or server-side ray-casting `lasso` point-in-polygon) to compute `ratio` (`0..1`) and `clean` (`0` mistakes & full match).
+- `accuracy_pts = max(120, round(1000 * ratio - mistakes * 60))`
+- `remaining_ratio = max(0.0, min(1.0, (phase_end - now) / q_duration))`
+- `speed_pts = round(300 * remaining_ratio * ratio)`
+- `clean_sweep_pts = 150` if `clean` else `0`
+- `player_q_score = accuracy_pts + speed_pts + clean_sweep_pts`
 
 **Team Score (Fair across slightly uneven team sizes)**:
 - Per question: `mean(player scores in team)` + `50` Synergy Bonus if 100% of active team members submitted in time!

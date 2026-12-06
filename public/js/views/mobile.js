@@ -1,15 +1,254 @@
 import { spriteAnim, mascotImg, countdownOverlay, raceTrack } from '../components.js';
-import { escapeHtml } from '../fx.js';
+import { boom, escapeHtml, vibrate } from '../fx.js';
+import { sfx } from '../audio.js';
 
 /**
  * 1. Participant Mobile Game View (`view=play`).
- * Optimized for 360px-430px portrait touch controllers with zero clutter.
+ * Features 5 varied tactile mobile mini-games:
+ *  - sort2 / sort3: Pointer drag-and-drop card deck (+ tap fallback)
+ *  - lasso: Canvas finger-loop drawing with ray-casted cluster detection
+ *  - wire: Live SVG rubber-band node wiring (+ tap-to-link fallback)
+ *  - order: Drag-and-drop pipeline sequence slots (+ tap fallback)
  */
+
+function shuffle(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+export function initMiniGameState(q) {
+  if (!q) return {};
+  if (q.type === 'sort2' || q.type === 'sort3') {
+    return {
+      qIdx: q.index,
+      type: q.type,
+      order: shuffle(q.items.map((_, i) => i)),
+      cursor: 0,
+      placedByZone: {},
+      answersMap: {},
+      mistakes: 0,
+      feedback: 'Drag the card into a box — or tap a box below.',
+      feedbackKind: '',
+      submitting: false,
+    };
+  }
+  if (q.type === 'lasso') {
+    return {
+      qIdx: q.index,
+      type: 'lasso',
+      path: [],
+      closed: false,
+      caughtLow: 0,
+      caughtHealthy: 0,
+      mistakes: 0,
+      feedback: 'Draw a loop around the tight coral cluster (<60% attendance).',
+      feedbackKind: '',
+      submitting: false,
+    };
+  }
+  if (q.type === 'wire') {
+    return {
+      qIdx: q.index,
+      type: 'wire',
+      leftOrder: shuffle(q.nodes.map((n) => n.id)),
+      rightOrder: shuffle(q.nodes.map((n) => n.id)),
+      matched: {},
+      selectedLeft: null,
+      mistakes: 0,
+      feedback: 'Drag a wire from a pillar on the left to its question on the right.',
+      feedbackKind: '',
+      submitting: false,
+    };
+  }
+  if (q.type === 'order') {
+    return {
+      qIdx: q.index,
+      type: 'order',
+      remaining: shuffle(q.steps.map((s) => s.id)),
+      placed: new Array(q.steps.length).fill(null),
+      mistakes: 0,
+      feedback: 'Drag each step into its numbered pipeline slot (1 → 5).',
+      feedbackKind: '',
+      submitting: false,
+    };
+  }
+  return { qIdx: q.index };
+}
+
+function renderMiniGameBody(q, mg, snap, timeLeft) {
+  const totalDur = Math.max(1, snap.config.q_duration);
+  const pct = Math.max(0, Math.min(100, (timeLeft / totalDur) * 100));
+  const urgent = timeLeft <= 5;
+  const header = `
+    <div class="mg-head">
+      <span style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--indigo)">M${q.index + 1}/5 · ${escapeHtml(q.title)}</span>
+      <span class="pill num" id="m-q-pill" style="padding:4px 10px;${urgent ? 'background:#FFE3DF;border-color:var(--terracotta-dark);color:var(--terracotta-dark)' : ''}">⏱ ${Math.ceil(timeLeft)}s</span>
+    </div>
+    <div class="rush-timer-bar" style="margin-bottom:10px"><div class="rush-timer-fill ${urgent ? 'urgent' : ''}" style="width:${pct}%"></div></div>
+    <h2 style="font-size:20px;line-height:1.2;margin-bottom:4px">${escapeHtml(q.prompt)}</h2>
+  `;
+
+  if (q.type === 'sort2' || q.type === 'sort3') {
+    const total = q.items.length;
+    const done = mg.cursor;
+    const curOrigIdx = mg.order[mg.cursor];
+    const curItem = curOrigIdx !== undefined ? q.items[curOrigIdx] : null;
+    const colsCls = q.zones.length === 3 ? 'cols-3' : 'cols-2';
+
+    return `
+      <section class="card pop-in" style="padding:16px">
+        ${header}
+        <div class="mg-status">
+          <span>Card ${Math.min(done + 1, total)} of ${total}</span>
+          <span>Mistakes: <b class="num" id="mg-mistakes">${mg.mistakes}</b></span>
+        </div>
+
+        <div class="mg-deck">
+          ${done + 1 < total ? '<div class="mg-card-under"></div>' : ''}
+          ${curItem ? `
+            <div class="drag-card" id="active-drag-card" data-orig-idx="${curOrigIdx}">
+              <small>⋮⋮ Drag to box or tap box</small>
+              <span>${escapeHtml(curItem.text)}</span>
+            </div>
+          ` : `<div class="drag-card" style="border-color:var(--mint-dark);background:#DCF8EF"><span>All sorted! Locking…</span></div>`}
+        </div>
+
+        <div class="drop-zones ${colsCls}">
+          ${q.zones.map((z) => {
+            const pills = mg.placedByZone[z.key] || [];
+            return `
+              <div class="drop-zone" data-drop-zone="${z.key}" style="background:${z.bg};border-color:${z.border}">
+                <b>${escapeHtml(z.label)}</b>
+                <small>${escapeHtml(z.sub)}</small>
+                <div class="drop-pills">
+                  ${pills.map((txt) => `<span class="drop-pill">${escapeHtml(txt.slice(0, 18))}${txt.length > 18 ? '…' : ''}</span>`).join('')}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <p class="mg-feedback ${mg.feedbackKind}" id="mg-fb">${escapeHtml(mg.feedback)}</p>
+        <p style="text-align:center;font-size:11px;color:var(--ink-mut);margin:6px 0 0;font-weight:700" id="mg-room-progress">
+          ${snap.stats.submittedCurrent} / ${snap.stats.totalPlayers} squadmates finished
+        </p>
+      </section>
+    `;
+  }
+
+  if (q.type === 'lasso') {
+    return `
+      <section class="card pop-in" style="padding:16px">
+        ${header}
+        <p style="font-size:13px;color:var(--ink-soft);margin:0 0 8px;font-weight:600">Coral dots = &lt;60% attendance · Mint dots = healthy. Avoid lone coral decoys!</p>
+        <canvas id="gap-canvas" class="lasso-canvas" width="640" height="380"></canvas>
+        <p class="mg-feedback ${mg.feedbackKind}" id="mg-fb">${escapeHtml(mg.feedback)}</p>
+        <div style="display:grid;grid-template-columns:1fr 1.6fr;gap:8px;margin-top:10px">
+          <button type="button" class="btn btn-ghost btn-sm" id="lasso-clear">↺ Clear</button>
+          <button type="button" class="btn btn-sun" id="lasso-lock" ${mg.closed ? '' : 'disabled'}>🔒 Lock Cluster!</button>
+        </div>
+        <p style="text-align:center;font-size:11px;color:var(--ink-mut);margin:6px 0 0;font-weight:700" id="mg-room-progress">
+          ${snap.stats.submittedCurrent} / ${snap.stats.totalPlayers} squadmates finished
+        </p>
+      </section>
+    `;
+  }
+
+  if (q.type === 'wire') {
+    const doneCount = Object.keys(mg.matched).length;
+    return `
+      <section class="card pop-in" style="padding:16px">
+        ${header}
+        <div class="mg-status">
+          <span>Wired: <b class="num">${doneCount} / ${q.nodes.length}</b></span>
+          <span>Mistakes: <b class="num" id="mg-mistakes">${mg.mistakes}</b></span>
+        </div>
+
+        <div class="wire-board" id="wire-board">
+          <svg class="wire-svg" id="wire-svg"></svg>
+          <div class="wire-col">
+            ${mg.leftOrder.map((id) => {
+              const node = q.nodes[id];
+              const isDone = mg.matched[id] !== undefined;
+              const isSel = mg.selectedLeft === id;
+              return `
+                <div class="wire-node ${isDone ? 'done' : ''} ${isSel ? 'selected' : ''}" data-node-id="${id}" style="border-left:5px solid ${node.color}">
+                  <span>${escapeHtml(node.pillar)}</span>
+                  <span class="pin-dot" style="background:${isDone ? node.color : '#FFF'}"></span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+          <div class="wire-col">
+            ${mg.rightOrder.map((id) => {
+              const node = q.nodes[id];
+              const isDone = mg.matched[id] !== undefined;
+              return `
+                <div class="wire-socket ${isDone ? 'done' : ''}" data-socket-id="${id}">
+                  <span class="pin-dot" style="background:${isDone ? node.color : '#FFF'}"></span>
+                  <span style="flex:1;text-align:right">${escapeHtml(node.question)}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <p class="mg-feedback ${mg.feedbackKind}" id="mg-fb">${escapeHtml(mg.feedback)}</p>
+        <p style="text-align:center;font-size:11px;color:var(--ink-mut);margin:6px 0 0;font-weight:700" id="mg-room-progress">
+          ${snap.stats.submittedCurrent} / ${snap.stats.totalPlayers} squadmates finished
+        </p>
+      </section>
+    `;
+  }
+
+  if (q.type === 'order') {
+    const doneCount = mg.placed.filter((x) => x !== null).length;
+    return `
+      <section class="card pop-in" style="padding:16px">
+        ${header}
+        <div class="mg-status">
+          <span>Placed: <b class="num">${doneCount} / ${q.steps.length}</b></span>
+          <span>Mistakes: <b class="num" id="mg-mistakes">${mg.mistakes}</b></span>
+        </div>
+
+        <div class="pipe-slots">
+          ${q.steps.map((_, idx) => {
+            const placedId = mg.placed[idx];
+            const filled = placedId !== null;
+            return `
+              <div class="pipe-slot ${filled ? 'filled' : ''}" data-slot-idx="${idx}">
+                <i>${idx + 1}</i>
+                <span>${filled ? escapeHtml(q.steps[placedId].label) : 'Drop step here…'}</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="pipe-tray">
+          ${mg.remaining.map((stepId) => `
+            <div class="pipe-tile" data-tile-id="${stepId}">${escapeHtml(q.steps[stepId].label)}</div>
+          `).join('')}
+        </div>
+
+        <p class="mg-feedback ${mg.feedbackKind}" id="mg-fb">${escapeHtml(mg.feedback)}</p>
+        <p style="text-align:center;font-size:11px;color:var(--ink-mut);margin:6px 0 0;font-weight:700" id="mg-room-progress">
+          ${snap.stats.submittedCurrent} / ${snap.stats.totalPlayers} squadmates finished
+        </p>
+      </section>
+    `;
+  }
+
+  return '';
+}
+
 export function renderMobile({ snap, content, local, timeLeft, connected, soundEnabled }) {
   const cfg = snap.config;
   const me = snap.me;
 
-  // Step A: Not yet joined -> State/UT + Role registration card
   if (!me) {
     return `
       <main class="mobile-shell">
@@ -80,14 +319,12 @@ export function renderMobile({ snap, content, local, timeLeft, connected, soundE
     </div>
   `;
 
-  // Synchronised Countdown Overlay
   if (cfg.round === 1 && cfg.phase === 'countdown') {
     return `${countdownOverlay(timeLeft, [team])}`;
   }
 
   let bodyHtml = '';
 
-  // Round 0: Animated Lobby + Team Reveal + Reaction Sticker Pad
   if (cfg.round === 0 || cfg.phase === 'lobby') {
     const teamData = snap.teams[me.teamIndex];
     bodyHtml = `
@@ -119,33 +356,31 @@ export function renderMobile({ snap, content, local, timeLeft, connected, soundE
 
       <section class="card" style="background:var(--ivory);padding:14px 16px">
         <div style="display:flex;align-items:center;justify-content:space-between">
-          <b style="font-size:14px">Waiting for Moderator to launch Reality Rush…</b>
+          <b style="font-size:14px">Waiting for Moderator to launch Arcade Rush…</b>
           <span class="num" style="font-weight:800;color:var(--indigo)">${snap.stats.uniqueStates}/36 States</span>
         </div>
       </section>
     `;
-  }
-
-  // Round 1, Phase Question: Reality Rush Controller
-  else if (cfg.round === 1 && cfg.phase === 'question') {
+  } else if (cfg.round === 1 && cfg.phase === 'question') {
     const q = snap.question;
     const locked = me.currentAnswer;
     const totalDur = Math.max(1, cfg.q_duration);
     const pct = Math.max(0, Math.min(100, (timeLeft / totalDur) * 100));
     const urgent = timeLeft <= 5;
-    const speedEst = Math.round(300 * (timeLeft / totalDur));
-    const curVal = local.sliderVal ?? 18;
 
     if (locked) {
       bodyHtml = `
         <section class="card pop-in" style="text-align:center;background:linear-gradient(180deg, #E8FBF4 0%, #FFFFFF 65%);border-color:var(--mint-dark);box-shadow:0 7px 0 var(--mint-dark)">
-          <div style="display:flex;justify-content:center;margin-bottom:8px">${mascotImg(team, 'happy', 96, 'mascot-bob')}</div>
-          <span style="font-size:12px;font-weight:800;color:var(--mint-dark);text-transform:uppercase;letter-spacing:.08em">Answer Locked In!</span>
-          <h2 style="font-size:32px;margin:6px 0">${locked.estimate} / 36 States</h2>
-          <p style="color:var(--ink-soft);font-size:15px;margin:0 0 16px">Locked in <b>${(locked.elapsedMs / 1000).toFixed(1)}s</b>. Eyes up on the auditorium screen for the reveal!</p>
+          <div style="display:flex;justify-content:center;margin-bottom:8px">${mascotImg(team, 'celebrate', 96, 'mascot-bob')}</div>
+          <span style="font-size:12px;font-weight:800;color:var(--mint-dark);text-transform:uppercase;letter-spacing:.08em">Mission Completed!</span>
+          <h2 style="font-size:32px;margin:6px 0">+${locked.totalPts} pts</h2>
+          <p style="color:var(--ink-soft);font-size:14px;margin:0 0 14px">
+            Solved in <b>${(locked.elapsedMs / 1000).toFixed(1)}s</b> · ${locked.mistakes} mistake${locked.mistakes === 1 ? '' : 's'}
+            ${locked.streakPts ? ' · ★ Clean Sweep +150!' : ''}
+          </p>
           <div class="rush-timer-bar" style="margin-bottom:10px"><div class="rush-timer-fill ${urgent ? 'urgent' : ''}" style="width:${pct}%"></div></div>
           <div style="display:flex;justify-content:space-between;font-weight:700;font-size:14px;color:var(--ink-soft)">
-            <span>${snap.stats.submittedCurrent} / ${snap.stats.totalPlayers} players locked</span>
+            <span>${snap.stats.submittedCurrent} / ${snap.stats.totalPlayers} finished</span>
             <span class="num">${Math.ceil(timeLeft)}s left</span>
           </div>
         </section>
@@ -159,90 +394,47 @@ export function renderMobile({ snap, content, local, timeLeft, connected, soundE
         </section>
       `;
     } else {
-      bodyHtml = `
-        <section class="card pop-in" style="padding:18px">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
-            <span style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--indigo)">Q${q.index + 1} of ${snap.totalQuestions} · ${escapeHtml(q.pillar)}</span>
-            <span class="pill num" style="padding:4px 10px;${urgent ? 'background:#FFE3DF;border-color:var(--terracotta-dark);color:var(--terracotta-dark)' : ''}">⏱ ${Math.ceil(timeLeft)}s</span>
-          </div>
-          <div class="rush-timer-bar" style="margin-bottom:14px"><div class="rush-timer-fill ${urgent ? 'urgent' : ''}" style="width:${pct}%"></div></div>
-
-          <h2 style="font-size:22px;line-height:1.2;margin-bottom:8px">${escapeHtml(q.prompt)}</h2>
-
-          <div class="dial-readout">
-            <span class="dial-num num" id="dial-display">${curVal}</span>
-            <span class="dial-denom">/ 36</span>
-          </div>
-
-          <input id="rush-slider" class="arcade-range" type="range" min="0" max="36" value="${curVal}">
-
-          <div class="quick-row">
-            <button type="button" class="q-chip" data-action="nudge" data-val="-1">−1</button>
-            ${[6, 12, 18, 24, 30].map((v) => `<button type="button" class="q-chip ${curVal === v ? 'active' : ''}" data-action="preset" data-val="${v}">${v}</button>`).join('')}
-            <button type="button" class="q-chip" data-action="nudge" data-val="1">+1</button>
-          </div>
-
-          <button type="button" class="btn btn-sun btn-lg" id="lock-btn" data-action="lock-answer">
-            LOCK IN ANSWER! (+${speedEst} speed)
-          </button>
-          <p style="text-align:center;font-size:12px;color:var(--ink-soft);margin:8px 0 0;font-weight:600">
-            ${snap.stats.submittedCurrent} / ${snap.stats.totalPlayers} locked · Closer + faster = max team points!
-          </p>
-        </section>
-      `;
+      if (!local.mg || local.mg.qIdx !== q.index || local.mg.type !== q.type) {
+        local.mg = initMiniGameState(q);
+      }
+      bodyHtml = renderMiniGameBody(q, local.mg, snap, timeLeft);
     }
-  }
-
-  // Round 1, Phase Reveal
-  else if (cfg.round === 1 && cfg.phase === 'reveal') {
+  } else if (cfg.round === 1 && cfg.phase === 'reveal') {
     const q = snap.question;
     const ans = me.currentAnswer;
-    const rev = snap.reveal;
-    const exactBadge = ans && ans.delta <= 2 ? '🎯 SHARP EYE!' : ans && ans.delta <= 5 ? '✨ SOLID READ!' : '📊 DATA CALIBRATED!';
+    const badge = ans ? (ans.streakPts ? '★ CLEAN SWEEP!' : '✨ MISSION COMPLETE!') : '⏱ TIME EXPIRED';
 
     bodyHtml = `
       <section class="card pop-in" style="border-color:${team.dark};background:linear-gradient(180deg, ${team.soft} 0%, #FFFFFF 45%)">
         <div style="display:flex;align-items:center;gap:14px">
-          ${mascotImg(team, ans && ans.delta <= 4 ? 'celebrate' : 'happy', 76)}
+          ${mascotImg(team, ans ? 'celebrate' : 'happy', 76)}
           <div>
-            <span style="font-size:12px;font-weight:800;text-transform:uppercase;color:${team.dark}">${ans ? exactBadge : 'Time Expired'}</span>
+            <span style="font-size:12px;font-weight:800;text-transform:uppercase;color:${team.dark}">${badge}</span>
             <h2 style="font-size:28px">${ans ? `+${ans.totalPts} pts` : '0 pts'}</h2>
-            ${ans ? `<small style="font-weight:700;color:var(--ink-soft)">Accuracy +${ans.accuracyPts} · Speed +${ans.speedPts}${ans.streakPts ? ` · Streak +${ans.streakPts}` : ''}</small>` : ''}
+            ${ans ? `<small style="font-weight:700;color:var(--ink-soft)">Accuracy +${ans.accuracyPts} · Speed +${ans.speedPts}${ans.streakPts ? ` · Clean +${ans.streakPts}` : ''}</small>` : ''}
           </div>
         </div>
-
-        <div style="margin:14px 0;padding:12px;border-radius:16px;background:#F4F7FF;border:2px solid var(--line)">
-          <div style="display:flex;justify-content:space-between;font-weight:800;font-size:15px;margin-bottom:6px">
-            <span>Official RVSK Reality: <b style="color:var(--mint-dark)">${q.target} / 36</b></span>
-            ${ans ? `<span>Yours: <b style="color:var(--indigo)">${ans.estimate}</b></span>` : ''}
-          </div>
-          ${rev ? `<small style="color:var(--ink-soft);font-weight:600">Room mean: ${rev.roomMean ?? '–'} · ${escapeHtml(q.insight)}</small>` : ''}
+        <div style="margin:12px 0 0;padding:12px;border-radius:16px;background:#F4F7FF;border:2px solid var(--line);font-size:13px;font-weight:600;color:var(--ink)">
+          ${escapeHtml(q.insight)}
         </div>
       </section>
 
       ${raceTrack(content.teams, snap.leaderboard, { compact: true, highlightTeam: me.teamIndex })}
-
-      ${cfg.auto_advance ? `<div style="text-align:center;font-weight:700;font-size:13px;color:var(--ink-soft)">Next step in <span class="num">${Math.max(1, Math.ceil(timeLeft))}s</span>…</div>` : ''}
+      ${cfg.auto_advance ? `<div style="text-align:center;font-weight:700;font-size:13px;color:var(--ink-soft)">Next mission in <span class="num">${Math.max(1, Math.ceil(timeLeft))}s</span>…</div>` : ''}
     `;
-  }
-
-  // Round 1, Phase Podium
-  else if (cfg.round === 1 && cfg.phase === 'podium') {
+  } else if (cfg.round === 1 && cfg.phase === 'podium') {
     const myStanding = snap.leaderboard.find((x) => x.teamIndex === me.teamIndex);
     bodyHtml = `
       <section class="squad-banner pop-in" style="background:linear-gradient(160deg, #FFF5D2 0%, #FFFFFF 80%);border-color:var(--marigold-dark);box-shadow:0 7px 0 var(--marigold-dark)">
-        <span style="font-size:12px;font-weight:800;text-transform:uppercase;color:var(--marigold-dark)">Reality Rush Complete!</span>
+        <span style="font-size:12px;font-weight:800;text-transform:uppercase;color:var(--marigold-dark)">Arcade Rush Complete!</span>
         <div style="display:flex;justify-content:center;margin:8px 0">${mascotImg(team, 'celebrate', 108, 'mascot-bob')}</div>
         <h2>${escapeHtml(team.name)} finished #${myStanding?.rank || '–'}!</h2>
-        <p style="font-weight:700;color:var(--ink-soft);margin:6px 0 0">Your contribution: <b style="color:var(--indigo)">${me.totalScore.toLocaleString()} pts</b> across ${me.answeredCount} challenges</p>
+        <p style="font-weight:700;color:var(--ink-soft);margin:6px 0 0">Your contribution: <b style="color:var(--indigo)">${me.totalScore.toLocaleString()} pts</b> across ${me.answeredCount} missions</p>
         ${cfg.auto_advance ? `<div class="pill-state">Advancing to Round 2 in <span class="num">${Math.max(1, Math.ceil(timeLeft))}s</span>…</div>` : ''}
       </section>
       ${raceTrack(content.teams, snap.leaderboard, { compact: true, highlightTeam: me.teamIndex })}
     `;
-  }
-
-  // Round 2: Auto-transition arrival at The Suryapur Mystery
-  else if (cfg.round >= 2) {
+  } else {
     const sp = content.suryapurPreview;
     bodyHtml = `
       <section class="card pop-in" style="padding:18px;border-color:var(--indigo)">
@@ -267,6 +459,16 @@ export function renderMobile({ snap, content, local, timeLeft, connected, soundE
   return `<main class="mobile-shell">${hud}${bodyHtml}</main>`;
 }
 
+function pointInPoly(x, y, poly) {
+  let hit = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [a, b] = poly[i];
+    const [c, d] = poly[j];
+    if ((b > y) !== (d > y) && x < ((c - a) * (y - b)) / ((d - b) || 1e-9) + a) hit = !hit;
+  }
+  return hit;
+}
+
 export function bindMobile(root, ctx) {
   const joinForm = root.querySelector('#player-join-form');
   if (joinForm) {
@@ -277,18 +479,442 @@ export function bindMobile(root, ctx) {
       const name = root.querySelector('#join-name').value.trim();
       await ctx.join({ state, role, name });
     });
+    return;
   }
 
-  const slider = root.querySelector('#rush-slider');
-  const display = root.querySelector('#dial-display');
-  if (slider && display) {
-    slider.addEventListener('input', (ev) => {
-      const val = Number(ev.target.value);
-      ctx.local.sliderVal = val;
-      display.textContent = String(val);
-      root.querySelectorAll('[data-action="preset"]').forEach((btn) => {
-        btn.classList.toggle('active', Number(btn.dataset.val) === val);
+  const snap = ctx.snap;
+  if (!snap || snap.config.round !== 1 || snap.config.phase !== 'question' || snap.me?.currentAnswer) return;
+  const q = snap.question;
+  const mg = ctx.local.mg;
+  if (!mg) return;
+
+  // ---- 1. Sort2 / Sort3 Card Deck Drag + Tap ----
+  if (q.type === 'sort2' || q.type === 'sort3') {
+    const card = root.querySelector('#active-drag-card');
+    const attemptDrop = async (zKey, clientX, clientY) => {
+      if (mg.submitting || mg.cursor >= mg.order.length) return false;
+      const origIdx = mg.order[mg.cursor];
+      const item = q.items[origIdx];
+      if (zKey !== item.target) {
+        mg.mistakes++;
+        mg.feedback = `Not there — ${item.why}`;
+        mg.feedbackKind = 'bad';
+        vibrate([12, 20, 12]);
+        sfx.playTick(true);
+        const fb = root.querySelector('#mg-fb');
+        const mk = root.querySelector('#mg-mistakes');
+        if (fb) { fb.textContent = mg.feedback; fb.className = 'mg-feedback bad'; }
+        if (mk) mk.textContent = String(mg.mistakes);
+        return false;
+      }
+      mg.answersMap[origIdx] = zKey;
+      mg.placedByZone[zKey] = (mg.placedByZone[zKey] || []).concat(item.text);
+      mg.cursor++;
+      mg.feedback = item.why;
+      mg.feedbackKind = 'ok';
+      vibrate(18);
+      sfx.playLock();
+      boom(clientX, clientY, 20);
+      ctx.sendProgress(mg.cursor, q.items.length);
+
+      if (mg.cursor >= q.items.length) {
+        mg.submitting = true;
+        const payload = q.items.map((_, i) => mg.answersMap[i]);
+        ctx.rerender();
+        await ctx.submitMission(q.index, payload, mg.mistakes);
+      } else {
+        ctx.rerender();
+      }
+      return true;
+    };
+
+    root.querySelectorAll('[data-drop-zone]').forEach((zone) => {
+      zone.addEventListener('click', (ev) => attemptDrop(zone.dataset.dropZone, ev.clientX, ev.clientY));
+    });
+
+    if (card) {
+      let sx = 0, sy = 0, active = false;
+      card.onpointerdown = (ev) => {
+        if (mg.submitting) return;
+        active = true;
+        sx = ev.clientX;
+        sy = ev.clientY;
+        card.setPointerCapture(ev.pointerId);
+        card.style.transition = 'none';
+        card.classList.add('lifting');
+        card.classList.remove('wobble');
+      };
+      card.onpointermove = (ev) => {
+        if (!active) return;
+        const dx = ev.clientX - sx;
+        const dy = ev.clientY - sy;
+        card.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx / 30}deg)`;
+        card.style.pointerEvents = 'none';
+        const under = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-drop-zone]');
+        card.style.pointerEvents = '';
+        root.querySelectorAll('[data-drop-zone]').forEach((z) => z.classList.toggle('hover', z === under));
+      };
+      card.onpointerup = async (ev) => {
+        if (!active) return;
+        active = false;
+        card.classList.remove('lifting');
+        root.querySelectorAll('[data-drop-zone]').forEach((z) => z.classList.remove('hover'));
+        card.style.pointerEvents = 'none';
+        const under = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-drop-zone]');
+        card.style.pointerEvents = '';
+        if (under) {
+          const ok = await attemptDrop(under.dataset.dropZone, ev.clientX, ev.clientY);
+          if (ok) return;
+        }
+        card.style.transition = 'transform 0.35s cubic-bezier(.3,1.6,.5,1)';
+        card.style.transform = '';
+        if (under) {
+          void card.offsetWidth;
+          card.classList.add('wobble');
+        }
+      };
+    }
+  }
+
+  // ---- 2. Spot the Gap Canvas Lasso ----
+  else if (q.type === 'lasso' && q.map) {
+    const cv = root.querySelector('#gap-canvas');
+    const clearBtn = root.querySelector('#lasso-clear');
+    const lockBtn = root.querySelector('#lasso-lock');
+    if (!cv) return;
+    const ctx2d = cv.getContext('2d');
+    const W = q.map.width;
+    const H = q.map.height;
+    const pts = q.map.points;
+    let drawing = false;
+
+    const toCanvasPt = (ev) => {
+      const r = cv.getBoundingClientRect();
+      return [(ev.clientX - r.left) * (W / r.width), (ev.clientY - r.top) * (H / r.height)];
+    };
+
+    const drawMap = () => {
+      ctx2d.clearRect(0, 0, W, H);
+      ctx2d.strokeStyle = '#E4EAF8';
+      ctx2d.lineWidth = 1;
+      for (let x = 40; x < W; x += 40) { ctx2d.beginPath(); ctx2d.moveTo(x, 0); ctx2d.lineTo(x, H); ctx2d.stroke(); }
+      for (let y = 40; y < H; y += 40) { ctx2d.beginPath(); ctx2d.moveTo(0, y); ctx2d.lineTo(W, y); ctx2d.stroke(); }
+
+      pts.forEach((p) => {
+        const hit = mg.closed && pointInPoly(p.x, p.y, mg.path);
+        ctx2d.beginPath();
+        ctx2d.arc(p.x, p.y, p.low ? 9 : 7, 0, Math.PI * 2);
+        ctx2d.fillStyle = p.low ? '#F47C68' : '#26B88F';
+        ctx2d.fill();
+        ctx2d.lineWidth = hit ? 4 : 2;
+        ctx2d.strokeStyle = hit ? '#243047' : '#FFFFFF';
+        ctx2d.stroke();
       });
+
+      if (mg.path.length > 1) {
+        ctx2d.beginPath();
+        mg.path.forEach(([x, y], i) => (i ? ctx2d.lineTo(x, y) : ctx2d.moveTo(x, y)));
+        if (mg.closed) ctx2d.closePath();
+        ctx2d.strokeStyle = '#4057D6';
+        ctx2d.lineWidth = 5;
+        ctx2d.lineCap = 'round';
+        ctx2d.lineJoin = 'round';
+        ctx2d.stroke();
+        if (mg.closed) {
+          ctx2d.fillStyle = 'rgba(64, 87, 214, 0.14)';
+          ctx2d.fill();
+        }
+      }
+    };
+
+    cv.onpointerdown = (ev) => {
+      if (mg.submitting) return;
+      drawing = true;
+      mg.closed = false;
+      mg.path = [toCanvasPt(ev)];
+      if (lockBtn) lockBtn.disabled = true;
+      cv.setPointerCapture(ev.pointerId);
+      drawMap();
+    };
+    cv.onpointermove = (ev) => {
+      if (!drawing) return;
+      mg.path.push(toCanvasPt(ev));
+      drawMap();
+    };
+    cv.onpointerup = () => {
+      if (!drawing) return;
+      drawing = false;
+      if (mg.path.length < 10) {
+        mg.path = [];
+        drawMap();
+        return;
+      }
+      const d = Math.hypot(mg.path[0][0] - mg.path.at(-1)[0], mg.path[0][1] - mg.path.at(-1)[1]);
+      if (d > 140) {
+        mg.feedback = 'Close the loop near where you started!';
+        mg.feedbackKind = 'bad';
+        const fb = root.querySelector('#mg-fb');
+        if (fb) { fb.textContent = mg.feedback; fb.className = 'mg-feedback bad'; }
+        drawMap();
+        return;
+      }
+      mg.closed = true;
+      let lows = 0, healthy = 0;
+      pts.forEach((p) => {
+        if (pointInPoly(p.x, p.y, mg.path)) {
+          if (p.low) lows++;
+          else healthy++;
+        }
+      });
+      mg.caughtLow = lows;
+      mg.caughtHealthy = healthy;
+      mg.feedback = `Looped ${lows} low-attendance & ${healthy} healthy schools. Tap Lock Cluster!`;
+      mg.feedbackKind = lows >= 6 ? 'ok' : '';
+      const fb = root.querySelector('#mg-fb');
+      if (fb) { fb.textContent = mg.feedback; fb.className = `mg-feedback ${mg.feedbackKind}`; }
+      if (lockBtn) lockBtn.disabled = false;
+      ctx.sendProgress(Math.min(7, lows), 8);
+      drawMap();
+    };
+
+    if (clearBtn) {
+      clearBtn.onclick = () => {
+        mg.path = [];
+        mg.closed = false;
+        mg.feedback = 'Draw a loop around the tight coral cluster.';
+        mg.feedbackKind = '';
+        if (lockBtn) lockBtn.disabled = true;
+        drawMap();
+      };
+    }
+
+    if (lockBtn) {
+      lockBtn.onclick = async (ev) => {
+        if (!mg.closed || mg.submitting) return;
+        mg.submitting = true;
+        lockBtn.disabled = true;
+        try {
+          const r = lockBtn.getBoundingClientRect();
+          await ctx.submitMission(q.index, { poly: mg.path }, mg.mistakes);
+          boom(r.left + r.width / 2, r.top + r.height / 2, 26);
+        } catch (err) {
+          mg.submitting = false;
+          mg.mistakes++;
+          mg.feedback = err.message;
+          mg.feedbackKind = 'bad';
+          lockBtn.disabled = false;
+          const fb = root.querySelector('#mg-fb');
+          if (fb) { fb.textContent = mg.feedback; fb.className = 'mg-feedback bad'; }
+        }
+      };
+    }
+
+    drawMap();
+  }
+
+  // ---- 3. Wire the 6A Hub (Live SVG Rubber-Band Drag + Tap) ----
+  else if (q.type === 'wire') {
+    const board = root.querySelector('#wire-board');
+    const svg = root.querySelector('#wire-svg');
+
+    const drawWires = (liveLine = null) => {
+      if (!board || !svg) return;
+      const br = board.getBoundingClientRect();
+      let html = '';
+      Object.entries(mg.matched).forEach(([nodeIdStr]) => {
+        const nid = Number(nodeIdStr);
+        const leftDot = board.querySelector(`[data-node-id="${nid}"] .pin-dot`);
+        const rightDot = board.querySelector(`[data-socket-id="${nid}"] .pin-dot`);
+        if (!leftDot || !rightDot) return;
+        const lr = leftDot.getBoundingClientRect();
+        const rr = rightDot.getBoundingClientRect();
+        const x1 = lr.left + lr.width / 2 - br.left;
+        const y1 = lr.top + lr.height / 2 - br.top;
+        const x2 = rr.left + rr.width / 2 - br.left;
+        const y2 = rr.top + rr.height / 2 - br.top;
+        const cx = (x1 + x2) / 2;
+        const col = q.nodes[nid].color;
+        html += `<path d="M${x1},${y1} C${cx},${y1} ${cx},${y2} ${x2},${y2}" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round"/>`;
+      });
+      if (liveLine) {
+        const { x1, y1, x2, y2, color } = liveLine;
+        const cx = (x1 + x2) / 2;
+        html += `<path d="M${x1},${y1} C${cx},${y1} ${cx},${y2} ${x2},${y2}" fill="none" stroke="${color}" stroke-width="5" stroke-dasharray="7 6" stroke-linecap="round"/>`;
+      }
+      svg.innerHTML = html;
+    };
+
+    const tryConnect = async (nodeId, socketId, cx, cy) => {
+      if (mg.submitting || mg.matched[nodeId] !== undefined || mg.matched[socketId] !== undefined) return;
+      if (nodeId !== socketId) {
+        mg.mistakes++;
+        mg.selectedLeft = null;
+        mg.feedback = `${q.nodes[nodeId].pillar} answers a different school question!`;
+        mg.feedbackKind = 'bad';
+        vibrate([12, 20, 12]);
+        sfx.playTick(true);
+        ctx.rerender();
+        return;
+      }
+      mg.matched[nodeId] = socketId;
+      mg.selectedLeft = null;
+      mg.feedback = `${q.nodes[nodeId].pillar} connected to the Hub!`;
+      mg.feedbackKind = 'ok';
+      vibrate(18);
+      sfx.playLock();
+      boom(cx, cy, 20);
+      const done = Object.keys(mg.matched).length;
+      ctx.sendProgress(done, q.nodes.length);
+
+      if (done >= q.nodes.length) {
+        mg.submitting = true;
+        ctx.rerender();
+        await ctx.submitMission(q.index, q.nodes.map((_, i) => i), mg.mistakes);
+      } else {
+        ctx.rerender();
+      }
+    };
+
+    root.querySelectorAll('.wire-node:not(.done)').forEach((nodeEl) => {
+      const nid = Number(nodeEl.dataset.nodeId);
+      let dragging = false, moved = false, sx = 0, sy = 0;
+
+      nodeEl.onpointerdown = (ev) => {
+        if (mg.submitting) return;
+        dragging = true;
+        moved = false;
+        sx = ev.clientX;
+        sy = ev.clientY;
+        nodeEl.setPointerCapture(ev.pointerId);
+      };
+      nodeEl.onpointermove = (ev) => {
+        if (!dragging) return;
+        if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 8) moved = true;
+        if (!moved) return;
+        const br = board.getBoundingClientRect();
+        const dot = nodeEl.querySelector('.pin-dot').getBoundingClientRect();
+        drawWires({
+          x1: dot.left + dot.width / 2 - br.left,
+          y1: dot.top + dot.height / 2 - br.top,
+          x2: ev.clientX - br.left,
+          y2: ev.clientY - br.top,
+          color: q.nodes[nid].color,
+        });
+        const under = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.wire-socket:not(.done)');
+        root.querySelectorAll('.wire-socket').forEach((s) => s.classList.toggle('hover', s === under));
+      };
+      nodeEl.onpointerup = async (ev) => {
+        if (!dragging) return;
+        dragging = false;
+        root.querySelectorAll('.wire-socket').forEach((s) => s.classList.remove('hover'));
+        drawWires();
+        if (!moved) {
+          mg.selectedLeft = mg.selectedLeft === nid ? null : nid;
+          ctx.rerender();
+          return;
+        }
+        const under = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.wire-socket:not(.done)');
+        if (under) await tryConnect(nid, Number(under.dataset.socketId), ev.clientX, ev.clientY);
+      };
+    });
+
+    root.querySelectorAll('.wire-socket:not(.done)').forEach((sockEl) => {
+      sockEl.addEventListener('click', (ev) => {
+        if (mg.selectedLeft !== null) {
+          tryConnect(mg.selectedLeft, Number(sockEl.dataset.socketId), ev.clientX, ev.clientY);
+        }
+      });
+    });
+
+    requestAnimationFrame(() => drawWires());
+  }
+
+  // ---- 4. Data Pipeline Sequence Drag + Tap ----
+  else if (q.type === 'order') {
+    const placeTile = async (tileId, slotIdx, cx, cy) => {
+      if (mg.submitting || mg.placed[slotIdx] !== null) return false;
+      if (tileId !== slotIdx) {
+        mg.mistakes++;
+        mg.feedback = `Step ${slotIdx + 1} needs a different stage — fix quality closest to schools first!`;
+        mg.feedbackKind = 'bad';
+        vibrate([12, 20, 12]);
+        sfx.playTick(true);
+        const fb = root.querySelector('#mg-fb');
+        const mk = root.querySelector('#mg-mistakes');
+        if (fb) { fb.textContent = mg.feedback; fb.className = 'mg-feedback bad'; }
+        if (mk) mk.textContent = String(mg.mistakes);
+        return false;
+      }
+      mg.placed[slotIdx] = tileId;
+      mg.remaining = mg.remaining.filter((x) => x !== tileId);
+      mg.feedback = `Step ${slotIdx + 1} locked in sequence!`;
+      mg.feedbackKind = 'ok';
+      vibrate(18);
+      sfx.playLock();
+      boom(cx, cy, 18);
+      const done = mg.placed.filter((x) => x !== null).length;
+      ctx.sendProgress(done, q.steps.length);
+
+      if (done >= q.steps.length) {
+        mg.submitting = true;
+        ctx.rerender();
+        await ctx.submitMission(q.index, q.steps.map((_, i) => i), mg.mistakes);
+      } else {
+        ctx.rerender();
+      }
+      return true;
+    };
+
+    root.querySelectorAll('.pipe-tile').forEach((tile) => {
+      const tid = Number(tile.dataset.tileId);
+      let active = false, moved = false, sx = 0, sy = 0;
+
+      tile.onpointerdown = (ev) => {
+        if (mg.submitting) return;
+        active = true;
+        moved = false;
+        sx = ev.clientX;
+        sy = ev.clientY;
+        tile.setPointerCapture(ev.pointerId);
+        tile.style.transition = 'none';
+        tile.classList.add('lifting');
+        tile.classList.remove('wobble');
+      };
+      tile.onpointermove = (ev) => {
+        if (!active) return;
+        const dx = ev.clientX - sx, dy = ev.clientY - sy;
+        if (Math.hypot(dx, dy) > 8) moved = true;
+        tile.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx / 45}deg)`;
+        tile.style.pointerEvents = 'none';
+        const under = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.pipe-slot:not(.filled)');
+        tile.style.pointerEvents = '';
+        root.querySelectorAll('.pipe-slot').forEach((s) => s.classList.toggle('hover', s === under));
+      };
+      tile.onpointerup = async (ev) => {
+        if (!active) return;
+        active = false;
+        tile.classList.remove('lifting');
+        root.querySelectorAll('.pipe-slot').forEach((s) => s.classList.remove('hover'));
+        if (!moved) {
+          tile.style.transform = '';
+          const nextSlot = mg.placed.findIndex((x) => x === null);
+          if (nextSlot >= 0) await placeTile(tid, nextSlot, ev.clientX, ev.clientY);
+          return;
+        }
+        tile.style.pointerEvents = 'none';
+        const under = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.pipe-slot:not(.filled)');
+        tile.style.pointerEvents = '';
+        if (under) {
+          const ok = await placeTile(tid, Number(under.dataset.slotIdx), ev.clientX, ev.clientY);
+          if (ok) return;
+        }
+        tile.style.transition = 'transform 0.35s cubic-bezier(.3,1.6,.5,1)';
+        tile.style.transform = '';
+        if (under) {
+          void tile.offsetWidth;
+          tile.classList.add('wobble');
+        }
+      };
     });
   }
 }

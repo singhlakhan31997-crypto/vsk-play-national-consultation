@@ -89,4 +89,4 @@ Three original upstream checkpoints exist in the workspace and **must remain unt
 
 ## 5. Current Development Checkpoint
 
-- **Milestone 1 (Complete Playable Multiplayer Foundation — Lobby + Countdown + Reality Rush + Team Race + Auto-Transition + 4 Views)**: **Completed & Verified** (`tests/verify_milestone1.py` passed across 4 live browser contexts with zero errors). See `NEXT_TASK.md` for Milestone 2 (Suryapur Mystery, Connect & Protect, Idea Garden, Vision 90, Grand Finale).
+- **Milestone 1 + 5-Mini-Game Interactive Upgrade**: **Completed & Verified** (`tests/verify_milestone1.py` passed across 4 live browser contexts with zero errors, verifying real pointer drag/draw across all 5 missions: *Data Shield*, *Spot the Gap*, *Wire the 6A Hub*, *Data Pipeline*, and *Role & Phish Gate*). See `NEXT_TASK.md` for Milestone 2 (Suryapur Mystery interactive case, Idea Garden, Vision 90, Grand Finale).

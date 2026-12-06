@@ -3,7 +3,6 @@ import { escapeHtml } from '../fx.js';
 
 /**
  * 4. Live Analytics Dashboard (`view=analytics`).
- * Subscribes to the exact same authoritative WebSocket room session.
  */
 export function renderAnalytics({ snap, content, connected, soundEnabled }) {
   const cfg = snap.config;
@@ -36,9 +35,9 @@ export function renderAnalytics({ snap, content, connected, soundEnabled }) {
           <span style="font-size:12px;color:var(--ink-soft);font-weight:600">${Math.round((snap.stats.uniqueStates / 36) * 100)}% States &amp; UTs</span>
         </div>
         <div class="kpi-card">
-          <small>Current Q Lock-In</small>
+          <small>Current Mission Done</small>
           <b class="num">${subPct}%</b>
-          <span style="font-size:12px;color:var(--ink-soft);font-weight:600">${snap.stats.submittedCurrent} of ${totalP} submitted</span>
+          <span style="font-size:12px;color:var(--ink-soft);font-weight:600">${snap.stats.submittedCurrent} of ${totalP} completed</span>
         </div>
         <div class="kpi-card">
           <small>Mean Accuracy</small>
@@ -83,28 +82,25 @@ export function renderAnalytics({ snap, content, connected, soundEnabled }) {
           </section>
 
           <section class="card">
-            <h2 style="font-size:22px;margin-bottom:12px">Perception vs Reality — Indicator Telemetry</h2>
+            <h2 style="font-size:22px;margin-bottom:12px">Interactive Mini-Game Mission Telemetry</h2>
             <div style="display:grid;gap:12px">
-              ${a.questions.map((q) => {
-                const revealed = q.target !== null && q.target !== undefined;
-                return `
-                  <div style="padding:12px;border-radius:16px;background:var(--bg);border:1.5px solid var(--line)">
-                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-                      <b>Q${q.index + 1} · ${escapeHtml(q.shortLabel)}</b>
-                      <span class="num" style="font-size:13px;font-weight:700;color:var(--ink-soft)">
-                        ${q.responses} responses ${q.avgResponseMs ? `· avg ${(q.avgResponseMs / 1000).toFixed(1)}s` : ''}
-                      </span>
-                    </div>
-                    ${revealed ? `
-                      <div style="display:grid;grid-template-columns:1fr 1fr 90px;gap:10px;align-items:center;font-size:13px;font-weight:700">
-                        <div>Room Mean: <b style="color:var(--indigo)">${q.roomMean ?? '–'}</b></div>
-                        <div>RVSK Reality: <b style="color:var(--mint-dark)">${q.target} / 36</b></div>
-                        <div class="num" style="text-align:right">${q.deltaGap !== null ? `Gap ${q.deltaGap > 0 ? '+' : ''}${q.deltaGap}` : '–'}</div>
-                      </div>
-                    ` : `<div style="font-size:13px;color:var(--ink-mut);font-weight:600">Hidden until question reveal to preserve independent estimation.</div>`}
+              ${a.questions.map((q) => `
+                <div style="padding:12px;border-radius:16px;background:var(--bg);border:1.5px solid var(--line)">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                    <b>M${q.index + 1} · ${escapeHtml(q.title)} <small style="color:var(--indigo)">(${escapeHtml(q.type)})</small></b>
+                    <span class="num" style="font-size:13px;font-weight:700;color:var(--ink-soft)">
+                      ${q.responses} completed ${q.avgResponseMs ? `· avg ${(q.avgResponseMs / 1000).toFixed(1)}s` : ''}
+                    </span>
                   </div>
-                `;
-              }).join('')}
+                  ${q.responses ? `
+                    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;font-size:13px;font-weight:700">
+                      <div>Clean Sweeps: <b style="color:var(--mint-dark)">${q.cleanRatePct}%</b></div>
+                      <div>Avg Mistakes: <b style="color:var(--terracotta-dark)">${q.avgMistakes ?? 0}</b></div>
+                      <div>Pillar: <b style="color:var(--indigo)">${escapeHtml(q.pillar)}</b></div>
+                    </div>
+                  ` : `<div style="font-size:13px;color:var(--ink-mut);font-weight:600">Awaiting mission completions…</div>`}
+                </div>
+              `).join('')}
             </div>
           </section>
 
@@ -152,14 +148,14 @@ export function renderAnalytics({ snap, content, connected, soundEnabled }) {
                 const p = ev.payload || {};
                 const teamName = typeof p.team === 'number' ? content.teams[p.team]?.name : '';
                 let desc = JSON.stringify(p);
-                if (ev.kind === 'room_created') desc = `Room ${p.code} opened (${p.q_duration}s per question)`;
+                if (ev.kind === 'room_created') desc = `Room ${p.code} opened (${p.q_duration}s per mission)`;
                 else if (ev.kind === 'join') desc = `${p.name} (${p.state} · ${p.role}) joined ${teamName}`;
                 else if (ev.kind === 'simulate_bots') desc = `Added ${p.count} simulated delegates across mixed squads`;
-                else if (ev.kind === 'countdown') desc = `Synchronised countdown started for Reality Rush`;
-                else if (ev.kind === 'question') desc = `Question ${(p.q_idx ?? 0) + 1} opened`;
-                else if (ev.kind === 'answer') desc = `${p.name} (${teamName}) locked Q${(p.q_idx ?? 0) + 1}`;
-                else if (ev.kind === 'reveal') desc = `Revealed Q${(p.q_idx ?? 0) + 1} & updated team race`;
-                else if (ev.kind === 'podium') desc = `Reality Rush Podium celebrated`;
+                else if (ev.kind === 'countdown') desc = `Synchronised countdown started for Arcade Rush`;
+                else if (ev.kind === 'question') desc = `Mission ${(p.q_idx ?? 0) + 1} opened`;
+                else if (ev.kind === 'answer') desc = `${p.name} (${teamName}) completed M${(p.q_idx ?? 0) + 1}${p.clean ? ' ★ Clean Sweep!' : ''}`;
+                else if (ev.kind === 'reveal') desc = `Revealed M${(p.q_idx ?? 0) + 1} & updated team race`;
+                else if (ev.kind === 'podium') desc = `Arcade Rush Podium celebrated`;
                 else if (ev.kind === 'round_transition') desc = `Auto-advanced to Round ${p.round}: ${p.title}`;
                 return `
                   <div style="padding:8px 10px;border-radius:12px;background:var(--bg);border:1.5px solid var(--line);font-size:13px">

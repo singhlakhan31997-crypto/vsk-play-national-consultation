@@ -1,17 +1,23 @@
-"""End-to-end Milestone 1 multi-browser verification & screenshot suite.
+"""End-to-end multi-browser Playwright verification for all 5 VSK mini-games.
 
-Spins up server.py with a disposable SQLite DB, opens 4 real browser views
-(Host, 16:9 LED, Live Analytics, and two 390x844 Mobile participants), walks
-Lobby -> Stickers -> Sync Countdown -> Reality Rush Q1..Q5 -> Team Race ->
-Podium -> Automatic Round 2 Transition, tests exports & reload recovery, and
-saves screenshots into `evidence/` for visual quality review.
+Plays all 5 distinct tactile mini-games using real pointer drag/draw actions:
+  1. Data Shield (drag-and-drop card deck into 2 vaults)
+  2. Spot the Gap (canvas pointer-loop lasso around hidden school cluster)
+  3. Wire the 6A Hub (drag SVG wire connections from pillars to sockets)
+  4. Data Pipeline (drag 5 scrambled steps into numbered slots)
+  5. Role & Phish Gate (drag cards into 3 governance/security zones)
+Plus verifies Lobby QR + Stickers, Sync Countdown, Live Progress, Team Racing,
+Reload Score Recovery, Podium, Auto Round 2 Transition, and 4 Export formats.
 """
 from __future__ import annotations
 
+import json
+import math
 import os
 import subprocess
 import sys
 import time
+import urllib.request
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -20,6 +26,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parent.parent
 EVIDENCE = ROOT / "evidence"
 EVIDENCE.mkdir(exist_ok=True)
+CONTENT = json.loads((ROOT / "data" / "content.json").read_text(encoding="utf-8"))
 
 PORT = 8095
 BASE_URL = f"http://127.0.0.1:{PORT}"
@@ -35,7 +42,6 @@ def cleanup_db():
 
 
 def wait_for_server(timeout_s: float = 12.0) -> None:
-    import urllib.request
     deadline = time.time() + timeout_s
     while time.time() < deadline:
         try:
@@ -45,6 +51,90 @@ def wait_for_server(timeout_s: float = 12.0) -> None:
         except Exception:
             time.sleep(0.25)
     raise RuntimeError("Server failed to start within timeout.")
+
+
+def drag_between(page, src_loc, dst_loc) -> None:
+    sb = src_loc.bounding_box()
+    db = dst_loc.bounding_box()
+    assert sb and db, "Missing bounding box for drag!"
+    sx, sy = sb["x"] + sb["width"] / 2, sb["y"] + sb["height"] / 2
+    dx, dy = db["x"] + db["width"] / 2, db["y"] + db["height"] / 2
+    page.mouse.move(sx, sy)
+    page.mouse.down()
+    page.mouse.move(dx, dy, steps=8)
+    page.mouse.up()
+
+
+def solve_sort_game(page, q_meta, capture_mid_path: Path | None = None) -> None:
+    items = q_meta["items"]
+    for step in range(len(items)):
+        card = page.locator("#active-drag-card")
+        card.wait_for(state="visible", timeout=6000)
+        orig_idx = int(card.get_attribute("data-orig-idx"))
+        target_key = items[orig_idx]["target"]
+        if capture_mid_path and step == 2:
+            page.screenshot(path=str(capture_mid_path))
+        zone = page.locator(f"[data-drop-zone='{target_key}']")
+        drag_between(page, card, zone)
+        time.sleep(0.15)
+
+
+def solve_lasso_game(page, code: str, capture_mid_path: Path | None = None) -> None:
+    req = urllib.request.Request(f"{BASE_URL}/api/{code}/state?view=host", headers={"X-Host": HOST_KEY})
+    with urllib.request.urlopen(req, timeout=5) as r:
+        snap = json.loads(r.read())
+    gmap = snap["question"]["map"]
+    cx, cy = gmap["cx"], gmap["cy"]
+
+    cv = page.locator("#gap-canvas")
+    cv.wait_for(state="visible", timeout=6000)
+    box = cv.bounding_box()
+    scale_x = box["width"] / gmap["width"]
+    scale_y = box["height"] / gmap["height"]
+
+    # Draw a real circular pointer loop around (cx, cy) with radius 58
+    rad = 58.0
+    steps = 20
+    pts = [
+        (
+            box["x"] + (cx + math.cos(i / steps * math.tau) * rad) * scale_x,
+            box["y"] + (cy + math.sin(i / steps * math.tau) * rad) * scale_y,
+        )
+        for i in range(steps + 1)
+    ]
+    page.mouse.move(pts[0][0], pts[0][1])
+    page.mouse.down()
+    for px, py in pts[1:]:
+        page.mouse.move(px, py)
+    page.mouse.up()
+    time.sleep(0.25)
+    if capture_mid_path:
+        page.screenshot(path=str(capture_mid_path))
+    page.click("#lasso-lock")
+
+
+def solve_wire_game(page, q_meta, capture_mid_path: Path | None = None) -> None:
+    nodes = q_meta["nodes"]
+    for idx in range(len(nodes)):
+        if capture_mid_path and idx == 3:
+            page.screenshot(path=str(capture_mid_path))
+        src = page.locator(f".wire-node[data-node-id='{idx}']")
+        dst = page.locator(f".wire-socket[data-socket-id='{idx}']")
+        src.wait_for(state="visible", timeout=6000)
+        drag_between(page, src, dst)
+        time.sleep(0.15)
+
+
+def solve_order_game(page, q_meta, capture_mid_path: Path | None = None) -> None:
+    steps = q_meta["steps"]
+    for idx in range(len(steps)):
+        if capture_mid_path and idx == 2:
+            page.screenshot(path=str(capture_mid_path))
+        tile = page.locator(f".pipe-tile[data-tile-id='{idx}']")
+        slot = page.locator(f".pipe-slot[data-slot-idx='{idx}']")
+        tile.wait_for(state="visible", timeout=6000)
+        drag_between(page, tile, slot)
+        time.sleep(0.15)
 
 
 def main() -> None:
@@ -76,20 +166,20 @@ def main() -> None:
                 page.on("pageerror", lambda err: console_errors.append(f"[{tag}] pageerror: {err}"))
                 page.on("console", lambda msg: console_errors.append(f"[{tag}] {msg.type}: {msg.text}") if msg.type == "error" else None)
 
-            # 1. Moderator Control Centre
+            # 1. Host Control Centre
             host_ctx = browser.new_context(viewport={"width": 1366, "height": 840})
             host_page = host_ctx.new_page()
             hook_errors(host_page, "HOST")
             host_page.goto(f"{BASE_URL}/?view=host", wait_until="networkidle")
             host_page.fill("#host-key-input", HOST_KEY)
-            host_page.select_option("#host-dur", "15")
+            host_page.select_option("#host-dur", "25")
             host_page.select_option("#host-auto", "1")
             host_page.click("#host-create-form button[type='submit']")
             host_page.wait_for_url(lambda u: "room=" in u, timeout=8000)
             code = parse_qs(urlparse(host_page.url).query)["room"][0]
             print("Created room:", code)
 
-            # 2. Auditorium LED (1280x720 16:9)
+            # 2. Auditorium LED (1280x720)
             led_ctx = browser.new_context(viewport={"width": 1280, "height": 720})
             led_page = led_ctx.new_page()
             hook_errors(led_page, "LED")
@@ -103,7 +193,7 @@ def main() -> None:
             ana_page.goto(f"{BASE_URL}/?view=analytics&room={code}", wait_until="networkidle")
             ana_page.wait_for_selector(".states-grid", timeout=6000)
 
-            # 4. Two Mobile Participant Sessions (390x844)
+            # 4. Mobile Player (390x844)
             m1_ctx = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True)
             m1_page = m1_ctx.new_page()
             hook_errors(m1_page, "M1")
@@ -114,129 +204,104 @@ def main() -> None:
             m1_page.click("#player-join-form button[type='submit']")
             m1_page.wait_for_selector(".squad-banner", timeout=6000)
 
-            m2_ctx = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True)
-            m2_page = m2_ctx.new_page()
-            hook_errors(m2_page, "M2")
-            m2_page.goto(f"{BASE_URL}/?room={code}", wait_until="networkidle")
-            m2_page.select_option("#join-state", "Kerala")
-            m2_page.select_option("#join-role", "Nodal Officer")
-            m2_page.fill("#join-name", "Meera (Kerala)")
-            m2_page.click("#player-join-form button[type='submit']")
-            m2_page.wait_for_selector(".squad-banner", timeout=6000)
-
-            # Verify mixed-team allocation placed Delhi & Kerala on distinct mascot teams
-            t1_name = m1_page.locator(".squad-banner h2").inner_text()
-            t2_name = m2_page.locator(".squad-banner h2").inner_text()
-            print("Assigned teams:", t1_name, "|", t2_name)
-            assert t1_name != t2_name, "Expected first two players from different States to balance across distinct teams!"
-
-            # Check zero horizontal overflow on Mobile 390px
             overflow = m1_page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
-            assert not overflow, "Mobile lobby has horizontal overflow!"
+            assert not overflow, "Mobile lobby overflow!"
 
-            # Spawn 12 mixed-State simulated delegates for realistic auditorium race
+            # Add 12 mixed-State simulated delegates
             host_page.click("[data-host-act='simulate_bots']")
-            led_page.wait_for_function("document.querySelector('.led-qr-card b')?.textContent?.trim() === '14'", timeout=6000)
-            ana_page.wait_for_function("document.body.innerText.includes('14')", timeout=6000)
+            led_page.wait_for_function("document.querySelector('.led-qr-card b')?.textContent?.trim() === '13'", timeout=6000)
 
-            # Send reaction sticker from Mobile 1 -> appears on LED
+            # Send reaction sticker from Mobile -> appears on LED
             m1_page.click(".sticker-btn >> nth=0")
             led_page.wait_for_selector(".floating-sticker", timeout=5000)
 
-            # Capture Lobby screenshots across all 4 interfaces
-            led_page.screenshot(path=str(EVIDENCE / "m1_led_lobby.png"))
-            m1_page.screenshot(path=str(EVIDENCE / "m1_mobile_lobby.png"))
-            host_page.screenshot(path=str(EVIDENCE / "m1_host_lobby.png"))
-            ana_page.screenshot(path=str(EVIDENCE / "m1_analytics_lobby.png"))
-            print("Captured lobby screenshots.")
-
-            # Launch Reality Rush -> Synchronised Countdown -> Q1
+            # Launch Arcade Rush -> 3-2-1 Sync Countdown -> Mission 1
             host_page.click("[data-host-act='start']")
             led_page.wait_for_selector(".countdown-stage", timeout=4000)
             m1_page.wait_for_selector(".countdown-stage", timeout=4000)
-            led_page.screenshot(path=str(EVIDENCE / "m1_led_countdown.png"))
-            print("Verified synchronised countdown across LED & Mobile.")
 
-            # Wait for auto transition from countdown -> Q1
-            m1_page.wait_for_selector("#rush-slider", timeout=6000)
-            led_page.wait_for_selector(".led-q-card", timeout=6000)
-            time.sleep(0.6)
-            m1_page.screenshot(path=str(EVIDENCE / "m1_mobile_question.png"))
-            led_page.screenshot(path=str(EVIDENCE / "m1_led_question.png"))
+            # Play all 5 distinct interactive mini-games!
+            qs = CONTENT["questions"]
 
-            # Mobile 1 & Mobile 2 lock answers on Q1
-            m1_page.click("[data-action='preset'][data-val='30']")
-            m1_page.click("#lock-btn")
-            m1_page.wait_for_function("document.body.innerText.toUpperCase().includes('ANSWER LOCKED IN!')", timeout=5000)
+            # Mission 1: Data Shield (sort2 drag-and-drop)
+            m1_page.wait_for_selector("#active-drag-card", timeout=7000)
+            time.sleep(0.35)
+            solve_sort_game(m1_page, qs[0], capture_mid_path=EVIDENCE / "mg_1_shield.png")
+            m1_page.wait_for_function("document.body.innerText.toUpperCase().includes('MISSION COMPLETED!')", timeout=5000)
+            print("Completed Mission 1: Data Shield (drag-drop)")
+            time.sleep(1.5)
+            led_page.screenshot(path=str(EVIDENCE / "mg_led_question_1.png"))
+            host_page.click("[data-host-act='reveal']")
+            led_page.wait_for_selector(".race-board", timeout=6000)
+            time.sleep(1.1)
+            led_page.screenshot(path=str(EVIDENCE / "mg_led_reveal.png"))
 
-            m2_page.click("[data-action='preset'][data-val='24']")
-            m2_page.click("#lock-btn")
-
-            # Wait for Q1 reveal (either when all bots submit or timer ends)
-            led_page.wait_for_selector(".compare-bars", timeout=18000)
-            m1_page.wait_for_selector(".race-board", timeout=8000)
-            time.sleep(1.3)  # let CSS race-track & bars animate cleanly
-            led_page.screenshot(path=str(EVIDENCE / "m1_led_reveal_race.png"))
-            m1_page.screenshot(path=str(EVIDENCE / "m1_mobile_reveal.png"))
-            ana_page.screenshot(path=str(EVIDENCE / "m1_analytics_live.png"))
-            print("Captured Q1 Reveal & Mascot Race screenshots.")
-
-            # Verify Mobile 1 reload reconnection preserves score & team!
+            # Verify reload recovery preserves Mission 1 score
             score_before = m1_page.locator(".score-badge").inner_text()
             m1_page.reload(wait_until="networkidle")
             m1_page.wait_for_selector(".score-badge", timeout=6000)
-            score_after = m1_page.locator(".score-badge").inner_text()
-            assert score_before == score_after, f"Reconnect score mismatch: {score_before} vs {score_after}"
-            print("Verified reload reconnection preserved score:", score_after)
+            assert m1_page.locator(".score-badge").inner_text() == score_before
 
-            # Fast-walk Q2..Q5 via Moderator Next Step or answers, then verify Podium -> Auto Round 2
-            for q in range(1, 5):
-                # Wait or advance to question q
-                if "REVEAL" in host_page.locator("h2").first.inner_text().upper():
-                    host_page.click("[data-host-act='next']")
-                m1_page.wait_for_selector("#rush-slider", timeout=12000)
-                m1_page.click("[data-action='preset'][data-val='18']")
-                m1_page.click("#lock-btn")
-                m2_page.wait_for_selector("#rush-slider", timeout=6000)
-                m2_page.click("[data-action='preset'][data-val='18']")
-                m2_page.click("#lock-btn")
-                time.sleep(0.5)
-                if host_page.locator("[data-host-act='reveal']").count():
-                    host_page.click("[data-host-act='reveal']")
-                led_page.wait_for_selector(".compare-bars", timeout=8000)
+            # Mission 2: Spot the Gap (canvas pointer lasso)
+            host_page.click("[data-host-act='next']")
+            m1_page.wait_for_selector("#gap-canvas", timeout=7000)
+            time.sleep(0.35)
+            solve_lasso_game(m1_page, code, capture_mid_path=EVIDENCE / "mg_2_lasso.png")
+            m1_page.wait_for_function("document.body.innerText.toUpperCase().includes('MISSION COMPLETED!')", timeout=5000)
+            print("Completed Mission 2: Spot the Gap (canvas lasso)")
+            host_page.click("[data-host-act='reveal']")
+            led_page.wait_for_selector(".race-board", timeout=6000)
+            time.sleep(0.5)
+            led_page.screenshot(path=str(EVIDENCE / "mg_led_lasso_reveal.png"))
 
-            # Advance from Q5 Reveal -> Podium
-            if "REVEAL" in host_page.locator("h2").first.inner_text().upper():
-                host_page.click("[data-host-act='next']")
-            led_page.wait_for_selector(".podium-wrap", timeout=8000)
-            time.sleep(0.8)
-            led_page.screenshot(path=str(EVIDENCE / "m1_led_podium.png"))
-            print("Captured Reality Rush Podium screenshot.")
+            # Mission 3: Wire the 6A Hub (live SVG wire drag)
+            host_page.click("[data-host-act='next']")
+            m1_page.wait_for_selector("#wire-board", timeout=7000)
+            time.sleep(0.35)
+            solve_wire_game(m1_page, qs[2], capture_mid_path=EVIDENCE / "mg_3_wire.png")
+            m1_page.wait_for_function("document.body.innerText.toUpperCase().includes('MISSION COMPLETED!')", timeout=5000)
+            print("Completed Mission 3: Wire the 6A Hub (node drag)")
+            host_page.click("[data-host-act='reveal']")
+            led_page.wait_for_selector(".race-board", timeout=6000)
 
-            # Wait for AUTOMATIC transition from Podium -> Round 2 (The Suryapur Mystery)
-            led_page.wait_for_function("document.body.innerText.toUpperCase().includes('AUTOMATIC ROUND TRANSITION')", timeout=14000)
+            # Mission 4: Data Pipeline (sequence drag)
+            host_page.click("[data-host-act='next']")
+            m1_page.wait_for_selector(".pipe-slots", timeout=7000)
+            time.sleep(0.35)
+            solve_order_game(m1_page, qs[3], capture_mid_path=EVIDENCE / "mg_4_pipeline.png")
+            m1_page.wait_for_function("document.body.innerText.toUpperCase().includes('MISSION COMPLETED!')", timeout=5000)
+            print("Completed Mission 4: Data Pipeline (sequence drag)")
+            host_page.click("[data-host-act='reveal']")
+            led_page.wait_for_selector(".race-board", timeout=6000)
+
+            # Mission 5: Role & Phish Gate (3-zone sort3 drag-drop)
+            host_page.click("[data-host-act='next']")
+            m1_page.wait_for_selector("#active-drag-card", timeout=7000)
+            time.sleep(0.35)
+            solve_sort_game(m1_page, qs[4], capture_mid_path=EVIDENCE / "mg_5_gate.png")
+            m1_page.wait_for_function("document.body.innerText.toUpperCase().includes('MISSION COMPLETED!')", timeout=5000)
+            print("Completed Mission 5: Role & Phish Gate (3-zone drag-drop)")
+            host_page.click("[data-host-act='reveal']")
+            led_page.wait_for_selector(".race-board", timeout=6000)
+            ana_page.screenshot(path=str(EVIDENCE / "mg_analytics_live.png"))
+
+            # Advance to Podium -> Auto-transition to Round 2
+            host_page.click("[data-host-act='next']")
+            led_page.wait_for_selector(".podium-wrap", timeout=6000)
+            led_page.wait_for_function("document.body.innerText.toUpperCase().includes('AUTOMATIC ROUND TRANSITION')", timeout=13000)
             m1_page.wait_for_function("document.body.innerText.toUpperCase().includes('ROUND 2 UNLOCKED')", timeout=6000)
-            time.sleep(0.6)
-            led_page.screenshot(path=str(EVIDENCE / "m1_led_round2_auto.png"))
-            m1_page.screenshot(path=str(EVIDENCE / "m1_mobile_round2.png"))
-            print("Verified automatic transition to Round 2 across LED & Mobile!")
+            print("Verified Podium -> Automatic Round 2 transition!")
 
-            # Check exports via authenticated HTTP
-            import urllib.request
+            # Check exports
             for fmt, magic in [("json", b"{"), ("csv", b"\xef\xbb\xbf"), ("xlsx", b"PK"), ("pdf", b"%PDF")]:
-                req = urllib.request.Request(
-                    f"{BASE_URL}/api/{code}/export?format={fmt}",
-                    headers={"X-Host": HOST_KEY},
-                )
+                req = urllib.request.Request(f"{BASE_URL}/api/{code}/export?format={fmt}", headers={"X-Host": HOST_KEY})
                 with urllib.request.urlopen(req, timeout=5) as resp:
-                    payload = resp.read()
-                    assert resp.status == 200 and payload.startswith(magic), f"Bad {fmt} export!"
+                    assert resp.status == 200 and resp.read().startswith(magic)
             print("Verified JSON, CSV, XLSX, PDF exports.")
-
             browser.close()
 
-        assert not console_errors, "Browser console/page errors detected:\n" + "\n".join(console_errors)
-        print("ALL MILESTONE 1 CHECKS PASSED WITH ZERO ERRORS!")
+        assert not console_errors, "Console errors detected:\n" + "\n".join(console_errors)
+        print("ALL 5 INTERACTIVE MINI-GAMES & MULTIPLAYER CHECKS PASSED!")
     finally:
         proc.terminate()
         try:

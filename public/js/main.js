@@ -2,7 +2,7 @@ import { sfx } from './audio.js';
 import { boom, celebrateScreen, toast, vibrate } from './fx.js';
 import { SessionClient } from './net.js';
 import { renderLanding, bindLanding } from './views/landing.js';
-import { renderMobile, bindMobile } from './views/mobile.js';
+import { renderMobile, bindMobile, initMiniGameState } from './views/mobile.js';
 import { renderLed, spawnLedSticker } from './views/led.js';
 import { renderHostDesk, renderHostRoom, bindHost } from './views/host.js';
 import { renderAnalytics } from './views/analytics.js';
@@ -22,7 +22,7 @@ const state = {
   connected: false,
   hostKey: sessionStorage.getItem('vsk-host-key') || '',
   playerId: roomCode ? localStorage.getItem(`vsk-player:${roomCode}`) || '' : '',
-  local: { sliderVal: 18 },
+  local: { mg: null },
   lastSignature: '',
   lastBurstId: 0,
   lastCountdownTick: null,
@@ -39,10 +39,6 @@ function getTimeLeft() {
   return Math.max(0, cfg.phase_end - nowSec);
 }
 
-/**
- * Lightweight 150ms timer update so countdown rings/bars glide smoothly
- * without tearing down interactive inputs or range sliders.
- */
 function updateLiveTimers() {
   if (!state.snap) return;
   const cfg = state.snap.config;
@@ -58,7 +54,6 @@ function updateLiveTimers() {
     return;
   }
 
-  // Soft patch LED / Host timer labels
   const ledTimer = document.getElementById('led-timer');
   if (ledTimer && !cfg.paused && cfg.phase_end) {
     if (cfg.phase === 'question') {
@@ -76,7 +71,6 @@ function updateLiveTimers() {
     hostTimer.textContent = `${Math.ceil(left)}s`;
   }
 
-  // Mobile question smooth progress bar + speed estimate + audio ticks
   if (view === 'play' && cfg.round === 1 && cfg.phase === 'question' && !cfg.paused) {
     const dur = Math.max(1, cfg.q_duration);
     const pct = Math.max(0, Math.min(100, (left / dur) * 100));
@@ -85,17 +79,13 @@ function updateLiveTimers() {
       fill.style.width = `${pct}%`;
       fill.classList.toggle('urgent', left <= 5);
     }
-    const pill = document.querySelector('.m-hud ~ section .pill');
-    if (pill) pill.textContent = `⏱ ${Math.ceil(left)}s`;
-
-    const lockBtn = document.getElementById('lock-btn');
-    if (lockBtn) {
-      const sp = Math.round(300 * (left / dur));
-      lockBtn.textContent = `LOCK IN ANSWER! (+${sp} speed)`;
+    const pill = document.getElementById('m-q-pill');
+    if (pill) {
+      pill.textContent = `⏱ ${Math.ceil(left)}s`;
+      pill.style.background = left <= 5 ? '#FFE3DF' : '';
     }
   }
 
-  // Final 5s urgency audio ticks on LED & active phones
   if (cfg.round === 1 && cfg.phase === 'question' && !cfg.paused) {
     const sec = Math.ceil(left);
     if (sec <= 5 && sec >= 1 && sec !== state.lastCountdownTick) {
@@ -116,13 +106,11 @@ function handleStateUpdate(snap) {
   state.lastPhase = snap.config.phase;
   state.lastQ = snap.config.q_idx;
 
-  // Reset mobile dial to neutral 18 when a new question starts
   if (prevQ !== snap.config.q_idx || (prevPhase !== 'question' && snap.config.phase === 'question')) {
-    state.local.sliderVal = 18;
+    state.local.mg = initMiniGameState(snap.question);
     state.lastCountdownTick = null;
   }
 
-  // Trigger celebratory audio & confetti on Reveal / Podium!
   if (snap.config.last_burst_id > prevBurst) {
     state.lastBurstId = snap.config.last_burst_id;
     if (snap.config.phase === 'reveal') {
@@ -134,8 +122,28 @@ function handleStateUpdate(snap) {
     }
   }
 
-  // Avoid tearing down DOM if mobile player is actively dragging the slider in the same question
-  const sliderActive = document.activeElement?.id === 'rush-slider' || document.activeElement?.id === 'reset-confirm';
+  // Never tear down an active mobile mini-game board mid-interaction when only room stats change
+  const playingMiniGame = (
+    view === 'play' &&
+    snap.config.round === 1 &&
+    snap.config.phase === 'question' &&
+    !snap.config.paused &&
+    snap.me &&
+    !snap.me.currentAnswer &&
+    prevPhase === 'question' &&
+    prevQ === snap.config.q_idx
+  );
+  if (playingMiniGame) {
+    const prog = document.getElementById('mg-room-progress');
+    if (prog) prog.textContent = `${snap.stats.submittedCurrent} / ${snap.stats.totalPlayers} squadmates finished`;
+    return;
+  }
+
+  const inputActive = document.activeElement?.id === 'reset-confirm';
+  if (inputActive && prevPhase === snap.config.phase && prevQ === snap.config.q_idx) {
+    return;
+  }
+
   const sig = JSON.stringify({
     r: snap.config.round,
     p: snap.config.phase,
@@ -147,15 +155,11 @@ function handleStateUpdate(snap) {
     tp: snap.stats.totalPlayers,
     sub: snap.stats.submittedCurrent,
     us: snap.stats.uniqueStates,
-    lb: snap.leaderboard.map((x) => `${x.teamIndex}:${x.score}:${x.submittedNow}:${x.memberCount}`),
+    evId: snap.analytics?.events?.[0]?.id || 0,
+    lb: snap.leaderboard.map((x) => `${x.teamIndex}:${x.score}:${x.submittedNow}:${x.liveProgressPct}:${x.memberCount}`),
   });
 
-  if (sliderActive && prevPhase === snap.config.phase && prevQ === snap.config.q_idx) {
-    // Only update submission counter subtly if slider is held
-    return;
-  }
-
-  if (sig !== state.lastSignature || view === 'analytics') {
+  if (sig !== state.lastSignature) {
     state.lastSignature = sig;
     render();
   }
@@ -170,7 +174,6 @@ const actions = {
       localStorage.setItem(`vsk-player:${roomCode}`, res.id);
       vibrate(25);
       sfx.playLock();
-      // Reconnect WS with player identity bound
       state.client.destroy();
       connectRoomClient();
       await state.client.fetchState();
@@ -178,6 +181,22 @@ const actions = {
     } catch (err) {
       toast(err.message);
     }
+  },
+
+  sendProgress(done, total) {
+    if (!state.client || !state.snap) return;
+    state.client.post('progress', { qIdx: state.snap.config.q_idx, done, total }).catch(() => {});
+  },
+
+  async submitMission(qIdx, payload, mistakes = 0) {
+    await state.client.post('answer', { qIdx, payload, mistakes });
+    vibrate([22, 25, 22]);
+    sfx.playReveal();
+    await state.client.fetchState();
+  },
+
+  rerender() {
+    render();
   },
 
   async createRoom({ hostKey, qDuration, autoAdvance }) {
@@ -289,7 +308,7 @@ function render() {
       connected: state.connected,
       soundEnabled: sfx.enabled,
     });
-    bindMobile(appEl, { ...actions, local: state.local });
+    bindMobile(appEl, { ...actions, snap: state.snap, local: state.local });
   }
 }
 
@@ -339,49 +358,6 @@ appEl.addEventListener('click', async (ev) => {
     const r = btn.getBoundingClientRect();
     boom(r.left + r.width / 2, r.top + r.height / 2, 12);
     state.client.post('sticker', { stickerId }).catch((e) => toast(e.message));
-    return;
-  }
-  if (act === 'preset') {
-    state.local.sliderVal = Number(btn.dataset.val);
-    const sl = document.getElementById('rush-slider');
-    const dp = document.getElementById('dial-display');
-    if (sl) sl.value = String(state.local.sliderVal);
-    if (dp) dp.textContent = String(state.local.sliderVal);
-    document.querySelectorAll('[data-action="preset"]').forEach((b) => {
-      b.classList.toggle('active', Number(b.dataset.val) === state.local.sliderVal);
-    });
-    vibrate(10);
-    return;
-  }
-  if (act === 'nudge') {
-    const next = Math.max(0, Math.min(36, (state.local.sliderVal ?? 18) + Number(btn.dataset.val)));
-    state.local.sliderVal = next;
-    const sl = document.getElementById('rush-slider');
-    const dp = document.getElementById('dial-display');
-    if (sl) sl.value = String(next);
-    if (dp) dp.textContent = String(next);
-    document.querySelectorAll('[data-action="preset"]').forEach((b) => {
-      b.classList.toggle('active', Number(b.dataset.val) === next);
-    });
-    vibrate(8);
-    return;
-  }
-  if (act === 'lock-answer') {
-    if (!state.snap || btn.disabled) return;
-    btn.disabled = true;
-    const estimate = state.local.sliderVal ?? 18;
-    const qIdx = state.snap.config.q_idx;
-    const r = btn.getBoundingClientRect();
-    try {
-      await state.client.post('answer', { qIdx, estimate });
-      vibrate([22, 25, 22]);
-      sfx.playLock();
-      boom(r.left + r.width / 2, r.top + r.height / 2, 28);
-      await state.client.fetchState();
-    } catch (err) {
-      btn.disabled = false;
-      toast(err.message);
-    }
   }
 });
 
@@ -395,7 +371,6 @@ appEl.addEventListener('click', async (ev) => {
 
   if (roomCode) {
     if (view === 'host' && !state.hostKey) {
-      // Prompt clean host auth if someone pasted host room link without key in sessionStorage
       appEl.innerHTML = renderHostDesk({
         content: state.content,
         hostKey: '',
