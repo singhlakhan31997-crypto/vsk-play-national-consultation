@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: vsk-play-challenge
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /healthz
+    envVars:
+      - key: BIND
+        value: 0.0.0.0
+      - key: VSK_DB
+        value: /data/vsk_play.db
+      - key: VSK_HOST_KEY
+        value: vsk2026

@@ -1,0 +1,47 @@
+name: Render Keep-Warm Ping Bot
+
+on:
+  schedule:
+    # Ping every 8 minutes 24/7 so Render free instance stays awake before the 15-minute sleep threshold
+    - cron: '*/8 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-keep-warm
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    name: Ping VSK PLAY on Render
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Send keep-warm ping
+        shell: bash
+        env:
+          TARGET: ${{ vars.RENDER_HEALTH_URL || 'https://vsk-play-challenge.onrender.com/healthz' }}
+        run: |
+          echo "Pinging $TARGET ..."
+          HTTP_CODE=$(curl -s -o /tmp/healthz.json -w "%{http_code}" \
+            --connect-timeout 20 \
+            --max-time 60 \
+            --retry 2 \
+            --retry-delay 5 \
+            -H "User-Agent: VSKPlay-KeepWarmBot/1.0" \
+            -H "Accept: application/json" \
+            "$TARGET" || echo "000")
+
+          echo "HTTP Status Code: $HTTP_CODE"
+          cat /tmp/healthz.json 2>/dev/null || true
+
+          if [ "$HTTP_CODE" = "200" ]; then
+            echo "🟢 VSK PLAY Render service is warm and healthy (HTTP 200 OK)." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$HTTP_CODE" = "503" ]; then
+            echo "🟡 Render service is waking up (HTTP 503); keep-warm ping delivered." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "⚪ Render endpoint responded with HTTP $HTTP_CODE." >> "$GITHUB_STEP_SUMMARY"
+          fi

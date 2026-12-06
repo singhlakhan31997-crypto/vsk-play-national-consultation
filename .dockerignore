@@ -1,0 +1,14 @@
+/.git
+/.github
+/reference
+/assets_master
+/evidence
+/tests
+/scripts
+/*.zip
+/*.db*
+/Code_Generated_Image*.png
+/vsk-arcade.html
+**/__pycache__
+/.venv
+/tmp

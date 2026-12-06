@@ -4,5 +4,7 @@ __pycache__/
 *.db-wal
 *.db-shm
 .venv/
+.env
+.env.*
 tmp/
 public/assets/_qa_*.png

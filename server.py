@@ -35,6 +35,7 @@ BASE = Path(__file__).resolve().parent
 CONTENT = json.loads((BASE / "data" / "content.json").read_text(encoding="utf-8"))
 
 DB_PATH = os.getenv("VSK_DB", str(BASE / "vsk_play.db"))
+Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
 DB = sqlite3.connect(DB_PATH, isolation_level=None)
 DB.row_factory = sqlite3.Row
 # Reset schema cleanly if upgrading schema version from v2 -> v3 on a dev db
@@ -77,6 +78,15 @@ def is_host(req: web.Request) -> bool:
 def require_host(req: web.Request) -> None:
     if not is_host(req):
         raise web.HTTPForbidden(text="Valid Moderator key required.")
+
+
+def public_origin(req: web.Request) -> str:
+    override = os.getenv("PUBLIC_ORIGIN", "").rstrip("/")
+    if override:
+        return override
+    proto = req.headers.get("X-Forwarded-Proto", req.scheme).split(",")[0].strip() or "http"
+    host = req.headers.get("X-Forwarded-Host", "").split(",")[0].strip() or req.host
+    return f"{proto}://{host}"
 
 
 def load_room(code: str) -> dict[str, Any]:
@@ -878,8 +888,15 @@ async def guard(req: web.Request, handler):
         return await handler(req)
     if req.method == "POST":
         origin = req.headers.get("Origin")
-        if origin and origin.split("://")[-1] != req.host:
-            raise web.HTTPForbidden(text="Cross-origin POST rejected.")
+        if origin:
+            origin_host = origin.split("://")[-1].split("/")[0].lower()
+            allowed_hosts = {
+                h.lower()
+                for h in (req.host, req.headers.get("X-Forwarded-Host", "").split(",")[0].strip())
+                if h
+            }
+            if origin_host not in allowed_hosts:
+                raise web.HTTPForbidden(text="Cross-origin POST rejected.")
         ident = (req.remote, req.path, req.headers.get("X-Player", "")[:64])
         q = RATE_LIMIT[ident]
         now = time.monotonic()
@@ -960,7 +977,7 @@ async def api_room(req: web.Request) -> web.Response:
         return web.json_response(build_snapshot(code, cfg, view=view, player=player))
 
     if op == "qr" and req.method == "GET":
-        join_url = f"{req.url.origin()}/?room={code}"
+        join_url = f"{public_origin(req)}/?room={code}"
         qr = qrcode.QRCode(border=2, box_size=10, error_correction=qrcode.constants.ERROR_CORRECT_M)
         qr.add_data(join_url)
         qr.make(fit=True)
@@ -1262,6 +1279,11 @@ async def index(req: web.Request) -> web.Response:
     return web.FileResponse(BASE / "public" / "index.html")
 
 
+async def healthz(req: web.Request) -> web.Response:
+    DB.execute("SELECT 1").fetchone()
+    return web.json_response({"status": "ok", "service": "vsk-play"})
+
+
 async def content_handler(req: web.Request) -> web.Response:
     return web.json_response(CONTENT)
 
@@ -1283,6 +1305,7 @@ def create_app() -> web.Application:
     app.on_cleanup.append(on_cleanup)
 
     app.router.add_get("/", index)
+    app.router.add_get("/healthz", healthz)
     app.router.add_get("/data/content.json", content_handler)
     app.router.add_get("/api/info", api_info)
     app.router.add_post("/api/create", api_create)
