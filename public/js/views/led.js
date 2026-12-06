@@ -116,14 +116,16 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
   let stageHtml = '';
 
   if (cfg.round === 0 || cfg.phase === 'lobby') {
+    const modeTag = cfg.team_mode === 'state_cluster' ? 'State-Clustered Squads' : 'Mixed State/UT Squads';
+    const roll = snap.statesRollCall || [];
     stageHtml = `
       <div class="led-lobby-grid">
         <div class="led-world-card">
           <img class="led-env-bg" src="/assets/env/arrival_plaza.webp" alt="">
           <div style="position:relative;z-index:2;display:flex;justify-content:space-between;align-items:flex-end;gap:12px">
             <div>
-              <span class="kicker-pill">Arrival Plaza · Mixed State/UT Squads</span>
-              <h1 style="font-size:clamp(32px,3.6vw,50px);margin-top:8px">Hello, India!</h1>
+              <span class="kicker-pill">Arrival Plaza · ${modeTag}</span>
+              <h1 style="font-size:clamp(30px,3.2vw,44px);margin-top:6px">Hello, India!</h1>
             </div>
             <div class="led-pill num">🌍 ${snap.stats.uniqueStates} / 36 States &amp; UTs</div>
           </div>
@@ -131,26 +133,38 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
           <div class="led-teams-grid">
             ${snap.teams.map((t) => {
               const meta = content.teams[t.teamIndex];
-              const statesShow = t.states.slice(0, 4);
-              const extra = Math.max(0, t.states.length - 4);
               return `
                 <div class="led-team-tent" style="--team-dark:${meta.dark};background:linear-gradient(175deg, ${meta.soft} 0%, #FFFFFF 48%)">
                   <div class="led-team-head">
-                    ${spriteAnim(meta, 56)}
+                    ${spriteAnim(meta, 52)}
                     <div style="min-width:0">
                       <b style="display:block;font-family:var(--font-display);font-size:17px">${escapeHtml(meta.name)}</b>
-                      <small style="color:var(--ink-soft);font-weight:700">${t.memberCount} joined · ${escapeHtml(meta.pillar)}</small>
+                      <small class="num" style="color:var(--ink-soft);font-weight:700">${t.memberCount} Joined · ${t.uniqueStates} States</small>
                     </div>
                   </div>
                   <div class="led-state-chips">
-                    ${statesShow.map((st) => `<span class="state-tag">${escapeHtml(st)}</span>`).join('')}
-                    ${extra ? `<span class="state-tag">+${extra} more</span>` : ''}
-                    ${!statesShow.length ? `<span style="font-size:12px;color:var(--ink-mut);font-weight:600">Waiting for first delegate…</span>` : ''}
+                    ${t.latestJoin
+                      ? `<span class="state-tag" style="background:${meta.soft};border-color:${meta.dark}">✨ ${escapeHtml(t.latestJoin.name)} · ${escapeHtml(t.latestJoin.state)}</span>`
+                      : `<span style="font-size:12px;color:var(--ink-mut);font-weight:600">Waiting for first delegate…</span>`}
                   </div>
                 </div>
               `;
             }).join('')}
           </div>
+
+          <div style="position:relative;z-index:2;margin-top:12px;background:rgba(19,27,51,0.78);border:2px solid rgba(255,255,255,0.18);border-radius:18px;padding:10px 14px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px;font-weight:800;color:#CFD9FF;text-transform:uppercase;letter-spacing:.06em">
+              <span>All-India Roll Call (Unique States &amp; UTs)</span>
+              <span class="num">${roll.length} / 36 Active</span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;max-height:66px;overflow:hidden">
+              ${roll.slice(0, 18).map((r) => `
+                <span class="state-tag" style="background:#E5FBF3;border-color:var(--mint-dark)">${escapeHtml(r.state)} <b class="num" style="color:var(--mint-dark)">· ${r.count}</b></span>
+              `).join('') || `<span style="font-size:13px;color:#B7C4EB">States &amp; UTs will light up here as delegates scan the QR code…</span>`}
+              ${roll.length > 18 ? `<span class="state-tag" style="background:var(--marigold)">+${roll.length - 18} more States</span>` : ''}
+            </div>
+          </div>
+
           <div class="sticker-stage" id="led-sticker-stage"></div>
         </div>
 
@@ -208,27 +222,39 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
           </div>
         </div>
 
-        <div class="race-board" style="justify-content:flex-start;gap:14px">
+        <div class="race-board" style="justify-content:flex-start;gap:10px">
           <div style="display:flex;justify-content:space-between;align-items:center">
-            <h3 style="font-size:22px">⚡ Live Squad Progress</h3>
-            <span style="font-size:13px;font-weight:700;color:var(--ink-soft)">Full squad finish = +50 Synergy!</span>
+            <h3 style="font-size:21px">⚡ Live Squad &amp; Player Tracker</h3>
+            <span style="font-size:12px;font-weight:700;color:var(--ink-soft)">Squad Avg + Synergy</span>
           </div>
-          <div style="display:grid;gap:10px;flex:1;align-content:space-evenly">
+          <div style="display:grid;gap:8px;flex:1;align-content:space-evenly">
             ${snap.teams.map((t) => {
               const meta = content.teams[t.teamIndex];
               const pct = t.liveProgressPct || 0;
               const allIn = t.memberCount > 0 && t.submittedNow >= t.memberCount;
+              const showChips = snap.stats.totalPlayers <= 42 && t.rosterSample?.length;
               return `
-                <div class="race-lane" style="${allIn ? `background:#E5FBF3;border-color:var(--mint-dark)` : ''}">
-                  <div style="text-align:center">${mascotImg(meta, allIn ? 'celebrate' : 'think', 42)}</div>
-                  <div>
-                    <b style="display:block;font-size:15px">${escapeHtml(meta.name)}</b>
-                    <small style="color:var(--ink-soft);font-weight:700">${allIn ? '✓ ALL FINISHED!' : `${t.submittedNow}/${t.memberCount} finished`}</small>
+                <div style="padding:8px 12px;border-radius:16px;border:2px solid ${allIn ? 'var(--mint-dark)' : 'var(--line)'};background:${allIn ? '#E5FBF3' : 'var(--bg)'}">
+                  <div style="display:grid;grid-template-columns:42px 150px 1fr 56px;align-items:center;gap:10px">
+                    <div style="text-align:center">${mascotImg(meta, allIn ? 'celebrate' : 'think', 38)}</div>
+                    <div>
+                      <b style="display:block;font-size:14px">${escapeHtml(meta.name)}</b>
+                      <small class="num" style="color:var(--ink-soft);font-weight:700">✓ ${t.submittedNow} · ⏳ ${t.playingNow || 0} · ${t.memberCount} tot</small>
+                    </div>
+                    <div class="race-track-rail" style="height:22px;overflow:hidden">
+                      <div class="race-track-fill" style="width:${pct}%;min-width:${pct ? '12px' : '0'};background:${meta.color};border-right:${pct ? `2px solid ${meta.dark}` : 'none'}"></div>
+                    </div>
+                    <div style="text-align:right;font-weight:800" class="num">${pct}%</div>
                   </div>
-                  <div class="race-track-rail" style="height:26px;overflow:hidden">
-                    <div class="race-track-fill" style="width:${pct}%;min-width:${pct ? '14px' : '0'};background:${meta.color};border-right:${pct ? `2px solid ${meta.dark}` : 'none'}"></div>
-                  </div>
-                  <div style="text-align:right;font-weight:800" class="num">${pct}%</div>
+                  ${showChips ? `
+                    <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;padding-left:52px">
+                      ${t.rosterSample.slice(0, 4).map((m) => `
+                        <span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:99px;background:#FFF;border:1.5px solid ${m.finished ? 'var(--mint-dark)' : m.done ? 'var(--indigo)' : 'var(--line)'};color:${m.finished ? 'var(--mint-dark)' : 'var(--ink-soft)'}">
+                          ${m.finished ? '✓' : m.done ? `⏳${m.done}/${m.total}` : '•'} ${escapeHtml(m.name.split(' ')[0])}
+                        </span>
+                      `).join('')}
+                    </div>
+                  ` : ''}
                 </div>
               `;
             }).join('')}

@@ -369,20 +369,30 @@ export function renderMobile({ snap, content, local, timeLeft, connected, soundE
     const urgent = timeLeft <= 5;
 
     if (locked) {
+      const teamStatus = snap.teams[me.teamIndex];
       bodyHtml = `
         <section class="card pop-in" style="text-align:center;background:linear-gradient(180deg, #E8FBF4 0%, #FFFFFF 65%);border-color:var(--mint-dark);box-shadow:0 7px 0 var(--mint-dark)">
           <div style="display:flex;justify-content:center;margin-bottom:8px">${mascotImg(team, 'celebrate', 96, 'mascot-bob')}</div>
           <span style="font-size:12px;font-weight:800;color:var(--mint-dark);text-transform:uppercase;letter-spacing:.08em">Mission Completed!</span>
           <h2 style="font-size:32px;margin:6px 0">+${locked.totalPts} pts</h2>
-          <p style="color:var(--ink-soft);font-size:14px;margin:0 0 14px">
+          <p style="color:var(--ink-soft);font-size:14px;margin:0 0 12px">
             Solved in <b>${(locked.elapsedMs / 1000).toFixed(1)}s</b> · ${locked.mistakes} mistake${locked.mistakes === 1 ? '' : 's'}
             ${locked.streakPts ? ' · ★ Clean Sweep +150!' : ''}
           </p>
           <div class="rush-timer-bar" style="margin-bottom:10px"><div class="rush-timer-fill ${urgent ? 'urgent' : ''}" style="width:${pct}%"></div></div>
-          <div style="display:flex;justify-content:space-between;font-weight:700;font-size:14px;color:var(--ink-soft)">
-            <span>${snap.stats.submittedCurrent} / ${snap.stats.totalPlayers} finished</span>
+          <div style="display:flex;justify-content:space-between;font-weight:700;font-size:13px;color:var(--ink-soft);margin-bottom:10px">
+            <span>Squad: ${teamStatus.submittedNow}/${teamStatus.memberCount} done · Room: ${snap.stats.submittedCurrent}/${snap.stats.totalPlayers}</span>
             <span class="num">${Math.ceil(timeLeft)}s left</span>
           </div>
+          ${teamStatus.rosterSample?.length ? `
+            <div style="display:flex;flex-wrap:wrap;gap:5px;justify-content:center">
+              ${teamStatus.rosterSample.map((m) => `
+                <span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;background:#FFF;border:1.5px solid ${m.finished ? 'var(--mint-dark)' : 'var(--line)'}">
+                  ${m.finished ? '✓' : m.done ? `⏳${m.done}/${m.total}` : '•'} ${escapeHtml(m.name.split(' ')[0])}
+                </span>
+              `).join('')}
+            </div>
+          ` : ''}
         </section>
       `;
     } else if (cfg.paused) {
@@ -402,7 +412,9 @@ export function renderMobile({ snap, content, local, timeLeft, connected, soundE
   } else if (cfg.round === 1 && cfg.phase === 'reveal') {
     const q = snap.question;
     const ans = me.currentAnswer;
-    const badge = ans ? (ans.streakPts ? '★ CLEAN SWEEP!' : '✨ MISSION COMPLETE!') : '⏱ TIME EXPIRED';
+    const badge = ans
+      ? (ans.streakPts ? '★ CLEAN SWEEP!' : ans.totalPts > 0 && !ans.speedPts && ans.mistakes === 0 ? '⏱ PARTIAL PROGRESS SAVED!' : '✨ MISSION COMPLETE!')
+      : '⏱ TIME EXPIRED';
 
     bodyHtml = `
       <section class="card pop-in" style="border-color:${team.dark};background:linear-gradient(180deg, ${team.soft} 0%, #FFFFFF 45%)">

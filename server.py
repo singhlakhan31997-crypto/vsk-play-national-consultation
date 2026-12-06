@@ -250,6 +250,27 @@ def evaluate_submission(code: str, q_meta: dict[str, Any], payload: Any, mistake
     return {}
 
 
+def assign_team(roster: list[dict[str, Any]], state: str, role: str, team_mode: str = "mixed") -> int:
+    """Assign player to one of 6 mascot squads according to room team_mode."""
+    if team_mode == "state_cluster":
+        min_size = min((sum(1 for p in roster if p["team"] == t) for t in range(6)), default=0)
+        eligible = [t for t in range(6) if sum(1 for p in roster if p["team"] == t) <= min_size + 3]
+        same_state_team = next((t for t in eligible if any(p["team"] == t and p["state"] == state for p in roster)), None)
+        if same_state_team is not None:
+            return same_state_team
+        return min(eligible, key=lambda t: (sum(1 for p in roster if p["team"] == t), t))
+
+    return min(
+        range(6),
+        key=lambda t: (
+            sum(1 for p in roster if p["team"] == t),
+            sum(1 for p in roster if p["team"] == t and p["state"] == state),
+            sum(1 for p in roster if p["team"] == t and p["role"] == role),
+            t,
+        ),
+    )
+
+
 def compute_and_lock_team_scores(code: str, q_idx: int) -> None:
     existing = rows("SELECT team FROM team_round_scores WHERE room=? AND q_idx=?", code, q_idx)
     if existing:
@@ -276,7 +297,7 @@ def compute_and_lock_team_scores(code: str, q_idx: int) -> None:
 
 
 def current_team_standings(code: str, cfg: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    players = rows("SELECT id, name, state, role, team, is_bot FROM players WHERE room=?", code)
+    players = rows("SELECT id, name, state, role, team, is_bot, joined_at FROM players WHERE room=? ORDER BY joined_at ASC", code)
     q_idx = cfg["q_idx"]
     phase = cfg["phase"]
     q_answers = rows("SELECT player_id, total_pts FROM answers WHERE room=? AND q_idx=?", code, q_idx)
@@ -317,8 +338,31 @@ def current_team_standings(code: str, cfg: dict[str, Any]) -> tuple[list[dict[st
         states = sorted({p["state"] for p in members})
         roles = sorted({p["role"] for p in members if p["role"]})
         submitted_now = sum(1 for p in members if p["id"] in q_ans_set)
+        playing_now = sum(1 for p in members if p["id"] not in q_ans_set and p["id"] in prog_map and prog_map[p["id"]][0] > 0)
+        waiting_now = max(0, len(members) - submitted_now - playing_now)
 
-        # Live average completion % across active squad members (including partial progress!)
+        latest_join = None
+        if members:
+            last_m = members[-1]
+            latest_join = {"name": last_m["name"], "state": last_m["state"]}
+
+        roster_sample = []
+        # Prioritize human players and active progress in the live tracker sample
+        ordered_m = sorted(
+            members,
+            key=lambda m: (m["is_bot"], m["id"] not in q_ans_set, m["id"] not in prog_map, -m["joined_at"]),
+        )
+        for m in ordered_m[:6]:
+            fin = m["id"] in q_ans_set
+            dn, tot = prog_map.get(m["id"], (0, 6))
+            roster_sample.append({
+                "name": m["name"],
+                "state": m["state"],
+                "finished": fin,
+                "done": tot if fin else dn,
+                "total": tot,
+            })
+
         if members:
             member_pcts = []
             for p in members:
@@ -347,7 +391,11 @@ def current_team_standings(code: str, cfg: dict[str, Any]) -> tuple[list[dict[st
             "uniqueStates": len(states),
             "states": states,
             "roles": roles,
+            "latestJoin": latest_join,
             "submittedNow": submitted_now,
+            "playingNow": playing_now,
+            "waitingNow": waiting_now,
+            "rosterSample": roster_sample,
             "liveProgressPct": live_progress_pct,
             "score": int(cum_map.get(ti, 0)),
             "lastGain": int(last_round_map.get(ti, 0)) if phase in ("reveal", "podium") or cfg["round"] == 2 else 0,
@@ -495,6 +543,10 @@ def build_snapshot(code: str, cfg: dict[str, Any], view: str = "play", player: d
             "uniqueStates": len(state_counts),
             "submittedCurrent": submitted_count,
         },
+        "statesRollCall": [
+            {"state": st, "count": cnt}
+            for st, cnt in sorted(state_counts.items(), key=lambda x: (-x[1], x[0]))
+        ],
         "teams": standings,
         "leaderboard": ranked,
         "reveal": reveal_data,
@@ -560,16 +612,32 @@ def transition_to_reveal(code: str, cfg: dict[str, Any], now: float) -> dict[str
     _, current_ranked = current_team_standings(code, cfg)
     cfg["prev_team_ranks"] = {str(item["teamIndex"]): item["rank"] for item in current_ranked}
 
+    q_idx = cfg["q_idx"]
+    prog_map = LIVE_PROGRESS.get(code, {}).get(q_idx, {})
+    existing_ans = {a["player_id"] for a in rows("SELECT player_id FROM answers WHERE room=? AND q_idx=?", code, q_idx)}
+
     DB.execute("BEGIN IMMEDIATE")
     try:
-        compute_and_lock_team_scores(code, cfg["q_idx"])
+        # Award partial credit to any player who solved >=1 step before timer closed
+        for pid, (done, total) in prog_map.items():
+            if pid not in existing_ans and done > 0 and total > 0:
+                ratio = min(0.85, (done / total) * 0.85)
+                acc_pts = max(80, round(800 * ratio))
+                meta = {"correct": done, "total": total, "mistakes": 0, "ratio": ratio, "clean": False, "partial": True}
+                elapsed_ms = max(500, int((now - cfg.get("started_at", now)) * 1000))
+                DB.execute(
+                    "INSERT OR IGNORE INTO answers VALUES(?,?,?,?,?,?,?,?,?,?)",
+                    (code, pid, q_idx, json.dumps(meta), elapsed_ms, acc_pts, 0, 0, acc_pts, now),
+                )
+
+        compute_and_lock_team_scores(code, q_idx)
         cfg["phase"] = "reveal"
         cfg["paused"] = False
         cfg["started_at"] = now
         cfg["phase_end"] = (now + cfg["reveal_duration"]) if cfg["auto_advance"] else 0
         cfg["last_burst_id"] = cfg.get("last_burst_id", 0) + 1
         save_room(code, cfg)
-        log_event(code, "reveal", {"q_idx": cfg["q_idx"]})
+        log_event(code, "reveal", {"q_idx": q_idx})
         DB.execute("COMMIT")
     except Exception:
         DB.execute("ROLLBACK")
@@ -766,8 +834,16 @@ async def tick_loop() -> None:
                 if not active_ids:
                     active_ids = {p["id"] for p in players}
                 ans_ids = {a["player_id"] for a in rows("SELECT player_id FROM answers WHERE room=? AND q_idx=?", code, cfg["q_idx"])}
-                all_done = bool(active_ids) and active_ids.issubset(ans_ids) and (now - cfg.get("started_at", now) >= 1.4)
-                if (end and now >= end) or (cfg.get("auto_reveal_all", True) and all_done):
+                thresh = int(cfg.get("reveal_threshold", 100))
+                elapsed = now - cfg.get("started_at", now)
+                all_done = False
+                if thresh == 100:
+                    all_done = bool(active_ids) and active_ids.issubset(ans_ids) and elapsed >= 1.4
+                elif thresh > 0 and players:
+                    pct_done = (len(ans_ids) / len(players)) * 100.0
+                    min_wait = min(10.0, cfg.get("q_duration", 35) * 0.4)
+                    all_done = pct_done >= thresh and elapsed >= min_wait
+                if (end and now >= end) or all_done:
                     cfg = transition_to_reveal(code, cfg, now)
                     changed = True
             elif rnd == 1 and phase == "reveal" and cfg.get("auto_advance") and end and now >= end:
@@ -827,6 +903,10 @@ async def api_create(req: web.Request) -> web.Response:
     q_dur = int(body.get("qDuration", 35))
     require(q_dur in (25, 35, 45, 60), "Duration must be 25, 35, 45, or 60 seconds.")
     auto_adv = bool(body.get("autoAdvance", True))
+    team_mode = body.get("teamMode", "mixed")
+    require(team_mode in ("mixed", "state_cluster"), "Team mode must be mixed or state_cluster.")
+    reveal_thresh = int(body.get("revealThreshold", 100))
+    require(reveal_thresh in (0, 85, 100), "Threshold must be 0, 85, or 100.")
     code = secrets.token_hex(3).upper()
     now = time.time()
     cfg = {
@@ -838,6 +918,8 @@ async def api_create(req: web.Request) -> web.Response:
         "podium_duration": 9,
         "auto_advance": auto_adv,
         "auto_reveal_all": True,
+        "team_mode": team_mode,
+        "reveal_threshold": reveal_thresh,
         "paused": False,
         "started_at": now,
         "phase_end": 0,
@@ -899,15 +981,7 @@ async def api_room(req: web.Request) -> web.Response:
 
         name = raw_name[:28] if len(raw_name) >= 2 else f"{state.split()[0]} Delegate"
         roster = rows("SELECT team, state, role FROM players WHERE room=?", code)
-        assigned_team = min(
-            range(6),
-            key=lambda t: (
-                sum(1 for p in roster if p["team"] == t),
-                sum(1 for p in roster if p["team"] == t and p["state"] == state),
-                sum(1 for p in roster if p["team"] == t and p["role"] == role),
-                t,
-            ),
-        )
+        assigned_team = assign_team(roster, state, role, cfg.get("team_mode", "mixed"))
         pid = secrets.token_hex(16)
         DB.execute(
             "INSERT INTO players VALUES(?,?,?,?,?,?,?,?,?)",
@@ -1010,6 +1084,19 @@ async def api_room(req: web.Request) -> web.Response:
                 dur = cfg["reveal_duration"] if cfg["phase"] == "reveal" else cfg["podium_duration"]
                 cfg["phase_end"] = now + dur
             save_room(code, cfg)
+        elif act == "set_config":
+            if "teamMode" in body:
+                require(body["teamMode"] in ("mixed", "state_cluster"), "Invalid team mode.")
+                cfg["team_mode"] = body["teamMode"]
+            if "qDuration" in body:
+                qd = int(body["qDuration"])
+                require(qd in (25, 35, 45, 60), "Invalid duration.")
+                cfg["q_duration"] = qd
+            if "revealThreshold" in body:
+                rt = int(body["revealThreshold"])
+                require(rt in (0, 85, 100), "Invalid reveal threshold.")
+                cfg["reveal_threshold"] = rt
+            save_room(code, cfg)
         elif act == "simulate_bots":
             count = min(18, max(6, int(body.get("count", 12))))
             roster = rows("SELECT team, state, role FROM players WHERE room=?", code)
@@ -1018,15 +1105,7 @@ async def api_room(req: web.Request) -> web.Response:
             for i in range(count):
                 st = available_states[i % len(available_states)]
                 rl = CONTENT["roles"][i % len(CONTENT["roles"])]
-                t = min(
-                    range(6),
-                    key=lambda idx: (
-                        sum(1 for p in roster if p["team"] == idx),
-                        sum(1 for p in roster if p["team"] == idx and p["state"] == st),
-                        sum(1 for p in roster if p["team"] == idx and p["role"] == rl),
-                        idx,
-                    ),
-                )
+                t = assign_team(roster, st, rl, cfg.get("team_mode", "mixed"))
                 bid = "bot_" + secrets.token_hex(8)
                 bname = f"{st.split()[0]} (Sim)"
                 DB.execute(

@@ -36,6 +36,21 @@ export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled }) {
                   <option value="0">OFF (Manual pacing)</option>
                 </select>
               </label>
+              <label class="field-label">
+                Team Allocation Mode
+                <select id="host-team-mode" class="select">
+                  <option value="mixed" selected>Mixed State/UT Squads (Recommended)</option>
+                  <option value="state_cluster">Same State Together (Clustered)</option>
+                </select>
+              </label>
+              <label class="field-label">
+                Early Auto-Reveal Threshold
+                <select id="host-threshold" class="select">
+                  <option value="100" selected>Wait for 100% Active or Timer</option>
+                  <option value="85">85% Done (Best for 200+ Hall)</option>
+                  <option value="0">Full Timer / Manual Reveal Only</option>
+                </select>
+              </label>
             </div>
             <button type="submit" class="btn btn-sun btn-lg">Create Live Room →</button>
           </form>
@@ -110,13 +125,36 @@ export function renderHostRoom({ snap, content, timeLeft, connected, soundEnable
             `}
           </div>
 
-          <div style="background:var(--ivory);border:2px solid var(--line);border-radius:16px;padding:14px;margin-bottom:16px">
+          <div style="background:var(--ivory);border:2px solid var(--line);border-radius:16px;padding:14px;margin-bottom:16px;display:grid;gap:10px">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
               <div>
-                <b style="display:block;font-size:15px">Test Simulator (Single-Laptop Rehearsal)</b>
-                <small style="color:var(--ink-soft)">Add 12 mixed-State/UT simulated delegates across all 6 mascot teams so you can test racing &amp; scoring immediately.</small>
+                <b style="display:block;font-size:15px">Room Rules &amp; Situation Config</b>
+                <small style="color:var(--ink-soft)">Team Score = Squad Average (with Timeout Partial Credit) + 50 Full-Squad Synergy.</small>
               </div>
               <button type="button" class="btn btn-sm btn-ghost" data-host-act="simulate_bots">🤖 Add 12 Sim Players</button>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+              <label class="field-label" style="margin:0;font-size:12px">
+                Team Allocation
+                <select id="cfg-team-mode" class="select" style="min-height:38px;padding:6px 10px;font-size:13px">
+                  <option value="mixed" ${cfg.team_mode !== 'state_cluster' ? 'selected' : ''}>Mixed States</option>
+                  <option value="state_cluster" ${cfg.team_mode === 'state_cluster' ? 'selected' : ''}>Same State Together</option>
+                </select>
+              </label>
+              <label class="field-label" style="margin:0;font-size:12px">
+                Mission Timer
+                <select id="cfg-q-dur" class="select" style="min-height:38px;padding:6px 10px;font-size:13px">
+                  ${[25, 35, 45, 60].map((s) => `<option value="${s}" ${cfg.q_duration === s ? 'selected' : ''}>${s}s</option>`).join('')}
+                </select>
+              </label>
+              <label class="field-label" style="margin:0;font-size:12px">
+                Reveal Rule
+                <select id="cfg-thresh" class="select" style="min-height:38px;padding:6px 10px;font-size:13px">
+                  <option value="100" ${cfg.reveal_threshold === 100 ? 'selected' : ''}>100% / Timer</option>
+                  <option value="85" ${cfg.reveal_threshold === 85 ? 'selected' : ''}>85% (Large Hall)</option>
+                  <option value="0" ${cfg.reveal_threshold === 0 ? 'selected' : ''}>Full Timer Only</option>
+                </select>
+              </label>
             </div>
           </div>
 
@@ -190,9 +228,20 @@ export function bindHost(root, ctx) {
       const k = root.querySelector('#host-key-input').value.trim();
       const qDuration = Number(root.querySelector('#host-dur').value);
       const autoAdvance = root.querySelector('#host-auto').value === '1';
-      await ctx.createRoom({ hostKey: k, qDuration, autoAdvance });
+      const teamMode = root.querySelector('#host-team-mode')?.value || 'mixed';
+      const revealThreshold = Number(root.querySelector('#host-threshold')?.value ?? 100);
+      await ctx.createRoom({ hostKey: k, qDuration, autoAdvance, teamMode, revealThreshold });
     });
   }
+  const applyCfg = () => {
+    const teamMode = root.querySelector('#cfg-team-mode')?.value;
+    const qDuration = Number(root.querySelector('#cfg-q-dur')?.value);
+    const revealThreshold = Number(root.querySelector('#cfg-thresh')?.value);
+    if (teamMode) ctx.hostAction('set_config', { teamMode, qDuration, revealThreshold });
+  };
+  ['#cfg-team-mode', '#cfg-q-dur', '#cfg-thresh'].forEach((sel) => {
+    root.querySelector(sel)?.addEventListener('change', applyCfg);
+  });
   const recForm = root.querySelector('#host-recover-form');
   if (recForm) {
     recForm.addEventListener('submit', (ev) => {

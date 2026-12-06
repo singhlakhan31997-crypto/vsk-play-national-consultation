@@ -107,7 +107,14 @@ function handleStateUpdate(snap) {
   state.lastQ = snap.config.q_idx;
 
   if (prevQ !== snap.config.q_idx || (prevPhase !== 'question' && snap.config.phase === 'question')) {
-    state.local.mg = initMiniGameState(snap.question);
+    const cacheKey = roomCode && state.playerId ? `vsk-mg:${roomCode}:${state.playerId}:${snap.config.q_idx}` : '';
+    let restored = null;
+    if (cacheKey) {
+      try { restored = JSON.parse(sessionStorage.getItem(cacheKey) || 'null'); } catch { restored = null; }
+    }
+    state.local.mg = restored && restored.qIdx === snap.question.index && restored.type === snap.question.type
+      ? restored
+      : initMiniGameState(snap.question);
     state.lastCountdownTick = null;
   }
 
@@ -150,11 +157,15 @@ function handleStateUpdate(snap) {
     q: snap.config.q_idx,
     paused: snap.config.paused,
     auto: snap.config.auto_advance,
+    tm: snap.config.team_mode,
+    rt: snap.config.reveal_threshold,
+    qd: snap.config.q_duration,
     meAns: Boolean(snap.me?.currentAnswer),
     meId: snap.me?.id,
     tp: snap.stats.totalPlayers,
     sub: snap.stats.submittedCurrent,
     us: snap.stats.uniqueStates,
+    rc: snap.statesRollCall?.length || 0,
     evId: snap.analytics?.events?.[0]?.id || 0,
     lb: snap.leaderboard.map((x) => `${x.teamIndex}:${x.score}:${x.submittedNow}:${x.liveProgressPct}:${x.memberCount}`),
   });
@@ -184,12 +195,20 @@ const actions = {
   },
 
   sendProgress(done, total) {
+    if (roomCode && state.playerId && state.snap && state.local.mg) {
+      try {
+        sessionStorage.setItem(`vsk-mg:${roomCode}:${state.playerId}:${state.snap.config.q_idx}`, JSON.stringify(state.local.mg));
+      } catch { /* ignore */ }
+    }
     if (!state.client || !state.snap) return;
-    state.client.post('progress', { qIdx: state.snap.config.q_idx, done, total }).catch(() => {});
+    state.client.post('progress', { qIdx: state.snap.config.q_idx, done, total }).catch(() => { });
   },
 
   async submitMission(qIdx, payload, mistakes = 0) {
     await state.client.post('answer', { qIdx, payload, mistakes });
+    if (roomCode && state.playerId) {
+      try { sessionStorage.removeItem(`vsk-mg:${roomCode}:${state.playerId}:${qIdx}`); } catch { /* ignore */ }
+    }
     vibrate([22, 25, 22]);
     sfx.playReveal();
     await state.client.fetchState();
@@ -199,13 +218,13 @@ const actions = {
     render();
   },
 
-  async createRoom({ hostKey, qDuration, autoAdvance }) {
+  async createRoom({ hostKey, qDuration, autoAdvance, teamMode = 'mixed', revealThreshold = 100 }) {
     try {
       sessionStorage.setItem('vsk-host-key', hostKey);
       const res = await fetch('/api/create', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Host': hostKey },
-        body: JSON.stringify({ qDuration, autoAdvance }),
+        body: JSON.stringify({ qDuration, autoAdvance, teamMode, revealThreshold }),
       });
       if (!res.ok) throw new Error(await res.text());
       const data = await res.json();
