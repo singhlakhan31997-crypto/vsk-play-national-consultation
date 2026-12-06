@@ -20,8 +20,7 @@ export function topBar({ content, code = '', connected = null, soundEnabled = fa
   return `
     <header class="topbar">
       <a class="brand" href="/">
-        <span class="brand-badge">★</span>
-        <span>VSK <b>PLAY</b></span>
+        <img src="/assets/vsk_play_logo.webp" class="brand-logo" alt="VSK PLAY — National Intelligence Challenge">
       </a>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         ${connPill}
@@ -38,10 +37,11 @@ export function countdownOverlay(secondsLeft, teams = []) {
   return `
     <div class="countdown-stage pop-in">
       <div>
-        <div class="kicker-pill" style="margin-bottom:18px">Synchronised Launch · Reality Rush</div>
+        <img src="/assets/vsk_play_logo.webp" class="hero-logo" style="margin:0 auto 10px" alt="VSK PLAY">
+        <div class="kicker-pill" style="margin-bottom:16px">Synchronised Launch · VSK Arcade Rush</div>
         <div class="countdown-ring num">${label}</div>
         <h1 style="font-size:clamp(30px,5vw,52px);margin-bottom:10px">${n > 0 ? 'Get Ready!' : 'Play Now!'}</h1>
-        <p style="color:#CFD9FF;font-size:18px;margin:0 auto 24px;max-width:40ch">Estimate how many of India’s 36 States &amp; UTs have reached each RVSK milestone. Accuracy + speed wins for your squad!</p>
+        <p style="color:#CFD9FF;font-size:18px;margin:0 auto 24px;max-width:40ch">Complete each interactive VSK mission quickly and cleanly — your accuracy and speed power your squad!</p>
         <div style="display:flex;justify-content:center;gap:14px;flex-wrap:wrap">
           ${teams.map((t) => spriteAnim(t, 68, true)).join('')}
         </div>

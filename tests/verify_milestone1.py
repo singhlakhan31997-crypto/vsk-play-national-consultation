@@ -218,7 +218,11 @@ def main() -> None:
             m1_ctx = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True)
             m1_page = m1_ctx.new_page()
             hook_errors(m1_page, "M1")
+            m1_page.goto(f"{BASE_URL}/", wait_until="networkidle")
+            m1_page.screenshot(path=str(EVIDENCE / "mg_landing.png"))
             m1_page.goto(f"{BASE_URL}/?room={code}", wait_until="networkidle")
+            m1_page.wait_for_selector("#player-join-form", timeout=6000)
+            m1_page.screenshot(path=str(EVIDENCE / "mg_mobile_join.png"))
             m1_page.select_option("#join-state", "Delhi")
             m1_page.select_option("#join-role", "SPD")
             m1_page.fill("#join-name", "Aarav (Delhi)")
@@ -252,6 +256,7 @@ def main() -> None:
             host_page.click("[data-host-act='start']")
             led_page.wait_for_selector(".countdown-stage", timeout=4000)
             m1_page.wait_for_selector(".countdown-stage", timeout=4000)
+            led_page.screenshot(path=str(EVIDENCE / "mg_countdown.png"))
 
             # Play all 5 distinct interactive mini-games!
             qs = CONTENT["questions"]

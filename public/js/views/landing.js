@@ -11,9 +11,9 @@ export function renderLanding({ content, soundEnabled }) {
     <main class="landing-wrap">
       <section class="landing-hero pop-in">
         <div>
-          <span class="kicker-pill">National Conclave · Live Multiplayer Challenge</span>
+          <img src="/assets/vsk_play_logo.webp" class="hero-logo" alt="VSK PLAY — National Intelligence Challenge">
           <h1>Small Steps.<br>Big Futures.</h1>
-          <p>Join your mixed State/UT mascot squad for <strong>Reality Rush</strong> — scan the auditorium QR code or enter your 6-character room PIN below to begin together.</p>
+          <p>Join your mixed State/UT mascot squad for <strong>VSK Arcade Rush</strong> — scan the auditorium QR code or enter your 6-character room PIN below to begin together.</p>
           <div style="display:flex;gap:12px;flex-wrap:wrap">
             <a class="btn btn-sun" href="#join-card">Join Live Room</a>
             <a class="btn btn-ghost" href="/?view=host">Host a Session →</a>

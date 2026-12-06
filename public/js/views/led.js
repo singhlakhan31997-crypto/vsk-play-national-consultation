@@ -169,7 +169,8 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
         </div>
 
         <div class="led-qr-card">
-          <span style="font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--indigo)">Scan on Your Phone to Join</span>
+          <img src="/assets/vsk_play_logo.webp" class="qr-logo" alt="VSK PLAY">
+          <span style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--indigo)">Scan on Your Phone to Join</span>
           <div class="led-qr-box">
             <img src="/api/${encodeURIComponent(snap.code)}/qr" alt="Join QR Code">
           </div>
@@ -360,9 +361,8 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
     <div class="led-stage">
       <div class="led-topbar">
         <div class="led-brand">
-          <span class="brand-badge">★</span>
-          <span>VSK <span style="color:var(--marigold)">PLAY</span></span>
-          <span style="font-size:15px;font-weight:600;color:#B7C4EB;margin-left:6px">${escapeHtml(roundMeta.title)}</span>
+          <img src="/assets/vsk_play_logo.webp" class="led-logo" alt="VSK PLAY">
+          <span class="led-pill" style="font-size:14px;padding:6px 14px;color:#E6ECFF">${escapeHtml(roundMeta.title)}</span>
         </div>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
           <div class="led-pill"><span class="dot-live ${connected ? '' : 'off'}"></span> Room <b class="num">${escapeHtml(snap.code)}</b></div>
