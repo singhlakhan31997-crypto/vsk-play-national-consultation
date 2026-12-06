@@ -280,21 +280,21 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
 
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px">
             <div style="background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:10px;text-align:center">
+              <b class="num" style="font-family:var(--font-display);font-size:22px;color:var(--mint-dark)">${rev.fullCount ?? 0} Full${rev.partialCount ? ` · ${rev.partialCount} Part` : ''}</b>
+              <small style="display:block;font-weight:700;color:var(--ink-soft)">${rev.missedCount ? `${rev.missedCount} Missed` : 'Room Completion'}</small>
+            </div>
+            <div style="background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:10px;text-align:center">
               <b class="num" style="font-family:var(--font-display);font-size:24px;color:var(--mint-dark)">${rev.cleanRatePct ?? 0}%</b>
-              <small style="display:block;font-weight:700;color:var(--ink-soft)">Clean Sweeps</small>
+              <small style="display:block;font-weight:700;color:var(--ink-soft)">Clean Sweeps (0 Err)</small>
             </div>
             <div style="background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:10px;text-align:center">
               <b class="num" style="font-family:var(--font-display);font-size:24px;color:var(--indigo)">${rev.avgTimeSec ?? '–'}s</b>
               <small style="display:block;font-weight:700;color:var(--ink-soft)">Avg Solve Time</small>
             </div>
-            <div style="background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:10px;text-align:center">
-              <b class="num" style="font-family:var(--font-display);font-size:24px;color:var(--terracotta-dark)">${rev.avgMistakes ?? 0}</b>
-              <small style="display:block;font-weight:700;color:var(--ink-soft)">Avg Mistakes</small>
-            </div>
           </div>
         </div>
 
-        ${raceTrack(content.teams, snap.leaderboard)}
+        ${raceTrack(content.teams, snap.leaderboard, { showBreakdown: true })}
       </div>
     `;
   } else if (cfg.round === 1 && cfg.phase === 'podium') {

@@ -53,13 +53,13 @@ export function countdownOverlay(secondsLeft, teams = []) {
 /**
  * Animated 6-Mascot Team Racing Leaderboard across Vidya Valley track.
  */
-export function raceTrack(teamsMeta, leaderboard, { compact = false, highlightTeam = null } = {}) {
+export function raceTrack(teamsMeta, leaderboard, { compact = false, highlightTeam = null, showBreakdown = false } = {}) {
   const maxScore = Math.max(1000, ...leaderboard.map((t) => t.score));
   return `
     <div class="race-board">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px">
         <h3 style="font-size:${compact ? '18px' : '22px'}">🏁 Mascot Squad Race</h3>
-        <span style="font-size:12px;font-weight:700;color:var(--ink-soft)">${compact ? 'Live Squads' : 'Mixed State/UT Teams · Live Standings'}</span>
+        <span style="font-size:12px;font-weight:700;color:var(--ink-soft)">${compact ? 'Live Squads' : 'Squad Avg Score + Full-Team Synergy'}</span>
       </div>
       ${leaderboard.map((entry) => {
         const meta = teamsMeta[entry.teamIndex];
@@ -67,6 +67,11 @@ export function raceTrack(teamsMeta, leaderboard, { compact = false, highlightTe
         const isMe = highlightTeam === entry.teamIndex;
         const crown = entry.rank === 1 && entry.score > 0 ? '👑 ' : '';
         const surge = !compact && entry.rankDelta > 0 ? `<span class="surge-tag">▲ +${entry.rankDelta}</span>` : '';
+        const subText = compact
+          ? `${entry.memberCount}p · ${entry.uniqueStates} States`
+          : showBreakdown
+            ? `✓ ${entry.fullNow || 0}/${entry.memberCount} Full${entry.partialNow ? ` · ⏳ ${entry.partialNow} Partial` : ''}`
+            : `${entry.memberCount} players · ${entry.uniqueStates} States`;
         return `
           <div class="race-lane ${entry.rank === 1 && entry.score > 0 ? 'leader' : ''}" style="${isMe ? `outline:3px solid ${meta.dark};` : ''}">
             <div class="race-rank num">${crown}#${entry.rank}</div>
@@ -74,7 +79,7 @@ export function raceTrack(teamsMeta, leaderboard, { compact = false, highlightTe
               <div style="font-weight:800;font-size:${compact ? '13px' : '15px'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
                 ${escapeHtml(meta.name)} ${surge}
               </div>
-              <small style="color:var(--ink-soft);font-weight:600">${compact ? `${entry.memberCount}p · ${entry.uniqueStates} States` : `${entry.memberCount} players · ${entry.uniqueStates} States`}</small>
+              <small style="color:var(--ink-soft);font-weight:600">${subText}</small>
             </div>
             <div class="race-track-rail">
               <div class="race-track-fill" style="width:${pct}%;background:linear-gradient(90deg, ${meta.soft}, ${meta.color});border-right:2px solid ${meta.dark}"></div>

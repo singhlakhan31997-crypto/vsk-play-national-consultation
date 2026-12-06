@@ -276,8 +276,9 @@ def compute_and_lock_team_scores(code: str, q_idx: int) -> None:
     if existing:
         return
     players = rows("SELECT id, team FROM players WHERE room=?", code)
-    answers = rows("SELECT player_id, total_pts FROM answers WHERE room=? AND q_idx=?", code, q_idx)
+    answers = rows("SELECT player_id, meta, total_pts FROM answers WHERE room=? AND q_idx=?", code, q_idx)
     ans_map = {a["player_id"]: a["total_pts"] for a in answers}
+    full_set = {a["player_id"] for a in answers if not json.loads(a["meta"] or "{}").get("partial")}
 
     for team_idx in range(6):
         members = [p["id"] for p in players if p["team"] == team_idx]
@@ -287,8 +288,9 @@ def compute_and_lock_team_scores(code: str, q_idx: int) -> None:
         else:
             scores = [ans_map[m] for m in members if m in ans_map]
             sub_count = len(scores)
+            full_count = sum(1 for m in members if m in full_set)
             avg = round(sum(scores) / m_count) if sub_count else 0
-            synergy = 50 if (sub_count == m_count and m_count > 0) else 0
+            synergy = 50 if (full_count == m_count and m_count > 0) else 0
         total = avg + synergy
         DB.execute(
             "INSERT OR IGNORE INTO team_round_scores VALUES(?,?,?,?,?,?,?,?)",
@@ -300,8 +302,10 @@ def current_team_standings(code: str, cfg: dict[str, Any]) -> tuple[list[dict[st
     players = rows("SELECT id, name, state, role, team, is_bot, joined_at FROM players WHERE room=? ORDER BY joined_at ASC", code)
     q_idx = cfg["q_idx"]
     phase = cfg["phase"]
-    q_answers = rows("SELECT player_id, total_pts FROM answers WHERE room=? AND q_idx=?", code, q_idx)
+    q_answers = rows("SELECT player_id, meta, total_pts FROM answers WHERE room=? AND q_idx=?", code, q_idx)
     q_ans_set = {a["player_id"] for a in q_answers}
+    q_partial_set = {a["player_id"] for a in q_answers if json.loads(a["meta"] or "{}").get("partial")}
+    q_full_set = q_ans_set - q_partial_set
     prog_map = LIVE_PROGRESS.get(code, {}).get(q_idx, {})
 
     locked_rows = rows(
@@ -338,6 +342,8 @@ def current_team_standings(code: str, cfg: dict[str, Any]) -> tuple[list[dict[st
         states = sorted({p["state"] for p in members})
         roles = sorted({p["role"] for p in members if p["role"]})
         submitted_now = sum(1 for p in members if p["id"] in q_ans_set)
+        full_now = sum(1 for p in members if p["id"] in q_full_set)
+        partial_now = sum(1 for p in members if p["id"] in q_partial_set)
         playing_now = sum(1 for p in members if p["id"] not in q_ans_set and p["id"] in prog_map and prog_map[p["id"]][0] > 0)
         waiting_now = max(0, len(members) - submitted_now - playing_now)
 
@@ -393,6 +399,8 @@ def current_team_standings(code: str, cfg: dict[str, Any]) -> tuple[list[dict[st
             "roles": roles,
             "latestJoin": latest_join,
             "submittedNow": submitted_now,
+            "fullNow": full_now,
+            "partialNow": partial_now,
             "playingNow": playing_now,
             "waitingNow": waiting_now,
             "rosterSample": roster_sample,
@@ -451,6 +459,8 @@ def build_snapshot(code: str, cfg: dict[str, Any], view: str = "play", player: d
     reveal_data = None
     if phase in ("reveal", "podium") or (view in ("host", "analytics") and q_answers):
         metas = [json.loads(a["meta"] or "{}") for a in q_answers]
+        full_count = sum(1 for m in metas if not m.get("partial"))
+        partial_count = sum(1 for m in metas if m.get("partial"))
         clean_count = sum(1 for m in metas if m.get("clean"))
         avg_mistakes = round(sum(m.get("mistakes", 0) for m in metas) / len(metas), 1) if metas else 0.0
         avg_time_s = round(sum(a["elapsed_ms"] for a in q_answers) / len(q_answers) / 1000.0, 1) if q_answers else 0.0
@@ -458,8 +468,11 @@ def build_snapshot(code: str, cfg: dict[str, Any], view: str = "play", player: d
         reveal_data = {
             "qIdx": q_idx,
             "responses": len(q_answers),
+            "fullCount": full_count,
+            "partialCount": partial_count,
+            "missedCount": max(0, total_players - full_count - partial_count),
             "cleanSweeps": clean_count,
-            "cleanRatePct": round(clean_count / len(q_answers) * 100) if q_answers else 0,
+            "cleanRatePct": round(clean_count / max(1, full_count) * 100) if full_count else 0,
             "avgMistakes": avg_mistakes,
             "avgTimeSec": avg_time_s,
             "fastestSec": round(fastest_ms / 1000.0, 1) if fastest_ms else None,
