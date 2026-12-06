@@ -144,50 +144,184 @@
   ],
   "rounds": [
     { "index": 0, "id": "lobby", "title": "Hello, India!", "subtitle": "Arrival Plaza · Mixed State/UT Squads", "env": "/assets/env/arrival_plaza.webp" },
-    { "index": 1, "id": "arcade_rush", "title": "VSK Arcade Rush", "subtitle": "5 Interactive Data & Governance Missions", "env": "/assets/env/discovery_lab.webp" },
+    { "index": 1, "id": "arcade_rush", "title": "VSK Arcade Rush", "subtitle": "Dynamic Interactive Missions & DPDP Arcade", "env": "/assets/env/discovery_lab.webp" },
     { "index": 2, "id": "suryapur", "title": "The Suryapur Mystery", "subtitle": "Round 2 · Why Does 92% Attendance Show 41% Maths Proficiency?", "env": "/assets/env/suryapur_mystery.webp" }
   ],
-  "questions": [
+  "mechanics": [
+    { "type": "catcher", "label": "Packet Catcher", "badge": "Arcade Action", "icon": "🧺", "desc": "Slide left/right to catch safe items and dodge DPDP violations." },
+    { "type": "runner", "label": "3-Lane Dash", "badge": "Arcade Action", "icon": "🏃", "desc": "Swipe across 3 highway lanes to pass through the right answer gate." },
+    { "type": "whack", "label": "Breach Buster", "badge": "Reflex Arcade", "icon": "💥", "desc": "Smash incoming security threats & DPDP leaks while sparing safe queries." },
+    { "type": "sort2", "label": "Vault Sort (2 Zones)", "badge": "DPDP & Triage", "icon": "🛡️", "desc": "Drag cards cleanly into Locked Vault or Open Share zones." },
+    { "type": "sort3", "label": "Role & Phish Gate (3 Zones)", "badge": "Security & AI", "icon": "🔑", "desc": "Sort requests across 3 governance, role, or block buckets." },
+    { "type": "lasso", "label": "Radar Spotter", "badge": "Spatial Canvas", "icon": "🔍", "desc": "Draw a freehand loop around the clustered schools on the map." },
+    { "type": "wire", "label": "Wire the Hub", "badge": "Systems Puzzle", "icon": "🔌", "desc": "Drag wires connecting VSK pillars to their operational answers." },
+    { "type": "order", "label": "Sequence Builder", "badge": "Process & Drill", "icon": "🧩", "desc": "Order pipeline or incident response stages from start to finish." }
+  ],
+  "games": [
     {
-      "index": 0,
+      "id": "dpdp-catcher",
+      "title": "DPDP Packet Catcher",
+      "type": "catcher",
+      "category": "Arcade Action",
+      "pillar": "DPDP Act & Data Privacy",
+      "duration": 35,
+      "teamIndex": 5,
+      "prompt": "Slide your mascot shield to catch SAFE aggregates — dodge raw PII & DPDP leaks!",
+      "subtitle": "Collect green-light anonymised data & parental consent; avoid Aadhaar, raw photos & child tracking.",
+      "items": [
+        { "text": "Block Attendance %", "target": "GOOD", "why": "Aggregated block percentages contain zero individual child PII." },
+        { "text": "Aadhaar + Mobile CSV", "target": "BAD", "why": "Exposing raw Aadhaar and mobile numbers breaches DPDP data minimisation!" },
+        { "text": "Masked UDISE Summary", "target": "GOOD", "why": "Masked school totals protect individual learner identity." },
+        { "text": "Public Child Medical File", "target": "BAD", "why": "Student health records are sensitive PII requiring strict consent & lock." },
+        { "text": "Verifiable Parent Consent", "target": "GOOD", "why": "DPDP mandates verifiable parental consent for children's personal data." },
+        { "text": "Unencrypted Student Photo", "target": "BAD", "why": "Identifiable student photos in open feeds risk re-identification." },
+        { "text": "State Dropout Cohort Trend", "target": "GOOD", "why": "Macro state trends inform policy with zero child exposure." },
+        { "text": "Track Child GPS Publicly", "target": "BAD", "why": "DPDP strictly prohibits tracking or behavioural monitoring of children!" }
+      ],
+      "insight": "Under DPDP Act rules for children's data: collect only minimal purpose-bound fields, enforce verifiable parental consent, ban tracking/profiling, and share only masked aggregates."
+    },
+    {
+      "id": "dpdp-runner",
+      "title": "DPDP Gate Runner",
+      "type": "runner",
+      "category": "Arcade Action",
+      "pillar": "DPDP Compliance",
+      "duration": 35,
+      "teamIndex": 0,
+      "prompt": "Swipe or tap Left / Center / Right to dash through the DPDP-compliant gate!",
+      "subtitle": "4 rapid Vidya Valley checkpoints on Digital Personal Data Protection & Privacy.",
+      "waves": [
+        {
+          "q": "A district app begins collecting child health metrics. Under DPDP, what is required FIRST?",
+          "lanes": ["Open public drive", "Clear notice & parent consent", "Share via chat groups"],
+          "correct": 1,
+          "why": "DPDP mandates clear purpose notice and verifiable parental consent for minors."
+        },
+        {
+          "q": "Once an annual scholarship verification finishes, what should happen to Aadhaar files?",
+          "lanes": ["Erase / anonymise records", "Keep forever on desktop", "Email all blocks"],
+          "correct": 0,
+          "why": "Storage limitation: delete or anonymise personal data once the stated purpose ends."
+        },
+        {
+          "q": "Who should view individual classroom attendance alerts inside a VSK portal?",
+          "lanes": ["Public internet page", "Role-scoped Teacher / Nodal", "Every school parent"],
+          "correct": 1,
+          "why": "Purpose limitation and least privilege restrict child records to authorised staff."
+        },
+        {
+          "q": "If a school dataset suffers an unauthorised leak, who must be notified promptly?",
+          "lanes": ["Data Protection Board & users", "Delete audit logs silently", "Ignore minor leaks"],
+          "correct": 0,
+          "why": "DPDP requires prompt breach intimation to the Board/DPO and affected individuals."
+        }
+      ],
+      "insight": "Privacy in motion: verifiable parental consent, minimal retention, role-scoped views, and immediate breach disclosure safeguard every school record."
+    },
+    {
+      "id": "breach-buster",
+      "title": "Breach Buster",
+      "type": "whack",
+      "category": "DPDP & Security",
+      "pillar": "Cyber & Data Defense",
+      "duration": 30,
+      "teamIndex": 3,
+      "prompt": "Tap to SMASH DPDP breaches & phishing lures — spare safe VSK queries!",
+      "subtitle": "Watch all 6 Vidya Valley server ports: bust threats before they finish uploading.",
+      "items": [
+        { "text": "Fake DIKSHA OTP Link", "target": "THREAT", "why": "Credential phishing lure — never share OTPs on unverified links." },
+        { "text": "Block Attendance Sync", "target": "SAFE", "why": "Scheduled block attendance aggregate sync is legitimate." },
+        { "text": "Export Full Child Excel", "target": "THREAT", "why": "Unmasked bulk PII spreadsheet export violates DPDP safeguards!" },
+        { "text": "District Dropout Heatmap", "target": "SAFE", "why": "Aggregated dropout heatmaps carry zero individual PII." },
+        { "text": "Shared Admin Login", "target": "THREAT", "why": "Shared credentials break accountability and role-based access control." },
+        { "text": "Public Child Phone API", "target": "THREAT", "why": "Open parent phone endpoints expose direct PII." },
+        { "text": "State FLN Mastery Avg", "target": "SAFE", "why": "Macro state assessment averages are safe to sync." },
+        { "text": "Unencrypted USB Dump", "target": "THREAT", "why": "Unencrypted student dumps on USB drives cause high-impact breaches." }
+      ],
+      "insight": "Active security means instantly blocking bulk PII exports, phishing links, and shared passwords while keeping legitimate aggregate telemetry smooth."
+    },
+    {
       "id": "shield",
-      "type": "sort2",
       "title": "Data Shield",
+      "type": "sort2",
+      "category": "DPDP & Security",
       "pillar": "Privacy & Governance",
+      "duration": 35,
       "teamIndex": 0,
       "prompt": "Drag each data card into Locked Vault or Open Share!",
-      "subtitle": "Protect personal and small-cell identities before dashboards go public.",
+      "subtitle": "Apply DPDP data minimisation & small-cell protection before dashboards go public.",
       "zones": [
-        { "key": "L", "label": "Locked Vault", "sub": "Personal / identifiable", "bg": "#FFE7E2", "border": "#BD4533" },
+        { "key": "L", "label": "Locked Vault", "sub": "Personal / DPDP protected", "bg": "#FFE7E2", "border": "#BD4533" },
         { "key": "S", "label": "Open to Share", "sub": "Safe aggregate", "bg": "#DCF8EF", "border": "#137D5F" }
       ],
       "items": [
-        { "text": "Child name + Aadhaar number", "target": "L", "why": "Direct child identifiers always stay locked." },
+        { "text": "Child name + Aadhaar number", "target": "L", "why": "Direct child identifiers always stay locked under DPDP." },
         { "text": "Block-wise attendance %", "target": "S", "why": "Block aggregates reveal no individual child." },
         { "text": "Student photo with school ID", "target": "L", "why": "Photos and school IDs identify a student." },
         { "text": "District learning-gap trend", "target": "S", "why": "Macro trends without names are safe to share." },
-        { "text": "Filter isolating 2 learners in a block", "target": "L", "why": "Tiny 2-child filters risk re-identification!" },
+        { "text": "Filter isolating 2 learners in a block", "target": "L", "why": "Small-cell <5 learner filters risk re-identification!" },
         { "text": "Teacher personal mobile number", "target": "L", "why": "Personal staff contact details stay private." }
       ],
-      "insight": "Personal IDs, photos, and tiny <5 learner filters stay locked — only safe aggregates travel to open dashboards."
+      "insight": "Personal IDs, photos, and tiny <5 learner filters stay locked under DPDP safeguards — only safe aggregates travel to open dashboards."
     },
     {
-      "index": 1,
+      "id": "incident-drill",
+      "title": "DPDP Incident Drill",
+      "type": "order",
+      "category": "DPDP & Security",
+      "pillar": "Breach Response SOP",
+      "duration": 40,
+      "teamIndex": 3,
+      "prompt": "Drag the 5 breach-response steps into the right order under DPDP!",
+      "subtitle": "How a State VSK responds cleanly from detection to DPB reporting and patching.",
+      "steps": [
+        { "id": 0, "label": "Contain exposure & revoke leaked tokens" },
+        { "id": 1, "label": "Audit scope & identify affected child PII" },
+        { "id": 2, "label": "Notify DPO, CERT-In & Data Protection Board" },
+        { "id": 3, "label": "Inform impacted schools & guardians clearly" },
+        { "id": 4, "label": "Fix root vulnerability & re-verify logs" }
+      ],
+      "insight": "Rapid containment stops ongoing leakage first, followed by forensic scope assessment, statutory DPB/CERT-In reporting, transparent notice, and permanent remediation."
+    },
+    {
       "id": "gap",
-      "type": "lasso",
       "title": "Spot the Gap",
+      "type": "lasso",
+      "category": "Analytics & Spatial",
       "pillar": "Field Analytics",
+      "duration": 35,
       "teamIndex": 1,
+      "radarTitle": "District Survey Radar (<60% Attendance)",
+      "targetHint": "struggling <60% pocket",
+      "clusterCount": 8,
+      "decoyCount": 3,
       "prompt": "Draw a loop around the clustered schools below 60% attendance!",
       "subtitle": "A 92% district average hides a struggling pocket — circle the tight coral cluster (avoid lone decoys!).",
       "insight": "District averages hide local distress clusters. School-level spatial views expose pockets needing urgent support."
     },
     {
-      "index": 2,
+      "id": "blackspots",
+      "title": "Network Blackspots",
+      "type": "lasso",
+      "category": "Analytics & Spatial",
+      "pillar": "Infrastructure Readiness",
+      "duration": 30,
+      "teamIndex": 2,
+      "radarTitle": "Block Connectivity Map (0 Mbps Offline)",
+      "targetHint": "offline cluster schools",
+      "clusterCount": 8,
+      "decoyCount": 3,
+      "prompt": "Circle the dense offline blackspot school cluster!",
+      "subtitle": "8 remote valley schools lost telemetry sync — lasso the tight offline cluster while avoiding lone decoys.",
+      "insight": "Mapping zero-connectivity clusters guides offline-first sync modes and targeted telecom restoration before penalising remote schools."
+    },
+    {
       "id": "hub",
-      "type": "wire",
       "title": "Wire the 6A Hub",
+      "type": "wire",
+      "category": "VSK Architecture",
       "pillar": "Systems Architecture",
+      "duration": 40,
       "teamIndex": 4,
       "prompt": "Drag each VSK pillar onto the school question it answers!",
       "subtitle": "Connect all six live streams to light up the National VSK Hub.",
@@ -202,11 +336,12 @@
       "insight": "Six connected data streams form one coherent view of every school and child — with humans guiding AI alerts."
     },
     {
-      "index": 3,
       "id": "pipeline",
-      "type": "order",
       "title": "Data Pipeline",
+      "type": "order",
+      "category": "VSK Architecture",
       "pillar": "Operational Flow",
+      "duration": 35,
       "teamIndex": 2,
       "prompt": "Drag the 5 steps in order — from classroom to National Hub!",
       "subtitle": "Fix quality gaps closest to the source before consolidating upward.",
@@ -220,11 +355,12 @@
       "insight": "Clean data starts at school and block verification — fixing holidays and duplicate IDs before national roll-up."
     },
     {
-      "index": 4,
       "id": "gate",
-      "type": "sort3",
       "title": "Role & Phish Gate",
+      "type": "sort3",
+      "category": "DPDP & Security",
       "pillar": "Security & Responsible AI",
+      "duration": 35,
       "teamIndex": 3,
       "prompt": "Drag each card to Teacher, Nodal Officer, or Report/Block!",
       "subtitle": "Apply least-privilege access, human AI review, and phish defense.",
@@ -242,6 +378,86 @@
         { "text": "Own students’ formative quiz scores", "target": "T", "why": "Formative marks stay with the classroom teacher." }
       ],
       "insight": "Least privilege keeps VSK trusted: teachers hold classroom views, nodal officers verify AI flags, and phishing is blocked."
+    }
+  ],
+  "plans": [
+    {
+      "id": "plan-showcase",
+      "name": "National Showcase Mix (Arcade + DPDP)",
+      "description": "Balanced 6-game mix combining playable Catcher, 3-Lane Dash, Breach Buster, Canvas Lasso, and DPDP Security.",
+      "items": [
+        { "gameId": "dpdp-catcher", "duration": 35 },
+        { "gameId": "shield", "duration": 35 },
+        { "gameId": "dpdp-runner", "duration": 35 },
+        { "gameId": "gap", "duration": 35 },
+        { "gameId": "breach-buster", "duration": 30 },
+        { "gameId": "gate", "duration": 35 }
+      ]
+    },
+    {
+      "id": "plan-dpdp",
+      "name": "DPDP & Cybersecurity Drill",
+      "description": "5 focused games covering DPDP Act consent, data minimisation, phishing defense, and 72-hour breach response.",
+      "items": [
+        { "gameId": "dpdp-catcher", "duration": 35 },
+        { "gameId": "breach-buster", "duration": 30 },
+        { "gameId": "shield", "duration": 35 },
+        { "gameId": "dpdp-runner", "duration": 35 },
+        { "gameId": "incident-drill", "duration": 40 }
+      ]
+    },
+    {
+      "id": "plan-classic-5",
+      "name": "Classic 5 VSK Missions",
+      "description": "Original 5 tactical VSK missions: Data Shield, Spot the Gap, Wire 6A Hub, Data Pipeline, and Role Gate.",
+      "items": [
+        { "gameId": "shield", "duration": 35 },
+        { "gameId": "gap", "duration": 35 },
+        { "gameId": "hub", "duration": 40 },
+        { "gameId": "pipeline", "duration": 35 },
+        { "gameId": "gate", "duration": 35 }
+      ]
+    },
+    {
+      "id": "plan-conclave-full",
+      "name": "Full Conclave Arcade (8 Games)",
+      "description": "Extended 8-game tournament blending every arcade, spatial, pipeline, and DPDP challenge.",
+      "items": [
+        { "gameId": "dpdp-catcher", "duration": 35 },
+        { "gameId": "gap", "duration": 35 },
+        { "gameId": "hub", "duration": 40 },
+        { "gameId": "dpdp-runner", "duration": 35 },
+        { "gameId": "pipeline", "duration": 35 },
+        { "gameId": "breach-buster", "duration": 30 },
+        { "gameId": "blackspots", "duration": 30 },
+        { "gameId": "gate", "duration": 35 }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "index": 0,
+      "id": "shield",
+      "type": "sort2",
+      "title": "Data Shield",
+      "pillar": "Privacy & Governance",
+      "duration": 35,
+      "teamIndex": 0,
+      "prompt": "Drag each data card into Locked Vault or Open Share!",
+      "subtitle": "Protect personal and small-cell identities before dashboards go public.",
+      "zones": [
+        { "key": "L", "label": "Locked Vault", "sub": "Personal / identifiable", "bg": "#FFE7E2", "border": "#BD4533" },
+        { "key": "S", "label": "Open to Share", "sub": "Safe aggregate", "bg": "#DCF8EF", "border": "#137D5F" }
+      ],
+      "items": [
+        { "text": "Child name + Aadhaar number", "target": "L", "why": "Direct child identifiers always stay locked." },
+        { "text": "Block-wise attendance %", "target": "S", "why": "Block aggregates reveal no individual child." },
+        { "text": "Student photo with school ID", "target": "L", "why": "Photos and school IDs identify a student." },
+        { "text": "District learning-gap trend", "target": "S", "why": "Macro trends without names are safe to share." },
+        { "text": "Filter isolating 2 learners in a block", "target": "L", "why": "Tiny 2-child filters risk re-identification!" },
+        { "text": "Teacher personal mobile number", "target": "L", "why": "Personal staff contact details stay private." }
+      ],
+      "insight": "Personal IDs, photos, and tiny <5 learner filters stay locked — only safe aggregates travel to open dashboards."
     }
   ],
   "stickers": [

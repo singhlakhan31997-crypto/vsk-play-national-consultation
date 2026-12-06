@@ -23,10 +23,44 @@ function renderLedMissionPreview(q) {
     return `
       <div style="margin-top:12px;background:#F4F7FF;border:2.5px solid var(--line);border-radius:18px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:14px">
         <div>
-          <b style="display:block;font-size:17px">District Survey Radar (42 Schools)</b>
-          <small style="color:var(--ink-soft);font-weight:600">Phones are circling the hidden &lt;60% attendance cluster while avoiding decoys.</small>
+          <b style="display:block;font-size:17px">${escapeHtml(q.radarTitle || 'District Survey Radar')}</b>
+          <small style="color:var(--ink-soft);font-weight:600">Phones are circling the hidden ${escapeHtml(q.targetHint || 'cluster')} while avoiding decoys.</small>
         </div>
         <span class="pill" style="background:#FFE7E2;border-color:var(--terracotta-dark);color:var(--terracotta-dark)">Draw Loop</span>
+      </div>
+    `;
+  }
+  if (q.type === 'catcher') {
+    return `
+      <div style="margin-top:12px;background:#EEF4FF;border:2.5px solid var(--indigo);border-radius:18px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:14px">
+        <div>
+          <b style="display:block;font-size:17px">🧺 Arcade Packet Catcher (${(q.items || []).length} Packets)</b>
+          <small style="color:var(--ink-soft);font-weight:600">Delegates slide their mascot shield on phones — catch safe aggregates, dodge DPDP leaks!</small>
+        </div>
+        <span class="pill" style="background:#FFF2CE;border-color:var(--marigold-dark);color:var(--marigold-dark)">Live Arcade</span>
+      </div>
+    `;
+  }
+  if (q.type === 'runner') {
+    return `
+      <div style="margin-top:12px;background:#243047;color:#FFF;border:2.5px solid var(--indigo);border-radius:18px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:14px">
+        <div>
+          <b style="display:block;font-size:17px">🏃 3-Lane Vidya Dash (${(q.waves || []).length} Checkpoints)</b>
+          <small style="color:#CFD9FF;font-weight:600">Swiping across highway lanes to dash through DPDP-compliant portals!</small>
+        </div>
+        <span class="pill" style="background:#DCF8EF;border-color:var(--mint-dark);color:var(--mint-dark)">3-Lane Run</span>
+      </div>
+    `;
+  }
+  if (q.type === 'whack') {
+    const threats = (q.items || []).filter((x) => x.target === 'THREAT').length;
+    return `
+      <div style="margin-top:12px;background:#FFE7E2;border:2.5px solid var(--terracotta-dark);border-radius:18px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:14px">
+        <div>
+          <b style="display:block;font-size:17px">💥 Breach Buster Reflex (${threats} Active Threats)</b>
+          <small style="color:var(--ink-soft);font-weight:600">Phones smash incoming DPDP leaks &amp; phishing traps across 6 Vidya Valley ports!</small>
+        </div>
+        <span class="pill" style="background:#FFF;border-color:var(--terracotta-dark);color:var(--terracotta-dark)">Reflex Smash</span>
       </div>
     `;
   }
@@ -96,6 +130,33 @@ function renderLedRevealSummary(q) {
           <div style="display:flex;align-items:center;gap:10px;background:#DCF8EF;border:2px solid var(--mint-dark);border-radius:11px;padding:6px 10px;font-size:13px;font-weight:700">
             <span style="width:22px;height:22px;border-radius:50%;background:var(--mint-dark);color:#FFF;display:grid;place-items:center;font-size:12px">${idx + 1}</span>
             <span>${escapeHtml(s.label)}</span>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+  if (q.type === 'catcher' || q.type === 'whack') {
+    return `
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px">
+        ${(q.items || []).slice(0, 6).map((it) => {
+          const good = it.target === 'GOOD' || it.target === 'SAFE';
+          return `
+            <div style="background:${good ? '#DCF8EF' : '#FFE7E2'};border:2px solid ${good ? '#137D5F' : '#BD4533'};border-radius:12px;padding:7px 10px;font-size:13px">
+              <b style="display:block">${escapeHtml(it.text)}</b>
+              <small style="color:${good ? '#137D5F' : '#BD4533'};font-weight:800">${good ? '✓ Safe' : '⛔ Block / Dodge'}</small>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+  if (q.type === 'runner') {
+    return `
+      <div style="display:grid;gap:6px;margin-top:10px">
+        ${(q.waves || []).map((w, idx) => `
+          <div style="background:#F4F7FF;border:2px solid var(--indigo);border-radius:11px;padding:6px 10px;font-size:13px">
+            <b style="color:var(--indigo)">Q${idx + 1}:</b> ${escapeHtml(w.q)}
+            <span style="display:inline-block;margin-left:6px;color:var(--mint-dark);font-weight:800">→ ${escapeHtml(w.lanes[w.correct])}</span>
           </div>
         `).join('')}
       </div>

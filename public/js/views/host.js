@@ -1,82 +1,273 @@
 import { topBar, mascotImg } from '../components.js';
-import { escapeHtml } from '../fx.js';
+import { escapeHtml, toast } from '../fx.js';
+import { buildStarterGame, collectEditorFormIntoGame, renderGameEditorModal } from './host_editor.js';
 
 /**
- * 3. Moderator Control Centre (`view=host`).
+ * 3. Dynamic Moderator Control Centre (`view=host`).
+ * Includes:
+ *  - Session Plan Builder (select preset, add/remove/reorder games, edit per-game timing)
+ *  - Dynamic Game Library (search, filter, create custom games, edit questions/options)
+ *  - Live Room Control (QR, LED/Analytics links, timer control, Lobby live playlist edit)
  */
-export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled }) {
+
+function mechBadge(mechanics, type) {
+  const m = (mechanics || []).find((x) => x.type === type);
+  return m ? `${m.icon} ${m.label}` : type.toUpperCase();
+}
+
+function itemSummary(g) {
+  if (g.type === 'runner') return `${(g.waves || []).length} checkpoints`;
+  if (g.type === 'wire') return `${(g.nodes || []).length} wire pairs`;
+  if (g.type === 'order') return `${(g.steps || []).length} steps`;
+  if (g.type === 'lasso') return `${g.clusterCount || 8} cluster pts`;
+  return `${(g.items || []).length} items`;
+}
+
+function ensureHostLocal(local, content, hostKey = '') {
+  if (!local.host) {
+    const games = content?.games || [];
+    const plans = content?.plans || [];
+    const firstPlan = plans.find((p) => p.id === 'plan-showcase') || plans[0];
+    const gMap = Object.fromEntries(games.map((g) => [g.id, g]));
+    const playlist = (firstPlan?.items || []).map((it) => {
+      const base = gMap[it.gameId];
+      return base ? { ...JSON.parse(JSON.stringify(base)), duration: it.duration || base.duration || 35 } : null;
+    }).filter(Boolean);
+
+    local.host = {
+      tab: 'plan',
+      key: hostKey || '',
+      loaded: false,
+      loading: false,
+      games,
+      plans,
+      mechanics: content?.mechanics || [],
+      activePlanId: firstPlan?.id || 'plan-showcase',
+      playlist,
+      planName: firstPlan?.name || 'Custom Session Plan',
+      filter: 'ALL',
+      search: '',
+      editing: null,
+      roomDrawerOpen: false,
+      dur: '0',
+      auto: '1',
+      teamMode: 'mixed',
+      threshold: '100',
+    };
+  }
+  return local.host;
+}
+
+function resolvePlanToPlaylist(planId, plans, games) {
+  const plan = plans.find((p) => p.id === planId) || plans[0];
+  if (!plan) return [];
+  const gMap = Object.fromEntries(games.map((g) => [g.id, g]));
+  return (plan.items || []).map((it) => {
+    const gid = typeof it === 'string' ? it : it.gameId;
+    const base = gMap[gid];
+    if (!base) return null;
+    const copy = JSON.parse(JSON.stringify(base));
+    if (it.duration) copy.duration = Number(it.duration);
+    return copy;
+  }).filter(Boolean);
+}
+
+export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled, local = {} }) {
+  const h = ensureHostLocal(local, content, hostKey);
+  if (hostKey && !h.key) h.key = hostKey;
+  const totalSec = h.playlist.reduce((acc, g) => acc + Number(g.duration || 35), 0);
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+
+  const filteredGames = h.games.filter((g) => {
+    if (h.filter !== 'ALL' && g.category !== h.filter) return false;
+    if (h.search) {
+      const q = h.search.toLowerCase();
+      return `${g.title} ${g.pillar} ${g.prompt} ${g.type}`.toLowerCase().includes(q);
+    }
+    return true;
+  });
+
   return `
     ${topBar({ content, soundEnabled, rightSlot: `<a class="btn btn-ghost btn-sm" href="/">Participant Entrance</a>` })}
     <main class="console-wrap">
-      <div class="console-grid">
-        <section class="card pop-in">
-          <span style="font-size:12px;font-weight:800;color:var(--indigo);text-transform:uppercase;letter-spacing:.08em">Moderator Control Centre</span>
-          <h1 style="font-size:34px;margin:4px 0 8px">Launch a National Session</h1>
-          <p style="color:var(--ink-soft);margin:0 0 18px">Create an authoritative multiplayer room with 5 tactile interactive VSK missions synced across Phones, LED, and Live Analytics.</p>
+      <section class="card" style="padding:14px 18px;margin-bottom:16px">
+        <div class="host-auth-bar">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:1">
+            <span class="pill" style="background:var(--ivory)">🔑 Moderator Access</span>
+            <input id="host-key-input" type="password" class="input" style="max-width:220px;min-height:42px;padding:8px 12px" value="${escapeHtml(h.key)}" placeholder="Enter Moderator Key">
+            <button type="button" class="btn btn-sm ${h.loaded ? 'btn-mint' : 'btn-sun'}" id="host-unlock-btn">${h.loaded ? '✓ Library Synced' : '🔓 Unlock & Sync'}</button>
+          </div>
+          <form id="host-recover-form" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <input id="host-recover-code" class="input" maxlength="6" placeholder="Room PIN (e.g. A4F91C)" style="width:185px;min-height:42px;padding:8px 12px;text-transform:uppercase">
+            <button type="submit" class="btn btn-ghost btn-sm">Open Room →</button>
+          </form>
+        </div>
+      </section>
 
-          <form id="host-create-form">
-            <label class="field-label">
-              Moderator Key (printed in server terminal or VSK_HOST_KEY)
-              <input id="host-key-input" type="password" class="input" value="${escapeHtml(hostKey)}" placeholder="Enter moderator key" required>
-            </label>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="host-tabs">
+        <button type="button" class="host-tab ${h.tab === 'plan' ? 'active' : ''}" data-host-tab="plan">🚀 Session Plan &amp; Game Zone (${h.playlist.length})</button>
+        <button type="button" class="host-tab ${h.tab === 'library' ? 'active' : ''}" data-host-tab="library">🎮 Game Library (${h.games.length} Games)</button>
+      </div>
+
+      ${h.tab === 'plan' ? `
+        <div class="console-grid">
+          <section class="card pop-in">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+              <div>
+                <span style="font-size:12px;font-weight:800;color:var(--indigo);text-transform:uppercase;letter-spacing:.08em">Moderator Game Zone</span>
+                <h1 style="font-size:28px;margin:2px 0">Select &amp; Customize Session Plan</h1>
+              </div>
+              <span class="pill num" style="background:#EEF2FF;border-color:var(--indigo);color:var(--indigo)">⏱ ${h.playlist.length} Games · ${mins}m ${secs}s</span>
+            </div>
+
+            <div class="plan-picker-bar">
+              <label class="field-label" style="margin:0;flex:1;min-width:210px">
+                Active Plan Preset
+                <select id="host-plan" class="select">
+                  ${h.plans.map((p) => `<option value="${escapeHtml(p.id)}" ${p.id === h.activePlanId ? 'selected' : ''}>${escapeHtml(p.name)} (${p.items.length})</option>`).join('')}
+                  ${h.activePlanId === '__custom__' ? `<option value="__custom__" selected>* Custom Unsaved Lineup (${h.playlist.length})</option>` : ''}
+                </select>
+              </label>
+              <button type="button" class="btn btn-sm btn-ghost" id="plan-save-as-btn" title="Save current lineup & timings as reusable Plan">💾 Save Plan</button>
+              <button type="button" class="btn btn-sm btn-coral" id="plan-delete-btn" ${h.plans.length <= 1 || h.activePlanId === '__custom__' ? 'disabled' : ''}>🗑</button>
+            </div>
+
+            <div class="playlist-box">
+              ${h.playlist.length ? h.playlist.map((g, i) => `
+                <div class="playlist-row" data-pl-idx="${i}">
+                  <span class="pl-num num">${i + 1}</span>
+                  <div style="min-width:0;flex:1">
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                      <b style="font-size:15px">${escapeHtml(g.title)}</b>
+                      <span class="tag-chip">${escapeHtml(mechBadge(h.mechanics, g.type))}</span>
+                    </div>
+                    <small style="color:var(--ink-soft);font-weight:600">${escapeHtml(g.pillar || g.category)} · ${escapeHtml(itemSummary(g))}</small>
+                  </div>
+                  <div class="pl-actions">
+                    <label class="pl-dur-wrap" title="Seconds for this game">
+                      <span>⏱</span>
+                      <input type="number" min="15" max="180" step="5" class="pl-dur-input num" data-pl-dur="${i}" value="${Number(g.duration || 35)}">
+                      <span>s</span>
+                    </label>
+                    <button type="button" class="btn btn-ghost btn-xs" data-pl-edit="${i}" title="Edit questions & options">✎ Edit</button>
+                    <button type="button" class="btn btn-ghost btn-xs" data-pl-up="${i}" ${i === 0 ? 'disabled' : ''}>↑</button>
+                    <button type="button" class="btn btn-ghost btn-xs" data-pl-down="${i}" ${i === h.playlist.length - 1 ? 'disabled' : ''}>↓</button>
+                    <button type="button" class="btn btn-coral btn-xs" data-pl-del="${i}" ${h.playlist.length <= 1 ? 'disabled' : ''}>✕</button>
+                  </div>
+                </div>
+              `).join('') : `<p style="text-align:center;color:var(--ink-soft)">Add at least one game from the Game Library.</p>`}
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px">
+              <button type="button" class="btn btn-mint btn-sm" data-host-tab="library">+ Add Games from Library</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="host-create-inline-game">+ Create Brand-New Game</button>
+            </div>
+          </section>
+
+          <aside class="card" style="background:var(--ivory)">
+            <span style="font-size:12px;font-weight:800;color:var(--terracotta-dark);text-transform:uppercase;letter-spacing:.08em">Launch Settings</span>
+            <h2 style="font-size:24px;margin:2px 0 12px">Start Live Session</h2>
+            <form id="host-create-form">
               <label class="field-label">
-                Time per Interactive Mission
+                Mission Timing Mode
                 <select id="host-dur" class="select">
-                  <option value="25">25 seconds (Fast Arcade)</option>
-                  <option value="35" selected>35 seconds (Recommended)</option>
-                  <option value="45">45 seconds (Conclave Pace)</option>
-                  <option value="60">60 seconds (Relaxed)</option>
+                  <option value="0" ${h.dur === '0' ? 'selected' : ''}>Use Each Game's Custom Time (${mins}m ${secs}s total)</option>
+                  <option value="25" ${h.dur === '25' ? 'selected' : ''}>Override All: 25s (Fast Arcade)</option>
+                  <option value="35" ${h.dur === '35' ? 'selected' : ''}>Override All: 35s (Balanced)</option>
+                  <option value="45" ${h.dur === '45' ? 'selected' : ''}>Override All: 45s (Conclave Pace)</option>
+                  <option value="60" ${h.dur === '60' ? 'selected' : ''}>Override All: 60s (Relaxed)</option>
                 </select>
               </label>
               <label class="field-label">
                 Auto-Advance Phases
                 <select id="host-auto" class="select">
-                  <option value="1" selected>ON (Auto-transition rounds)</option>
-                  <option value="0">OFF (Manual pacing)</option>
+                  <option value="1" ${h.auto !== '0' ? 'selected' : ''}>ON (Auto-transition rounds)</option>
+                  <option value="0" ${h.auto === '0' ? 'selected' : ''}>OFF (Manual pacing)</option>
                 </select>
               </label>
               <label class="field-label">
                 Team Allocation Mode
                 <select id="host-team-mode" class="select">
-                  <option value="mixed" selected>Mixed State/UT Squads (Recommended)</option>
-                  <option value="state_cluster">Same State Together (Clustered)</option>
+                  <option value="mixed" ${h.teamMode !== 'state_cluster' ? 'selected' : ''}>Mixed State/UT Squads (Recommended)</option>
+                  <option value="state_cluster" ${h.teamMode === 'state_cluster' ? 'selected' : ''}>Same State Together (Clustered)</option>
                 </select>
               </label>
               <label class="field-label">
                 Early Auto-Reveal Threshold
                 <select id="host-threshold" class="select">
-                  <option value="100" selected>Wait for 100% Active or Timer</option>
-                  <option value="85">85% Done (Best for 200+ Hall)</option>
-                  <option value="0">Full Timer / Manual Reveal Only</option>
+                  <option value="100" ${h.threshold === '100' ? 'selected' : ''}>Wait for 100% Active or Timer</option>
+                  <option value="85" ${h.threshold === '85' ? 'selected' : ''}>85% Done (Best for 200+ Hall)</option>
+                  <option value="0" ${h.threshold === '0' ? 'selected' : ''}>Full Timer / Manual Reveal Only</option>
                 </select>
               </label>
+              <button type="submit" class="btn btn-sun btn-lg" style="width:100%">🚀 Create Live Room →</button>
+            </form>
+            ${lanInfo?.lanIps?.length ? `<div style="margin-top:14px;background:#FFF;border:2px solid var(--line);border-radius:12px;padding:10px;font-size:12px"><b>LAN Venue Host URL:</b><br><code>http://${escapeHtml(lanInfo.lanIps[0])}:${lanInfo.port}/?view=host</code></div>` : ''}
+          </aside>
+        </div>
+      ` : `
+        <section class="card pop-in">
+          <div class="lib-toolbar">
+            <div>
+              <span style="font-size:12px;font-weight:800;color:var(--indigo);text-transform:uppercase;letter-spacing:.08em">Reusable Mini-Game Catalog</span>
+              <h1 style="font-size:28px;margin:2px 0">VSK &amp; DPDP Game Library</h1>
             </div>
-            <button type="submit" class="btn btn-sun btn-lg">Create Live Room →</button>
-          </form>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-sun btn-sm" id="lib-new-game">+ Create New Custom Game</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="lib-reset-btn" title="Restore built-in VSK & DPDP games">↺ Restore Defaults</button>
+              <button type="button" class="btn btn-mint btn-sm" data-host-tab="plan">← Back to Plan (${h.playlist.length})</button>
+            </div>
+          </div>
 
-          <hr style="border:0;border-top:2px solid var(--line);margin:20px 0">
-          <form id="host-recover-form" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
-            <label class="field-label" style="margin:0;flex:1;min-width:170px">
-              Recover Existing Room Code
-              <input id="host-recover-code" class="input" maxlength="6" placeholder="A4F91C" style="text-transform:uppercase">
-            </label>
-            <button type="submit" class="btn btn-ghost">Open Room</button>
-          </form>
+          <div class="lib-filters">
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              ${['ALL', 'Arcade Action', 'DPDP & Security', 'Analytics & Spatial', 'VSK Architecture'].map((cat) => `
+                <button type="button" class="btn btn-xs ${h.filter === cat ? '' : 'btn-ghost'}" data-lib-filter="${cat}">${cat === 'ALL' ? 'All Games' : cat}</button>
+              `).join('')}
+            </div>
+            <input id="lib-search" class="input" style="max-width:250px;min-height:38px;padding:6px 12px;font-size:13px" value="${escapeHtml(h.search)}" placeholder="Search game or DPDP topic…">
+          </div>
+
+          <div class="lib-grid">
+            ${filteredGames.map((g) => {
+              const inPlanCount = h.playlist.filter((p) => p.id === g.id).length;
+              const mascot = content.teams[g.teamIndex] || content.teams[0];
+              return `
+                <article class="lib-card">
+                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+                    <div style="display:flex;align-items:center;gap:8px">
+                      ${mascotImg(mascot, 'idle', 40)}
+                      <div>
+                        <span class="tag-chip">${escapeHtml(mechBadge(h.mechanics, g.type))}</span>
+                        <h3 style="font-size:18px;margin:3px 0 0">${escapeHtml(g.title)}</h3>
+                      </div>
+                    </div>
+                    <span class="pill num" style="padding:3px 9px;font-size:12px">⏱ ${Number(g.duration || 35)}s</span>
+                  </div>
+                  <p style="font-size:13px;color:var(--ink-soft);margin:8px 0">${escapeHtml(g.prompt)}</p>
+                  <div style="font-size:12px;font-weight:700;color:var(--indigo);margin-bottom:10px">
+                    ${escapeHtml(g.category)} · ${escapeHtml(g.pillar || '')} · ${escapeHtml(itemSummary(g))}
+                  </div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto">
+                    <button type="button" class="btn btn-sm ${inPlanCount ? 'btn-mint' : 'btn-sun'}" data-lib-add="${escapeHtml(g.id)}">${inPlanCount ? `+ Add Again (${inPlanCount})` : '+ Add to Plan'}</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-lib-edit="${escapeHtml(g.id)}">✎ Edit Questions</button>
+                    <button type="button" class="btn btn-sm btn-coral" data-lib-del="${escapeHtml(g.id)}" ${h.games.length <= 1 ? 'disabled' : ''}>🗑</button>
+                  </div>
+                </article>
+              `;
+            }).join('')}
+          </div>
         </section>
+      `}
 
-        <aside class="card" style="background:var(--ivory)">
-          <img src="/assets/env/arrival_plaza.webp" alt="Arrival Plaza" style="border-radius:16px;border:2px solid var(--line);margin-bottom:14px">
-          <h3 style="font-size:20px;margin-bottom:8px">Venue Network Readiness</h3>
-          <p style="font-size:14px;color:var(--ink-soft);margin:0 0 10px">Open the Moderator Desk at a hostname/IP reachable by participant phones so the QR points directly to this server.</p>
-          ${lanInfo?.lanIps?.length ? `<div style="background:#FFF;border:2px solid var(--line);border-radius:12px;padding:10px;font-size:13px"><b>Detected LAN Address:</b><br><code>http://${escapeHtml(lanInfo.lanIps[0])}:${lanInfo.port}/?view=host</code></div>` : ''}
-        </aside>
-      </div>
+      ${renderGameEditorModal(h.editing, { mechanics: h.mechanics, teams: content.teams })}
     </main>
   `;
 }
 
-export function renderHostRoom({ snap, content, timeLeft, connected, soundEnabled, lanInfo }) {
+export function renderHostRoom({ snap, content, timeLeft, connected, soundEnabled, lanInfo, local = {} }) {
+  const h = ensureHostLocal(local, content);
   const cfg = snap.config;
   const q = snap.question;
   const roundMeta = content.rounds[cfg.round] || content.rounds[0];
@@ -84,15 +275,16 @@ export function renderHostRoom({ snap, content, timeLeft, connected, soundEnable
   const ledUrl = `/?view=led&room=${encodeURIComponent(snap.code)}`;
   const analyticsUrl = `/?view=analytics&room=${encodeURIComponent(snap.code)}`;
   const mobileUrl = `/?room=${encodeURIComponent(snap.code)}`;
+  const roomPlaylist = snap.playlist || [];
 
   const phaseLabel = cfg.round === 0
-    ? 'Live Lobby (QR Join Open)'
+    ? `Live Lobby (${roomPlaylist.length} Games Queued)`
     : cfg.round === 1
       ? `${q.title} · Mission ${cfg.q_idx + 1}/${snap.totalQuestions} (${cfg.phase.toUpperCase()})`
       : 'Round 2 · The Suryapur Mystery';
 
   return `
-    ${topBar({ content, code: snap.code, connected, soundEnabled, rightSlot: `<span class="pill" style="background:var(--ivory)">Moderator Desk</span>` })}
+    ${topBar({ content, code: snap.code, connected, soundEnabled, rightSlot: `<a class="btn btn-ghost btn-sm" href="/?view=host">← Game Library</a><span class="pill" style="background:var(--ivory)">Moderator Desk</span>` })}
     <main class="console-wrap">
       <div class="kpi-strip">
         <div class="kpi-card"><small>Participants</small><b class="num">${snap.stats.totalPlayers}</b></div>
@@ -144,7 +336,8 @@ export function renderHostRoom({ snap, content, timeLeft, connected, soundEnable
               <label class="field-label" style="margin:0;font-size:12px">
                 Mission Timer
                 <select id="cfg-q-dur" class="select" style="min-height:38px;padding:6px 10px;font-size:13px">
-                  ${[25, 35, 45, 60].map((s) => `<option value="${s}" ${cfg.q_duration === s ? 'selected' : ''}>${s}s</option>`).join('')}
+                  <option value="0" ${cfg.timing_mode !== 'uniform' ? 'selected' : ''}>Per-Game Custom</option>
+                  ${[20, 25, 35, 45, 60].map((s) => `<option value="${s}" ${cfg.timing_mode === 'uniform' && cfg.uniform_duration === s ? 'selected' : ''}>All ${s}s</option>`).join('')}
                 </select>
               </label>
               <label class="field-label" style="margin:0;font-size:12px">
@@ -157,6 +350,37 @@ export function renderHostRoom({ snap, content, timeLeft, connected, soundEnable
               </label>
             </div>
           </div>
+
+          ${cfg.round === 0 ? `
+            <div style="background:#F4F7FF;border:2px solid var(--line);border-radius:16px;padding:14px;margin-bottom:16px">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+                <b style="font-size:15px">🎮 Room Game Queue (${roomPlaylist.length} Games)</b>
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                  <select id="room-add-game-sel" class="select" style="min-height:34px;padding:4px 8px;font-size:12px;width:auto">
+                    ${h.games.map((g) => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.title)} (${g.duration}s)</option>`).join('')}
+                  </select>
+                  <button type="button" class="btn btn-xs btn-mint" id="room-add-game-btn">+ Add Game</button>
+                </div>
+              </div>
+              <div class="playlist-box" style="max-height:240px;overflow:auto">
+                ${roomPlaylist.map((qm, qi) => `
+                  <div class="playlist-row" style="padding:7px 10px">
+                    <span class="pl-num num">${qi + 1}</span>
+                    <div style="flex:1;min-width:0">
+                      <b style="font-size:14px">${escapeHtml(qm.title)}</b>
+                      <span class="tag-chip" style="margin-left:6px">${escapeHtml(mechBadge(h.mechanics, qm.type))}</span>
+                    </div>
+                    <div class="pl-actions">
+                      <span class="pill num" style="padding:2px 8px;font-size:11px">${qm.duration}s</span>
+                      <button type="button" class="btn btn-ghost btn-xs" data-rpl-edit="${qi}">✎</button>
+                      <button type="button" class="btn btn-ghost btn-xs" data-rpl-up="${qi}" ${qi === 0 ? 'disabled' : ''}>↑</button>
+                      <button type="button" class="btn btn-coral btn-xs" data-rpl-del="${qi}" ${roomPlaylist.length <= 1 ? 'disabled' : ''}>✕</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
 
           ${cfg.round === 1 ? `
             <div style="background:#F4F7FF;border:2px solid var(--line);border-radius:16px;padding:14px;margin-bottom:16px">
@@ -216,23 +440,423 @@ export function renderHostRoom({ snap, content, timeLeft, connected, soundEnable
           ${lanInfo?.lanIps?.length ? `<p style="font-size:12px;color:var(--ink-soft);margin-top:12px">LAN Wi-Fi URL: <code>http://${escapeHtml(lanInfo.lanIps[0])}:${lanInfo.port}/?room=${escapeHtml(snap.code)}</code></p>` : ''}
         </aside>
       </div>
+      ${renderGameEditorModal(h.editing, { mechanics: h.mechanics, teams: content.teams })}
     </main>
   `;
 }
 
 export function bindHost(root, ctx) {
+  const h = ensureHostLocal(ctx.local, ctx.content, ctx.hostKey);
+
+  const getKey = () => {
+    const val = root.querySelector('#host-key-input')?.value.trim() || h.key || ctx.hostKey || sessionStorage.getItem('vsk-host-key') || '';
+    if (val) {
+      h.key = val;
+      sessionStorage.setItem('vsk-host-key', val);
+    }
+    return val;
+  };
+
+  const syncLibraryFromServer = async (silent = false) => {
+    const k = getKey();
+    if (!k || h.loading) return;
+    h.loading = true;
+    try {
+      const res = await fetch('/api/host/library', { headers: { 'X-Host': k } });
+      if (!res.ok) throw new Error(await res.text());
+      const data = await res.json();
+      h.games = data.games || h.games;
+      h.plans = data.plans || h.plans;
+      h.mechanics = data.mechanics || h.mechanics;
+      h.loaded = true;
+      if (h.activePlanId !== '__custom__') {
+        h.playlist = resolvePlanToPlaylist(h.activePlanId, h.plans, h.games);
+      }
+      ctx.rerender();
+    } catch (err) {
+      if (!silent) toast(err.message);
+    } finally {
+      h.loading = false;
+    }
+  };
+
+  if (h.key && !h.loaded && !h.loading && !ctx.snap) {
+    syncLibraryFromServer(true);
+  } else if (ctx.hostKey && !h.loaded && !h.loading && ctx.snap) {
+    syncLibraryFromServer(true);
+  }
+
+  root.querySelector('#host-key-input')?.addEventListener('input', (ev) => {
+    h.key = ev.target.value.trim();
+  });
+  root.querySelector('#host-dur')?.addEventListener('change', (ev) => { h.dur = ev.target.value; });
+  root.querySelector('#host-auto')?.addEventListener('change', (ev) => { h.auto = ev.target.value; });
+  root.querySelector('#host-team-mode')?.addEventListener('change', (ev) => { h.teamMode = ev.target.value; });
+  root.querySelector('#host-threshold')?.addEventListener('change', (ev) => { h.threshold = ev.target.value; });
+
+  root.querySelector('#host-unlock-btn')?.addEventListener('click', () => syncLibraryFromServer(false));
+
+  root.querySelectorAll('[data-host-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      h.tab = btn.dataset.hostTab;
+      ctx.rerender();
+    });
+  });
+
+  // Plan selector & playlist row controls
+  const planSel = root.querySelector('#host-plan');
+  if (planSel) {
+    planSel.addEventListener('change', () => {
+      const pid = planSel.value;
+      if (pid === '__custom__') return;
+      h.activePlanId = pid;
+      h.playlist = resolvePlanToPlaylist(pid, h.plans, h.games);
+      const p = h.plans.find((x) => x.id === pid);
+      if (p) h.planName = p.name;
+      ctx.rerender();
+    });
+  }
+
+  root.querySelectorAll('[data-pl-dur]').forEach((inp) => {
+    inp.addEventListener('change', () => {
+      const i = Number(inp.dataset.plDur);
+      const val = Math.max(15, Math.min(180, Number(inp.value || 35)));
+      if (h.playlist[i]) {
+        h.playlist[i].duration = val;
+        h.activePlanId = '__custom__';
+        ctx.rerender();
+      }
+    });
+  });
+  root.querySelectorAll('[data-pl-up]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const i = Number(b.dataset.plUp);
+      if (i > 0) {
+        [h.playlist[i - 1], h.playlist[i]] = [h.playlist[i], h.playlist[i - 1]];
+        h.activePlanId = '__custom__';
+        ctx.rerender();
+      }
+    });
+  });
+  root.querySelectorAll('[data-pl-down]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const i = Number(b.dataset.plDown);
+      if (i < h.playlist.length - 1) {
+        [h.playlist[i], h.playlist[i + 1]] = [h.playlist[i + 1], h.playlist[i]];
+        h.activePlanId = '__custom__';
+        ctx.rerender();
+      }
+    });
+  });
+  root.querySelectorAll('[data-pl-del]').forEach((b) => {
+    b.addEventListener('click', () => {
+      if (h.playlist.length <= 1) return;
+      h.playlist.splice(Number(b.dataset.plDel), 1);
+      h.activePlanId = '__custom__';
+      ctx.rerender();
+    });
+  });
+  root.querySelectorAll('[data-pl-edit]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const i = Number(b.dataset.plEdit);
+      h.editing = {
+        game: JSON.parse(JSON.stringify(h.playlist[i])),
+        isNew: false,
+        targetContext: 'plan',
+        planIdx: i,
+      };
+      ctx.rerender();
+    });
+  });
+
+  // Save / Delete Plan
+  root.querySelector('#plan-save-as-btn')?.addEventListener('click', async () => {
+    const k = getKey();
+    if (!k) { toast('Enter your Moderator Key first.'); return; }
+    const name = prompt('Enter a name for this Session Plan:', h.activePlanId !== '__custom__' ? h.planName : 'My Custom VSK Plan');
+    if (!name || name.trim().length < 2) return;
+    try {
+      const res = await fetch('/api/host/plans', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Host': k },
+        body: JSON.stringify({
+          name: name.trim(),
+          description: `${h.playlist.length} custom games`,
+          items: h.playlist.map((g) => ({ gameId: g.id, duration: Number(g.duration || 35) })),
+        }),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      const out = await res.json();
+      h.activePlanId = out.plan.id;
+      h.planName = out.plan.name;
+      await syncLibraryFromServer(false);
+      toast(`Saved plan "${out.plan.name}"!`);
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+
+  root.querySelector('#plan-delete-btn')?.addEventListener('click', async () => {
+    const k = getKey();
+    if (!k || h.activePlanId === '__custom__') return;
+    try {
+      const res = await fetch(`/api/host/plans/${encodeURIComponent(h.activePlanId)}`, {
+        method: 'DELETE',
+        headers: { 'X-Host': k },
+      });
+      if (!res.ok) throw new Error(await res.text());
+      h.activePlanId = h.plans.find((p) => p.id !== h.activePlanId)?.id || '';
+      await syncLibraryFromServer(false);
+      toast('Plan deleted.');
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+
+  // Game Library filters, search, add, edit, create, delete, reset
+  root.querySelectorAll('[data-lib-filter]').forEach((b) => {
+    b.addEventListener('click', () => { h.filter = b.dataset.libFilter; ctx.rerender(); });
+  });
+  const searchInp = root.querySelector('#lib-search');
+  if (searchInp) {
+    searchInp.addEventListener('input', () => {
+      h.search = searchInp.value;
+      ctx.rerender();
+      const el = document.getElementById('lib-search');
+      if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+    });
+  }
+  root.querySelectorAll('[data-lib-add]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const g = h.games.find((x) => x.id === b.dataset.libAdd);
+      if (!g) return;
+      h.playlist.push(JSON.parse(JSON.stringify(g)));
+      h.activePlanId = '__custom__';
+      toast(`Added "${g.title}" to Session Plan!`);
+      ctx.rerender();
+    });
+  });
+  root.querySelectorAll('[data-lib-edit]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const g = h.games.find((x) => x.id === b.dataset.libEdit);
+      if (!g) return;
+      h.editing = {
+        game: JSON.parse(JSON.stringify(g)),
+        isNew: false,
+        targetContext: 'library',
+      };
+      ctx.rerender();
+    });
+  });
+  root.querySelectorAll('[data-lib-del]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      const k = getKey();
+      if (!k) { toast('Enter your Moderator Key first.'); return; }
+      try {
+        const res = await fetch(`/api/host/library/${encodeURIComponent(b.dataset.libDel)}`, {
+          method: 'DELETE',
+          headers: { 'X-Host': k },
+        });
+        if (!res.ok) throw new Error(await res.text());
+        h.playlist = h.playlist.filter((g) => g.id !== b.dataset.libDel);
+        await syncLibraryFromServer(false);
+        toast('Removed from Game Library.');
+      } catch (err) {
+        toast(err.message);
+      }
+    });
+  });
+  root.querySelector('#lib-reset-btn')?.addEventListener('click', async () => {
+    const k = getKey();
+    if (!k) { toast('Enter your Moderator Key first.'); return; }
+    try {
+      const res = await fetch('/api/host/library/reset', { method: 'POST', headers: { 'X-Host': k } });
+      if (!res.ok) throw new Error(await res.text());
+      await syncLibraryFromServer(false);
+      toast('Built-in VSK & DPDP games restored!');
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+
+  const openNewGame = () => {
+    h.editing = {
+      game: buildStarterGame('catcher', ctx.content?.teams || []),
+      isNew: true,
+      targetContext: 'plan',
+      planIdx: -1,
+    };
+    ctx.rerender();
+  };
+  root.querySelector('#lib-new-game')?.addEventListener('click', openNewGame);
+  root.querySelector('#host-create-inline-game')?.addEventListener('click', openNewGame);
+
+  // Bind Game Editor Modal
+  if (h.editing) {
+    const g = h.editing.game;
+    const syncForm = () => collectEditorFormIntoGame(root, g);
+    const closeEd = () => { h.editing = null; ctx.rerender(); };
+    root.querySelector('#ed-close')?.addEventListener('click', closeEd);
+    root.querySelector('#ed-cancel')?.addEventListener('click', closeEd);
+    root.querySelector('#ed-type')?.addEventListener('change', (ev) => {
+      const fresh = buildStarterGame(ev.target.value, ctx.content?.teams || []);
+      fresh.title = root.querySelector('#ed-title')?.value.trim() || fresh.title;
+      fresh.duration = Number(root.querySelector('#ed-dur')?.value || 35);
+      h.editing.game = fresh;
+      ctx.rerender();
+    });
+
+    root.querySelector('#ed-add-item')?.addEventListener('click', () => {
+      syncForm();
+      const tgt = g.type === 'catcher' ? 'GOOD' : g.type === 'whack' ? 'THREAT' : g.zones?.[0]?.key || 'L';
+      g.items = g.items || [];
+      g.items.push({ text: '', target: tgt, why: '' });
+      ctx.rerender();
+    });
+    root.querySelectorAll('[data-ed-del]').forEach((b) => {
+      b.addEventListener('click', () => { syncForm(); g.items.splice(Number(b.dataset.edDel), 1); ctx.rerender(); });
+    });
+
+    root.querySelector('#ed-add-wave')?.addEventListener('click', () => {
+      syncForm();
+      g.waves = g.waves || [];
+      g.waves.push({ q: '', lanes: ['Option A', 'Option B', 'Option C'], correct: 1, why: '' });
+      ctx.rerender();
+    });
+    root.querySelectorAll('[data-ed-del-wave]').forEach((b) => {
+      b.addEventListener('click', () => { syncForm(); g.waves.splice(Number(b.dataset.edDelWave), 1); ctx.rerender(); });
+    });
+
+    root.querySelector('#ed-add-wire')?.addEventListener('click', () => {
+      syncForm();
+      g.nodes = g.nodes || [];
+      g.nodes.push({ id: g.nodes.length, pillar: 'New Pillar', question: 'Matching answer', color: '#4057D6' });
+      ctx.rerender();
+    });
+    root.querySelectorAll('[data-ed-del-wire]').forEach((b) => {
+      b.addEventListener('click', () => { syncForm(); g.nodes.splice(Number(b.dataset.edDelWire), 1); ctx.rerender(); });
+    });
+
+    root.querySelector('#ed-add-step')?.addEventListener('click', () => {
+      syncForm();
+      g.steps = g.steps || [];
+      g.steps.push({ id: g.steps.length, label: `Step ${g.steps.length + 1}` });
+      ctx.rerender();
+    });
+    root.querySelectorAll('[data-ed-del-step]').forEach((b) => {
+      b.addEventListener('click', () => { syncForm(); g.steps.splice(Number(b.dataset.edDelStep), 1); ctx.rerender(); });
+    });
+
+    root.querySelector('#ed-save-lib')?.addEventListener('click', async () => {
+      const k = getKey();
+      if (!k) { toast('Enter your Moderator Key first.'); return; }
+      syncForm();
+      try {
+        const res = await fetch('/api/host/library', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Host': k },
+          body: JSON.stringify(g),
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const saved = (await res.json()).game;
+        if (h.editing.targetContext === 'plan') {
+          if (h.editing.planIdx >= 0) h.playlist[h.editing.planIdx] = saved;
+          else h.playlist.push(saved);
+          h.activePlanId = '__custom__';
+        } else if (h.editing.targetContext === 'room' && ctx.snap) {
+          const updatedQ = [...(ctx.snap.config.questions || [])];
+          updatedQ[h.editing.roomIdx] = saved;
+          await ctx.hostAction('set_playlist', { questions: updatedQ });
+        }
+        h.editing = null;
+        await syncLibraryFromServer(false);
+        toast(`Saved "${saved.title}" to Game Library!`);
+      } catch (err) {
+        toast(err.message);
+      }
+    });
+
+    root.querySelector('#ed-save-plan')?.addEventListener('click', async () => {
+      syncForm();
+      const copy = JSON.parse(JSON.stringify(g));
+      if (h.editing.targetContext === 'room' && ctx.snap) {
+        const updatedQ = [...(ctx.snap.config.questions || [])];
+        updatedQ[h.editing.roomIdx] = copy;
+        await ctx.hostAction('set_playlist', { questions: updatedQ });
+        h.editing = null;
+        ctx.rerender();
+        toast(`Updated "${copy.title}" for this Room!`);
+        return;
+      }
+      if (h.editing.planIdx >= 0) h.playlist[h.editing.planIdx] = copy;
+      else h.playlist.push(copy);
+      h.activePlanId = '__custom__';
+      h.editing = null;
+      ctx.rerender();
+      toast(`Applied "${copy.title}" to Session Plan!`);
+    });
+  }
+
+  // Create Live Room
   const createForm = root.querySelector('#host-create-form');
   if (createForm) {
     createForm.addEventListener('submit', async (ev) => {
       ev.preventDefault();
-      const k = root.querySelector('#host-key-input').value.trim();
+      const k = getKey();
       const qDuration = Number(root.querySelector('#host-dur').value);
       const autoAdvance = root.querySelector('#host-auto').value === '1';
       const teamMode = root.querySelector('#host-team-mode')?.value || 'mixed';
       const revealThreshold = Number(root.querySelector('#host-threshold')?.value ?? 100);
-      await ctx.createRoom({ hostKey: k, qDuration, autoAdvance, teamMode, revealThreshold });
+      await ctx.createRoom({
+        hostKey: k,
+        qDuration,
+        autoAdvance,
+        teamMode,
+        revealThreshold,
+        planId: h.activePlanId !== '__custom__' ? h.activePlanId : undefined,
+        questions: h.playlist,
+      });
     });
   }
+
+  // Active Room live lobby queue edit controls
+  if (ctx.snap && ctx.snap.config.round === 0) {
+    const qs = ctx.snap.config.questions || [];
+    root.querySelector('#room-add-game-btn')?.addEventListener('click', () => {
+      const gid = root.querySelector('#room-add-game-sel')?.value;
+      const g = h.games.find((x) => x.id === gid);
+      if (g) ctx.hostAction('set_playlist', { questions: [...qs, JSON.parse(JSON.stringify(g))] });
+    });
+    root.querySelectorAll('[data-rpl-up]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const i = Number(b.dataset.rplUp);
+        if (i <= 0) return;
+        const copy = [...qs];
+        [copy[i - 1], copy[i]] = [copy[i], copy[i - 1]];
+        ctx.hostAction('set_playlist', { questions: copy });
+      });
+    });
+    root.querySelectorAll('[data-rpl-del]').forEach((b) => {
+      b.addEventListener('click', () => {
+        if (qs.length <= 1) return;
+        const copy = qs.filter((_, idx) => idx !== Number(b.dataset.rplDel));
+        ctx.hostAction('set_playlist', { questions: copy });
+      });
+    });
+    root.querySelectorAll('[data-rpl-edit]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const i = Number(b.dataset.rplEdit);
+        h.editing = {
+          game: JSON.parse(JSON.stringify(qs[i])),
+          isNew: false,
+          targetContext: 'room',
+          roomIdx: i,
+        };
+        ctx.rerender();
+      });
+    });
+  }
+
   const applyCfg = () => {
     const teamMode = root.querySelector('#cfg-team-mode')?.value;
     const qDuration = Number(root.querySelector('#cfg-q-dur')?.value);
@@ -242,11 +866,12 @@ export function bindHost(root, ctx) {
   ['#cfg-team-mode', '#cfg-q-dur', '#cfg-thresh'].forEach((sel) => {
     root.querySelector(sel)?.addEventListener('change', applyCfg);
   });
+
   const recForm = root.querySelector('#host-recover-form');
   if (recForm) {
     recForm.addEventListener('submit', (ev) => {
       ev.preventDefault();
-      const k = root.querySelector('#host-key-input').value.trim();
+      const k = getKey();
       const code = root.querySelector('#host-recover-code').value.trim().toUpperCase();
       if (!/^[A-F0-9]{6}$/.test(code)) {
         alert('Enter the 6-character room code.');

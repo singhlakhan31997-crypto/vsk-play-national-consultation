@@ -107,6 +107,8 @@ function handleStateUpdate(snap) {
   state.lastQ = snap.config.q_idx;
 
   if (prevQ !== snap.config.q_idx || (prevPhase !== 'question' && snap.config.phase === 'question')) {
+    state.local.cleanupArcade?.();
+    state.local.cleanupArcade = null;
     const cacheKey = roomCode && state.playerId ? `vsk-mg:${roomCode}:${state.playerId}:${snap.config.q_idx}` : '';
     let restored = null;
     if (cacheKey) {
@@ -116,6 +118,10 @@ function handleStateUpdate(snap) {
       ? restored
       : initMiniGameState(snap.question);
     state.lastCountdownTick = null;
+  }
+  if (snap.config.phase !== 'question') {
+    state.local.cleanupArcade?.();
+    state.local.cleanupArcade = null;
   }
 
   if (snap.config.last_burst_id > prevBurst) {
@@ -159,7 +165,11 @@ function handleStateUpdate(snap) {
     auto: snap.config.auto_advance,
     tm: snap.config.team_mode,
     rt: snap.config.reveal_threshold,
+    tmode: snap.config.timing_mode,
+    udur: snap.config.uniform_duration,
     qd: snap.config.q_duration,
+    tq: snap.totalQuestions,
+    pl: snap.playlist?.map((x) => `${x.id}:${x.title}:${x.duration}`) || [],
     meAns: Boolean(snap.me?.currentAnswer),
     meId: snap.me?.id,
     tp: snap.stats.totalPlayers,
@@ -218,13 +228,13 @@ const actions = {
     render();
   },
 
-  async createRoom({ hostKey, qDuration, autoAdvance, teamMode = 'mixed', revealThreshold = 100 }) {
+  async createRoom({ hostKey, qDuration, autoAdvance, teamMode = 'mixed', revealThreshold = 100, planId, questions }) {
     try {
       sessionStorage.setItem('vsk-host-key', hostKey);
       const res = await fetch('/api/create', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Host': hostKey },
-        body: JSON.stringify({ qDuration, autoAdvance, teamMode, revealThreshold }),
+        body: JSON.stringify({ qDuration, autoAdvance, teamMode, revealThreshold, planId, questions }),
       });
       if (!res.ok) throw new Error(await res.text());
       const data = await res.json();
@@ -272,8 +282,9 @@ function render() {
         hostKey: state.hostKey,
         lanInfo: state.lanInfo,
         soundEnabled: sfx.enabled,
+        local: state.local,
       });
-      bindHost(appEl, { ...actions, local: state.local });
+      bindHost(appEl, { ...actions, local: state.local, content: state.content, hostKey: state.hostKey });
     } else {
       appEl.innerHTML = renderLanding({ content: state.content, soundEnabled: sfx.enabled });
       bindLanding(appEl);
@@ -309,8 +320,9 @@ function render() {
       connected: state.connected,
       soundEnabled: sfx.enabled,
       lanInfo: state.lanInfo,
+      local: state.local,
     });
-    bindHost(appEl, { ...actions, local: state.local });
+    bindHost(appEl, { ...actions, snap: state.snap, local: state.local, content: state.content, hostKey: state.hostKey });
   } else if (view === 'analytics') {
     appEl.innerHTML = renderAnalytics({
       snap: state.snap,
@@ -327,7 +339,7 @@ function render() {
       connected: state.connected,
       soundEnabled: sfx.enabled,
     });
-    bindMobile(appEl, { ...actions, snap: state.snap, local: state.local });
+    bindMobile(appEl, { ...actions, snap: state.snap, local: state.local, content: state.content });
   }
 }
 
@@ -395,10 +407,11 @@ appEl.addEventListener('click', async (ev) => {
         hostKey: '',
         lanInfo: state.lanInfo,
         soundEnabled: sfx.enabled,
+        local: state.local,
       });
       const codeInput = document.getElementById('host-recover-code');
       if (codeInput) codeInput.value = roomCode;
-      bindHost(appEl, { ...actions, local: state.local });
+      bindHost(appEl, { ...actions, local: state.local, content: state.content, hostKey: '' });
       return;
     }
     connectRoomClient();
@@ -413,10 +426,11 @@ appEl.addEventListener('click', async (ev) => {
           hostKey: '',
           lanInfo: state.lanInfo,
           soundEnabled: sfx.enabled,
+          local: state.local,
         });
         const codeInput = document.getElementById('host-recover-code');
         if (codeInput) codeInput.value = roomCode;
-        bindHost(appEl, { ...actions, local: state.local });
+        bindHost(appEl, { ...actions, local: state.local, content: state.content, hostKey: '' });
         toast(err.message);
       } else {
         appEl.innerHTML = `

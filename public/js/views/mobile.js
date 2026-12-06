@@ -1,14 +1,16 @@
 import { spriteAnim, mascotImg, countdownOverlay, raceTrack } from '../components.js';
 import { boom, escapeHtml, vibrate } from '../fx.js';
 import { sfx } from '../audio.js';
+import { renderArcadeBody, bindArcadeGame } from '../arcade_engines.js';
 
 /**
  * 1. Participant Mobile Game View (`view=play`).
- * Features 5 varied tactile mobile mini-games:
+ * Supports 8 distinct tactile & playable arcade mechanics:
+ *  - catcher / runner / whack: Real-time 60fps playable arcade challenges
  *  - sort2 / sort3: Pointer drag-and-drop card deck (+ tap fallback)
  *  - lasso: Canvas finger-loop drawing with ray-casted cluster detection
  *  - wire: Live SVG rubber-band node wiring (+ tap-to-link fallback)
- *  - order: Drag-and-drop pipeline sequence slots (+ tap fallback)
+ *  - order: Drag-and-drop pipeline / drill sequence slots (+ tap fallback)
  */
 
 function shuffle(arr) {
@@ -45,7 +47,45 @@ export function initMiniGameState(q) {
       caughtLow: 0,
       caughtHealthy: 0,
       mistakes: 0,
-      feedback: 'Draw a loop around the tight coral cluster (<60% attendance).',
+      feedback: `Draw a loop around the tight ${q.targetHint || 'school cluster'}.`,
+      feedbackKind: '',
+      submitting: false,
+    };
+  }
+  if (q.type === 'catcher') {
+    return {
+      qIdx: q.index,
+      type: 'catcher',
+      resolved: 0,
+      caughtGood: 0,
+      dodgedBad: 0,
+      combo: 1,
+      mistakes: 0,
+      feedback: 'Slide left/right to catch SAFE aggregates — dodge raw DPDP leaks!',
+      feedbackKind: '',
+      submitting: false,
+    };
+  }
+  if (q.type === 'runner') {
+    return {
+      qIdx: q.index,
+      type: 'runner',
+      waveIdx: 0,
+      correctCount: 0,
+      mistakes: 0,
+      feedback: 'Swipe or tap Left / Center / Right to pass through the compliant gate!',
+      feedbackKind: '',
+      submitting: false,
+    };
+  }
+  if (q.type === 'whack') {
+    return {
+      qIdx: q.index,
+      type: 'whack',
+      blocked: 0,
+      combo: 1,
+      mistakes: 0,
+      feedback: 'Tap threats & DPDP leaks fast — leave safe VSK queries alone!',
       feedbackKind: '',
       submitting: false,
     };
@@ -85,12 +125,16 @@ function renderMiniGameBody(q, mg, snap, timeLeft) {
   const urgent = timeLeft <= 5;
   const header = `
     <div class="mg-head">
-      <span style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--indigo)">M${q.index + 1}/5 · ${escapeHtml(q.title)}</span>
+      <span style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--indigo)">M${q.index + 1}/${snap.totalQuestions} · ${escapeHtml(q.title)}</span>
       <span class="pill num" id="m-q-pill" style="padding:4px 10px;${urgent ? 'background:#FFE3DF;border-color:var(--terracotta-dark);color:var(--terracotta-dark)' : ''}">⏱ ${Math.ceil(timeLeft)}s</span>
     </div>
     <div class="rush-timer-bar" style="margin-bottom:10px"><div class="rush-timer-fill ${urgent ? 'urgent' : ''}" style="width:${pct}%"></div></div>
     <h2 style="font-size:20px;line-height:1.2;margin-bottom:4px">${escapeHtml(q.prompt)}</h2>
   `;
+
+  if (q.type === 'catcher' || q.type === 'runner' || q.type === 'whack') {
+    return renderArcadeBody(q, mg, snap, timeLeft, header);
+  }
 
   if (q.type === 'sort2' || q.type === 'sort3') {
     const total = q.items.length;
@@ -144,7 +188,7 @@ function renderMiniGameBody(q, mg, snap, timeLeft) {
     return `
       <section class="card pop-in" style="padding:16px">
         ${header}
-        <p style="font-size:13px;color:var(--ink-soft);margin:0 0 8px;font-weight:600">Coral dots = &lt;60% attendance · Mint dots = healthy. Avoid lone coral decoys!</p>
+        <p style="font-size:13px;color:var(--ink-soft);margin:0 0 8px;font-weight:600">${escapeHtml(q.radarTitle || 'Survey Radar')} · Coral = flagged, Mint = healthy. Circle the dense cluster!</p>
         <canvas id="gap-canvas" class="lasso-canvas" width="640" height="380"></canvas>
         <p class="mg-feedback ${mg.feedbackKind}" id="mg-fb">${escapeHtml(mg.feedback)}</p>
         <div style="display:grid;grid-template-columns:1fr 1.6fr;gap:8px;margin-top:10px">
@@ -493,11 +537,20 @@ export function bindMobile(root, ctx) {
     return;
   }
 
+  ctx.local.cleanupArcade?.();
+  ctx.local.cleanupArcade = null;
+
   const snap = ctx.snap;
   if (!snap || snap.config.round !== 1 || snap.config.phase !== 'question' || snap.me?.currentAnswer) return;
   const q = snap.question;
   const mg = ctx.local.mg;
   if (!mg) return;
+
+  if (q.type === 'catcher' || q.type === 'runner' || q.type === 'whack') {
+    const teamMeta = ctx.content?.teams?.[snap.me.teamIndex];
+    ctx.local.cleanupArcade = bindArcadeGame(root, q, mg, ctx, teamMeta);
+    return;
+  }
 
   // ---- 1. Sort2 / Sort3 Card Deck Drag + Tap ----
   if (q.type === 'sort2' || q.type === 'sort3') {
@@ -679,12 +732,13 @@ export function bindMobile(root, ctx) {
       });
       mg.caughtLow = lows;
       mg.caughtHealthy = healthy;
-      mg.feedback = `Looped ${lows} low-attendance & ${healthy} healthy schools. Tap Lock Cluster!`;
-      mg.feedbackKind = lows >= 6 ? 'ok' : '';
+      const targetReq = Math.max(2, Math.ceil((q.clusterCount || 8) * 0.7));
+      mg.feedback = `Looped ${lows} flagged & ${healthy} healthy schools. Tap Lock Cluster!`;
+      mg.feedbackKind = lows >= targetReq ? 'ok' : '';
       const fb = root.querySelector('#mg-fb');
       if (fb) { fb.textContent = mg.feedback; fb.className = `mg-feedback ${mg.feedbackKind}`; }
       if (lockBtn) lockBtn.disabled = false;
-      ctx.sendProgress(Math.min(7, lows), 8);
+      ctx.sendProgress(Math.min((q.clusterCount || 8) - 1, lows), q.clusterCount || 8);
       drawMap();
     };
 

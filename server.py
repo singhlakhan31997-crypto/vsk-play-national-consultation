@@ -17,6 +17,7 @@ import json
 import math
 import os
 import random
+import re
 import secrets
 import socket
 import sqlite3
@@ -45,6 +46,249 @@ if ver and ver < 3:
         DB.execute(f"DROP TABLE IF EXISTS {tbl}")
 DB.executescript((BASE / "schema.sql").read_text(encoding="utf-8"))
 
+VALID_GAME_TYPES = ("catcher", "runner", "whack", "sort2", "sort3", "lasso", "wire", "order")
+DEFAULT_ZONE_STYLES = [
+    ("#FFE7E2", "#BD4533"),
+    ("#DCF8EF", "#137D5F"),
+    ("#DFF2FE", "#196FA8"),
+]
+
+
+def _slugify(text: str, prefix: str = "game") -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")
+    return slug[:40] or f"{prefix}-{secrets.token_hex(3)}"
+
+
+def validate_and_normalize_game(raw: dict[str, Any], idx: int = 0) -> dict[str, Any]:
+    require(isinstance(raw, dict), "Game payload must be an object.")
+    gtype = str(raw.get("type", "")).strip()
+    require(gtype in VALID_GAME_TYPES, f"Unsupported game mechanic: {gtype}")
+    title = str(raw.get("title", "")).strip()[:70]
+    require(len(title) >= 2, "Game title must be at least 2 characters.")
+    gid = _slugify(str(raw.get("id") or title), "game")
+    duration = max(15, min(180, int(raw.get("duration", 35))))
+    team_idx = max(0, min(5, int(raw.get("teamIndex", 0))))
+    pillar = str(raw.get("pillar", "VSK & DPDP")).strip()[:60] or "VSK & DPDP"
+    category = str(raw.get("category", "")).strip()[:40] or (
+        "Arcade Action" if gtype in ("catcher", "runner", "whack")
+        else "DPDP & Security" if gtype in ("sort2", "sort3")
+        else "Analytics & Spatial" if gtype == "lasso"
+        else "VSK Architecture"
+    )
+    prompt = str(raw.get("prompt", "")).strip()[:220]
+    require(len(prompt) >= 4, f"Game '{title}' needs a clear prompt.")
+    subtitle = str(raw.get("subtitle", "")).strip()[:240]
+    insight = str(raw.get("insight", "")).strip()[:320] or "Clean governance and human-reviewed telemetry strengthen Vidya Samiksha Kendra."
+
+    out: dict[str, Any] = {
+        "index": idx,
+        "id": gid,
+        "title": title,
+        "type": gtype,
+        "category": category,
+        "pillar": pillar,
+        "duration": duration,
+        "teamIndex": team_idx,
+        "prompt": prompt,
+        "subtitle": subtitle,
+        "insight": insight,
+    }
+
+    if gtype == "catcher":
+        items_in = raw.get("items") or []
+        require(isinstance(items_in, list) and len(items_in) >= 3, "Packet Catcher needs at least 3 packets.")
+        items = []
+        for it in items_in[:16]:
+            txt = str(it.get("text", "")).strip()[:64]
+            tgt = "GOOD" if str(it.get("target", "GOOD")).upper() == "GOOD" else "BAD"
+            if txt:
+                items.append({"text": txt, "target": tgt, "why": str(it.get("why", "")).strip()[:160]})
+        require(any(x["target"] == "GOOD" for x in items) and any(x["target"] == "BAD" for x in items), "Packet Catcher needs at least 1 GOOD and 1 BAD item.")
+        out["items"] = items
+    elif gtype == "whack":
+        items_in = raw.get("items") or []
+        require(isinstance(items_in, list) and len(items_in) >= 3, "Breach Buster needs at least 3 alerts.")
+        items = []
+        for it in items_in[:16]:
+            txt = str(it.get("text", "")).strip()[:64]
+            tgt = "THREAT" if str(it.get("target", "THREAT")).upper() == "THREAT" else "SAFE"
+            if txt:
+                items.append({"text": txt, "target": tgt, "why": str(it.get("why", "")).strip()[:160]})
+        require(any(x["target"] == "THREAT" for x in items), "Breach Buster needs at least 1 THREAT item.")
+        out["items"] = items
+    elif gtype == "runner":
+        waves_in = raw.get("waves") or []
+        require(isinstance(waves_in, list) and len(waves_in) >= 2, "3-Lane Dash needs at least 2 question waves.")
+        waves = []
+        for w in waves_in[:8]:
+            q_txt = str(w.get("q", "")).strip()[:160]
+            lanes = [str(x).strip()[:44] for x in (w.get("lanes") or [])[:3]]
+            require(bool(q_txt) and len(lanes) == 3 and all(lanes), "Each runner wave needs a question and 3 non-empty lane choices.")
+            corr = max(0, min(2, int(w.get("correct", 0))))
+            waves.append({"q": q_txt, "lanes": lanes, "correct": corr, "why": str(w.get("why", "")).strip()[:180]})
+        out["waves"] = waves
+    elif gtype in ("sort2", "sort3"):
+        want_zones = 2 if gtype == "sort2" else 3
+        zones_in = raw.get("zones") or []
+        require(isinstance(zones_in, list) and len(zones_in) == want_zones, f"{gtype} requires exactly {want_zones} zones.")
+        zones = []
+        for zi, z in enumerate(zones_in):
+            default_bg, default_bd = DEFAULT_ZONE_STYLES[zi % len(DEFAULT_ZONE_STYLES)]
+            key = str(z.get("key") or chr(65 + zi)).strip()[:4]
+            lbl = str(z.get("label", f"Zone {zi+1}")).strip()[:32]
+            require(bool(key) and bool(lbl), "Each sort zone needs a key and label.")
+            zones.append({
+                "key": key,
+                "label": lbl,
+                "sub": str(z.get("sub", "")).strip()[:36],
+                "bg": str(z.get("bg") or default_bg),
+                "border": str(z.get("border") or default_bd),
+            })
+        valid_keys = {z["key"] for z in zones}
+        items_in = raw.get("items") or []
+        require(isinstance(items_in, list) and len(items_in) >= 3, "Sort games need at least 3 cards.")
+        items = []
+        for it in items_in[:16]:
+            txt = str(it.get("text", "")).strip()[:90]
+            tgt = str(it.get("target", zones[0]["key"])).strip()[:4]
+            if txt:
+                items.append({
+                    "text": txt,
+                    "target": tgt if tgt in valid_keys else zones[0]["key"],
+                    "why": str(it.get("why", "")).strip()[:180],
+                })
+        require(len(items) >= 3, "At least 3 valid sort cards required.")
+        out["zones"] = zones
+        out["items"] = items
+    elif gtype == "wire":
+        nodes_in = raw.get("nodes") or []
+        require(isinstance(nodes_in, list) and len(nodes_in) >= 3, "Wire Hub needs at least 3 pillar pairs.")
+        team_colors = [t["color"] for t in CONTENT["teams"]]
+        nodes = []
+        for ni, n in enumerate(nodes_in[:8]):
+            pil = str(n.get("pillar", "")).strip()[:40]
+            que = str(n.get("question", "")).strip()[:70]
+            if pil and que:
+                nodes.append({
+                    "id": len(nodes),
+                    "pillar": pil,
+                    "question": que,
+                    "color": str(n.get("color") or team_colors[ni % len(team_colors)]),
+                })
+        require(len(nodes) >= 3, "At least 3 valid wire pairs required.")
+        out["nodes"] = nodes
+    elif gtype == "order":
+        steps_in = raw.get("steps") or []
+        require(isinstance(steps_in, list) and len(steps_in) >= 3, "Sequence games need at least 3 steps.")
+        steps = []
+        for st in steps_in[:8]:
+            lbl = str(st.get("label", "")).strip()[:90]
+            if lbl:
+                steps.append({"id": len(steps), "label": lbl})
+        require(len(steps) >= 3, "At least 3 valid sequence steps required.")
+        out["steps"] = steps
+    elif gtype == "lasso":
+        out["radarTitle"] = str(raw.get("radarTitle") or "District Survey Radar").strip()[:64]
+        out["targetHint"] = str(raw.get("targetHint") or "target school cluster").strip()[:48]
+        out["clusterCount"] = max(4, min(12, int(raw.get("clusterCount", 8))))
+        out["decoyCount"] = max(1, min(8, int(raw.get("decoyCount", 3))))
+
+    return out
+
+
+def seed_library_and_plans() -> None:
+    now = time.time()
+    existing_g = DB.execute("SELECT COUNT(*) FROM game_library").fetchone()[0]
+    if existing_g == 0:
+        for g in CONTENT.get("games", []):
+            norm = validate_and_normalize_game(g)
+            DB.execute(
+                "INSERT OR IGNORE INTO game_library VALUES(?,?,?,?,?,?,1,?)",
+                (norm["id"], norm["title"], norm["type"], norm["category"], norm["duration"], json.dumps(norm), now),
+            )
+    existing_p = DB.execute("SELECT COUNT(*) FROM session_plans").fetchone()[0]
+    if existing_p == 0:
+        for p in CONTENT.get("plans", []):
+            DB.execute(
+                "INSERT OR IGNORE INTO session_plans VALUES(?,?,?,?,1,?)",
+                (p["id"], p["name"], p.get("description", ""), json.dumps(p["items"]), now),
+            )
+
+
+def load_library_map() -> dict[str, dict[str, Any]]:
+    lib = {}
+    for r in rows("SELECT * FROM game_library ORDER BY is_builtin DESC, title ASC"):
+        cfg = json.loads(r["config"])
+        cfg["id"] = r["id"]
+        cfg["isBuiltin"] = bool(r["is_builtin"])
+        cfg["updatedAt"] = r["updated_at"]
+        lib[r["id"]] = cfg
+    return lib
+
+
+def resolve_playlist(plan_id: str | None = None, raw_items: list[Any] | None = None) -> tuple[list[dict[str, Any]], str]:
+    lib = load_library_map()
+    resolved: list[dict[str, Any]] = []
+    chosen_plan = plan_id or "plan-showcase"
+
+    if raw_items is not None:
+        require(isinstance(raw_items, list) and len(raw_items) >= 1, "Playlist must contain at least 1 game.")
+        for idx, entry in enumerate(raw_items[:15]):
+            if isinstance(entry, dict) and entry.get("type") and (
+                entry.get("items") or entry.get("waves") or entry.get("nodes") or entry.get("steps") or entry.get("type") == "lasso"
+            ):
+                resolved.append(validate_and_normalize_game(entry, idx=idx))
+            elif isinstance(entry, dict) and entry.get("gameId"):
+                base = lib.get(entry["gameId"])
+                require(base is not None, f"Game '{entry['gameId']}' not found in Game Library.")
+                merged = dict(base)
+                if "duration" in entry and entry["duration"]:
+                    merged["duration"] = int(entry["duration"])
+                resolved.append(validate_and_normalize_game(merged, idx=idx))
+            elif isinstance(entry, str) and entry in lib:
+                resolved.append(validate_and_normalize_game(lib[entry], idx=idx))
+        require(len(resolved) >= 1, "No valid games resolved in playlist.")
+        return resolved, chosen_plan
+
+    p_row = rows("SELECT * FROM session_plans WHERE id=?", chosen_plan)
+    if not p_row:
+        p_row = rows("SELECT * FROM session_plans ORDER BY is_builtin DESC, updated_at DESC LIMIT 1")
+    if p_row:
+        chosen_plan = p_row[0]["id"]
+        plan_items = json.loads(p_row[0]["items"])
+        for entry in plan_items:
+            gid = entry["gameId"] if isinstance(entry, dict) else entry
+            base = lib.get(gid)
+            if base:
+                merged = dict(base)
+                if isinstance(entry, dict) and entry.get("duration"):
+                    merged["duration"] = int(entry["duration"])
+                resolved.append(validate_and_normalize_game(merged, idx=len(resolved)))
+
+    if not resolved:
+        for base in list(lib.values())[:6]:
+            resolved.append(validate_and_normalize_game(base, idx=len(resolved)))
+    return resolved, chosen_plan
+
+
+def room_questions(cfg: dict[str, Any]) -> list[dict[str, Any]]:
+    qs = cfg.get("questions") or CONTENT.get("games") or CONTENT.get("questions") or []
+    out = []
+    for i, q in enumerate(qs):
+        q_copy = dict(q)
+        q_copy["index"] = i
+        out.append(q_copy)
+    return out
+
+
+def effective_q_duration(cfg: dict[str, Any], q_idx: int) -> int:
+    qs = room_questions(cfg)
+    if cfg.get("timing_mode") == "uniform" and int(cfg.get("uniform_duration", 0)) >= 15:
+        return int(cfg["uniform_duration"])
+    if 0 <= q_idx < len(qs):
+        return max(15, min(180, int(qs[q_idx].get("duration") or cfg.get("q_duration", 35) or 35)))
+    return int(cfg.get("q_duration", 35) or 35)
+
 HOST_KEY = os.getenv("VSK_HOST_KEY") or secrets.token_urlsafe(12)
 
 WS_HUB: dict[str, dict[int, dict[str, Any]]] = collections.defaultdict(dict)
@@ -68,6 +312,9 @@ def fail(msg: str, status: int = 400) -> None:
 def require(cond: bool, msg: str) -> None:
     if not cond:
         fail(msg)
+
+
+seed_library_and_plans()
 
 
 def is_host(req: web.Request) -> bool:
@@ -140,34 +387,37 @@ def detect_lan_ips() -> list[str]:
     return sorted(ips)
 
 
-def generate_gap_map(code: str, q_idx: int) -> dict[str, Any]:
+def generate_gap_map(code: str, q_idx: int, cluster_count: int = 8, decoy_count: int = 3) -> dict[str, Any]:
     """Deterministic district school scatter map (640x380) per room + question."""
-    seed = int(hashlib.sha256(f"{code}:{q_idx}:gap".encode()).hexdigest()[:12], 16)
+    cluster_count = max(4, min(12, int(cluster_count or 8)))
+    decoy_count = max(1, min(8, int(decoy_count or 3)))
+    seed = int(hashlib.sha256(f"{code}:{q_idx}:{cluster_count}:gap".encode()).hexdigest()[:12], 16)
     rng = random.Random(seed)
     w, h = 640, 380
     cx = 140 + rng.random() * (w - 280)
     cy = 105 + rng.random() * (h - 210)
     pts = []
-    # 8 tight hidden cluster schools (<60% attendance)
-    for i in range(8):
+    # Tight hidden cluster schools
+    for i in range(cluster_count):
         ang = rng.random() * math.tau
         rad = math.sqrt(rng.random()) * 46.0
         pts.append({"id": i, "x": round(cx + math.cos(ang) * rad, 1), "y": round(cy + math.sin(ang) * rad, 1), "cluster": True, "low": True})
-    # 3 lone decoy low-attendance schools far from cluster
-    while len(pts) < 11:
+    # Lone decoy low-indicator schools far from cluster
+    while len(pts) < cluster_count + decoy_count:
         x = 34 + rng.random() * (w - 68)
         y = 34 + rng.random() * (h - 68)
         if math.hypot(x - cx, y - cy) < 130:
             continue
         pts.append({"id": len(pts), "x": round(x, 1), "y": round(y, 1), "cluster": False, "low": True})
-    # 31 healthy mint schools (>=80% attendance)
-    while len(pts) < 42:
+    # Healthy baseline schools
+    target_total = max(42, cluster_count + decoy_count + 26)
+    while len(pts) < target_total:
         x = 28 + rng.random() * (w - 56)
         y = 28 + rng.random() * (h - 56)
         if math.hypot(x - cx, y - cy) < 74:
             continue
         pts.append({"id": len(pts), "x": round(x, 1), "y": round(y, 1), "cluster": False, "low": False})
-    return {"width": w, "height": h, "cx": round(cx, 1), "cy": round(cy, 1), "points": pts}
+    return {"width": w, "height": h, "cx": round(cx, 1), "cy": round(cy, 1), "points": pts, "clusterCount": cluster_count}
 
 
 def point_in_poly(x: float, y: float, poly: list[list[float]]) -> bool:
@@ -187,7 +437,7 @@ def point_in_poly(x: float, y: float, poly: list[list[float]]) -> bool:
 
 
 def evaluate_submission(code: str, q_meta: dict[str, Any], payload: Any, mistakes: int) -> dict[str, Any]:
-    """Validate and grade any of the 5 interactive mini-game mechanics."""
+    """Validate and grade any of the 8 interactive mini-game & arcade mechanics."""
     q_type = q_meta["type"]
     q_idx = q_meta["index"]
     mistakes = max(0, min(30, int(mistakes or 0)))
@@ -208,7 +458,7 @@ def evaluate_submission(code: str, q_meta: dict[str, Any], payload: Any, mistake
 
     if q_type == "wire":
         n = len(q_meta["nodes"])
-        require(isinstance(payload, list) and len(payload) == n, "Connect all 6 hub streams.")
+        require(isinstance(payload, list) and len(payload) == n, f"Connect all {n} hub streams.")
         correct = sum(1 for i, val in enumerate(payload) if val == i)
         return {
             "correct": correct,
@@ -220,7 +470,7 @@ def evaluate_submission(code: str, q_meta: dict[str, Any], payload: Any, mistake
 
     if q_type == "order":
         n = len(q_meta["steps"])
-        require(isinstance(payload, list) and len(payload) == n, "Place all 5 pipeline steps.")
+        require(isinstance(payload, list) and len(payload) == n, f"Place all {n} sequence steps.")
         correct = sum(1 for i, val in enumerate(payload) if val == i)
         return {
             "correct": correct,
@@ -231,7 +481,9 @@ def evaluate_submission(code: str, q_meta: dict[str, Any], payload: Any, mistake
         }
 
     if q_type == "lasso":
-        gmap = generate_gap_map(code, q_idx)
+        c_cnt = int(q_meta.get("clusterCount", 8))
+        d_cnt = int(q_meta.get("decoyCount", 3))
+        gmap = generate_gap_map(code, q_idx, c_cnt, d_cnt)
         pts = gmap["points"]
         if isinstance(payload, dict) and isinstance(payload.get("poly"), list) and len(payload["poly"]) >= 4:
             poly = payload["poly"][:200]
@@ -245,15 +497,59 @@ def evaluate_submission(code: str, q_meta: dict[str, Any], payload: Any, mistake
             fail("Draw a closed loop around the school cluster.")
             return {}
 
-        require(caught_cluster >= 6 and caught_extra <= 6, f"Caught {caught_cluster}/8 gap schools and {caught_extra} extras — tighten your loop!")
-        ratio = max(0.35, min(1.0, (caught_cluster / 8.0) - (caught_extra * 0.06)))
+        min_req = max(2, math.ceil(c_cnt * 0.7))
+        require(caught_cluster >= min_req and caught_extra <= 6, f"Caught {caught_cluster}/{c_cnt} cluster schools and {caught_extra} extras — tighten your loop!")
+        ratio = max(0.35, min(1.0, (caught_cluster / float(c_cnt)) - (caught_extra * 0.06)))
         return {
             "correct": caught_cluster,
-            "total": 8,
+            "total": c_cnt,
             "extra": caught_extra,
             "mistakes": mistakes,
             "ratio": ratio,
-            "clean": (caught_cluster == 8 and caught_extra == 0 and mistakes == 0),
+            "clean": (caught_cluster == c_cnt and caught_extra == 0 and mistakes == 0),
+        }
+
+    if q_type == "catcher":
+        require(isinstance(payload, dict), "Invalid Packet Catcher submission.")
+        total_good = sum(1 for it in q_meta["items"] if it["target"] == "GOOD")
+        total_bad = sum(1 for it in q_meta["items"] if it["target"] == "BAD")
+        caught_good = max(0, min(total_good, int(payload.get("caughtGood", 0))))
+        dodged_bad = max(0, min(total_bad, int(payload.get("dodgedBad", 0))))
+        denom = max(1, total_good + total_bad)
+        ratio = max(0.25, min(1.0, (caught_good + dodged_bad) / denom))
+        return {
+            "correct": caught_good + dodged_bad,
+            "total": denom,
+            "mistakes": mistakes,
+            "ratio": ratio,
+            "clean": (caught_good == total_good and dodged_bad == total_bad and mistakes == 0),
+        }
+
+    if q_type == "runner":
+        waves = q_meta["waves"]
+        require(isinstance(payload, dict) and isinstance(payload.get("choices"), list) and len(payload["choices"]) == len(waves), "Complete all dash checkpoints.")
+        choices = [int(c) for c in payload["choices"]]
+        correct = sum(1 for ch, w in zip(choices, waves) if ch == int(w["correct"]))
+        ratio = max(0.2, correct / max(1, len(waves)))
+        return {
+            "correct": correct,
+            "total": len(waves),
+            "mistakes": mistakes,
+            "ratio": ratio,
+            "clean": (correct == len(waves) and mistakes == 0),
+        }
+
+    if q_type == "whack":
+        require(isinstance(payload, dict), "Invalid Breach Buster submission.")
+        total_threats = max(1, sum(1 for it in q_meta["items"] if it["target"] == "THREAT"))
+        blocked = max(0, min(total_threats, int(payload.get("blocked", 0))))
+        ratio = max(0.2, min(1.0, blocked / total_threats))
+        return {
+            "correct": blocked,
+            "total": total_threats,
+            "mistakes": mistakes,
+            "ratio": ratio,
+            "clean": (blocked == total_threats and mistakes == 0),
         }
 
     fail("Unknown challenge mechanic.")
@@ -436,11 +732,12 @@ def build_snapshot(code: str, cfg: dict[str, Any], view: str = "play", player: d
     state_counts = collections.Counter(p["state"] for p in players)
     role_counts = collections.Counter(p["role"] for p in players)
 
-    q_idx = cfg["q_idx"]
+    qs = room_questions(cfg)
+    q_idx = min(max(0, cfg["q_idx"]), max(0, len(qs) - 1))
     phase = cfg["phase"]
-    q_meta = dict(CONTENT["questions"][q_idx])
+    q_meta = dict(qs[q_idx])
     if q_meta["type"] == "lasso":
-        gmap = generate_gap_map(code, q_idx)
+        gmap = generate_gap_map(code, q_idx, q_meta.get("clusterCount", 8), q_meta.get("decoyCount", 3))
         # Do not expose exact cluster flag until reveal on play/led
         show_cluster = (phase in ("reveal", "podium")) or (cfg["round"] == 2) or (view == "host")
         q_meta["map"] = {
@@ -522,7 +819,7 @@ def build_snapshot(code: str, cfg: dict[str, Any], view: str = "play", player: d
     analytics_data = None
     if view in ("analytics", "host"):
         all_q_stats = []
-        for qi, qm in enumerate(CONTENT["questions"]):
+        for qi, qm in enumerate(qs):
             qa = rows("SELECT meta, elapsed_ms FROM answers WHERE room=? AND q_idx=?", code, qi)
             metas = [json.loads(x["meta"] or "{}") for x in qa]
             clean_c = sum(1 for m in metas if m.get("clean"))
@@ -559,7 +856,19 @@ def build_snapshot(code: str, cfg: dict[str, Any], view: str = "play", player: d
         "serverTime": now,
         "config": cfg,
         "question": q_meta,
-        "totalQuestions": len(CONTENT["questions"]),
+        "totalQuestions": len(qs),
+        "playlist": [
+            {
+                "index": qi,
+                "id": qm.get("id", f"q-{qi}"),
+                "title": qm["title"],
+                "type": qm["type"],
+                "category": qm.get("category", ""),
+                "pillar": qm.get("pillar", ""),
+                "duration": effective_q_duration(cfg, qi),
+            }
+            for qi, qm in enumerate(qs)
+        ] if view == "host" else None,
         "stats": {
             "totalPlayers": total_players,
             "onlinePlayers": online_count,
@@ -672,7 +981,8 @@ def advance_step(code: str, cfg: dict[str, Any], now: float) -> dict[str, Any]:
     rnd = cfg["round"]
     phase = cfg["phase"]
     q_idx = cfg["q_idx"]
-    total_q = len(CONTENT["questions"])
+    qs = room_questions(cfg)
+    total_q = len(qs)
 
     if rnd == 0:
         cfg.update(
@@ -686,27 +996,32 @@ def advance_step(code: str, cfg: dict[str, Any], now: float) -> dict[str, Any]:
         )
         log_event(code, "countdown", {"round": 1})
     elif rnd == 1 and phase == "countdown":
+        dur = effective_q_duration(cfg, 0)
         cfg.update(
             phase="question",
+            q_duration=dur,
             paused=False,
             started_at=now,
-            phase_end=now + cfg["q_duration"],
+            phase_end=now + dur,
             paused_left=0,
         )
-        log_event(code, "question", {"q_idx": q_idx})
+        log_event(code, "question", {"q_idx": q_idx, "duration": dur})
     elif rnd == 1 and phase == "question":
         return transition_to_reveal(code, cfg, now)
     elif rnd == 1 and phase == "reveal":
         if q_idx + 1 < total_q:
+            nxt = q_idx + 1
+            dur = effective_q_duration(cfg, nxt)
             cfg.update(
-                q_idx=q_idx + 1,
+                q_idx=nxt,
+                q_duration=dur,
                 phase="question",
                 paused=False,
                 started_at=now,
-                phase_end=now + cfg["q_duration"],
+                phase_end=now + dur,
                 paused_left=0,
             )
-            log_event(code, "question", {"q_idx": cfg["q_idx"]})
+            log_event(code, "question", {"q_idx": cfg["q_idx"], "duration": dur})
         else:
             cfg.update(
                 phase="podium",
@@ -741,11 +1056,23 @@ def build_bot_payload(code: str, q_meta: dict[str, Any]) -> tuple[Any, int]:
     if q_type == "order":
         return list(range(len(q_meta["steps"]))), mistakes
     if q_type == "lasso":
-        gmap = generate_gap_map(code, q_meta["index"])
+        gmap = generate_gap_map(code, q_meta["index"], q_meta.get("clusterCount", 8), q_meta.get("decoyCount", 3))
         cluster_ids = [p["id"] for p in gmap["points"] if p["cluster"]]
         if mistakes > 0:
-            cluster_ids = cluster_ids[:7]
+            cluster_ids = cluster_ids[:-1]
         return {"selectedIds": cluster_ids}, mistakes
+    if q_type == "catcher":
+        tg = sum(1 for it in q_meta["items"] if it["target"] == "GOOD")
+        tb = sum(1 for it in q_meta["items"] if it["target"] == "BAD")
+        return {"caughtGood": max(1, tg - (1 if mistakes > 0 else 0)), "dodgedBad": max(0, tb - mistakes)}, mistakes
+    if q_type == "runner":
+        ch = [int(w["correct"]) for w in q_meta["waves"]]
+        if mistakes > 0 and ch:
+            ch[0] = (ch[0] + 1) % 3
+        return {"choices": ch}, mistakes
+    if q_type == "whack":
+        tt = sum(1 for it in q_meta["items"] if it["target"] == "THREAT")
+        return {"blocked": max(1, tt - (1 if mistakes > 1 else 0))}, mistakes
     return {}, 0
 
 
@@ -753,7 +1080,9 @@ async def schedule_bots_for_question(code: str, q_idx: int, q_duration: float) -
     bots = rows("SELECT id, team FROM players WHERE room=? AND is_bot=1", code)
     if not bots:
         return
-    q_meta = CONTENT["questions"][q_idx]
+    cfg_now = load_room(code)
+    qs = room_questions(cfg_now)
+    q_meta = qs[min(q_idx, len(qs) - 1)]
 
     async def bot_play(bot_id: str, mid_delay: float, fin_delay: float) -> None:
         await asyncio.sleep(mid_delay)
@@ -799,7 +1128,8 @@ def record_answer(
     if rows("SELECT 1 FROM answers WHERE room=? AND player_id=? AND q_idx=?", code, player_id, q_idx):
         return False
 
-    q_meta = CONTENT["questions"][q_idx]
+    qs = room_questions(cfg)
+    q_meta = qs[q_idx]
     grade = evaluate_submission(code, q_meta, payload, mistakes)
     accuracy_pts = max(120, round(1000 * grade["ratio"] - grade["mistakes"] * 60))
 
@@ -886,7 +1216,7 @@ async def tick_loop() -> None:
 async def guard(req: web.Request, handler):
     if req.path.startswith("/ws/"):
         return await handler(req)
-    if req.method == "POST":
+    if req.method in ("POST", "DELETE"):
         origin = req.headers.get("Origin")
         if origin:
             origin_host = origin.split("://")[-1].split("/")[0].lower()
@@ -922,28 +1252,145 @@ async def api_info(req: web.Request) -> web.Response:
     return web.json_response({
         "lanIps": detect_lan_ips(),
         "port": int(os.getenv("PORT", "8080")),
+        "publicOrigin": public_origin(req),
         "teams": CONTENT["teams"],
         "rounds": CONTENT["rounds"],
+        "mechanics": CONTENT.get("mechanics", []),
     })
+
+
+async def api_host_library(req: web.Request) -> web.Response:
+    require_host(req)
+    if req.method == "GET":
+        lib_rows = rows("SELECT * FROM game_library ORDER BY is_builtin DESC, title ASC")
+        games = []
+        for r in lib_rows:
+            g = json.loads(r["config"])
+            g["id"] = r["id"]
+            g["isBuiltin"] = bool(r["is_builtin"])
+            g["updatedAt"] = r["updated_at"]
+            games.append(g)
+        plan_rows = rows("SELECT * FROM session_plans ORDER BY is_builtin DESC, updated_at DESC")
+        plans = [
+            {
+                "id": p["id"],
+                "name": p["name"],
+                "description": p["description"],
+                "items": json.loads(p["items"]),
+                "isBuiltin": bool(p["is_builtin"]),
+            }
+            for p in plan_rows
+        ]
+        return web.json_response({
+            "games": games,
+            "plans": plans,
+            "mechanics": CONTENT.get("mechanics", []),
+        })
+
+    body = await req.json()
+    norm = validate_and_normalize_game(body)
+    now = time.time()
+    existing = rows("SELECT is_builtin FROM game_library WHERE id=?", norm["id"])
+    is_builtin = existing[0]["is_builtin"] if existing else 0
+    DB.execute(
+        "INSERT OR REPLACE INTO game_library VALUES(?,?,?,?,?,?,?,?)",
+        (norm["id"], norm["title"], norm["type"], norm["category"], norm["duration"], json.dumps(norm), is_builtin, now),
+    )
+    return web.json_response({"ok": True, "game": norm})
+
+
+async def api_host_library_delete(req: web.Request) -> web.Response:
+    require_host(req)
+    gid = req.match_info["gid"]
+    cnt = DB.execute("SELECT COUNT(*) FROM game_library").fetchone()[0]
+    require(cnt > 1, "At least one game must remain in the Game Library.")
+    DB.execute("DELETE FROM game_library WHERE id=?", (gid,))
+    return web.json_response({"ok": True})
+
+
+async def api_host_library_reset(req: web.Request) -> web.Response:
+    require_host(req)
+    now = time.time()
+    for g in CONTENT.get("games", []):
+        norm = validate_and_normalize_game(g)
+        DB.execute(
+            "INSERT OR REPLACE INTO game_library VALUES(?,?,?,?,?,?,1,?)",
+            (norm["id"], norm["title"], norm["type"], norm["category"], norm["duration"], json.dumps(norm), now),
+        )
+    for p in CONTENT.get("plans", []):
+        DB.execute(
+            "INSERT OR REPLACE INTO session_plans VALUES(?,?,?,?,1,?)",
+            (p["id"], p["name"], p.get("description", ""), json.dumps(p["items"]), now),
+        )
+    return web.json_response({"ok": True})
+
+
+async def api_host_plans(req: web.Request) -> web.Response:
+    require_host(req)
+    body = await req.json()
+    require(isinstance(body, dict), "JSON object expected.")
+    name = str(body.get("name", "")).strip()[:70]
+    require(len(name) >= 2, "Plan name must be at least 2 characters.")
+    desc = str(body.get("description", "")).strip()[:200]
+    pid = _slugify(str(body.get("id") or name), "plan")
+    raw_items = body.get("items") or []
+    require(isinstance(raw_items, list) and len(raw_items) >= 1, "A plan needs at least 1 game.")
+    lib = load_library_map()
+    clean_items = []
+    for it in raw_items[:15]:
+        gid = it.get("gameId") if isinstance(it, dict) else it
+        if gid in lib:
+            dur = max(15, min(180, int(it.get("duration") if isinstance(it, dict) and it.get("duration") else lib[gid].get("duration", 35))))
+            clean_items.append({"gameId": gid, "duration": dur})
+    require(len(clean_items) >= 1, "Select at least 1 valid game from the library.")
+    now = time.time()
+    existing = rows("SELECT is_builtin FROM session_plans WHERE id=?", pid)
+    is_builtin = existing[0]["is_builtin"] if existing else 0
+    DB.execute(
+        "INSERT OR REPLACE INTO session_plans VALUES(?,?,?,?,?,?)",
+        (pid, name, desc, json.dumps(clean_items), is_builtin, now),
+    )
+    return web.json_response({"ok": True, "plan": {"id": pid, "name": name, "description": desc, "items": clean_items}})
+
+
+async def api_host_plans_delete(req: web.Request) -> web.Response:
+    require_host(req)
+    pid = req.match_info["pid"]
+    cnt = DB.execute("SELECT COUNT(*) FROM session_plans").fetchone()[0]
+    require(cnt > 1, "Keep at least one Session Plan.")
+    DB.execute("DELETE FROM session_plans WHERE id=?", (pid,))
+    return web.json_response({"ok": True})
 
 
 async def api_create(req: web.Request) -> web.Response:
     require_host(req)
     body = await req.json()
-    q_dur = int(body.get("qDuration", 35))
-    require(q_dur in (25, 35, 45, 60), "Duration must be 25, 35, 45, or 60 seconds.")
+    raw_dur = int(body.get("qDuration", 0))
+    if raw_dur == 0:
+        timing_mode = "per_game"
+        uniform_dur = 0
+    else:
+        require(15 <= raw_dur <= 180, "Duration must be 0 (per-game) or 15-180 seconds.")
+        timing_mode = "uniform"
+        uniform_dur = raw_dur
     auto_adv = bool(body.get("autoAdvance", True))
     team_mode = body.get("teamMode", "mixed")
     require(team_mode in ("mixed", "state_cluster"), "Team mode must be mixed or state_cluster.")
     reveal_thresh = int(body.get("revealThreshold", 100))
     require(reveal_thresh in (0, 85, 100), "Threshold must be 0, 85, or 100.")
+    playlist, plan_id = resolve_playlist(body.get("planId"), body.get("questions"))
+    first_dur = uniform_dur if timing_mode == "uniform" else int(playlist[0].get("duration", 35))
     code = secrets.token_hex(3).upper()
     now = time.time()
     cfg = {
         "round": 0,
         "phase": "lobby",
         "q_idx": 0,
-        "q_duration": q_dur,
+        "plan_id": plan_id,
+        "timing_mode": timing_mode,
+        "uniform_duration": uniform_dur,
+        "q_duration": first_dur,
+        "questions": playlist,
         "reveal_duration": 7,
         "podium_duration": 9,
         "auto_advance": auto_adv,
@@ -958,7 +1405,7 @@ async def api_create(req: web.Request) -> web.Response:
         "last_burst_id": 0,
     }
     DB.execute("INSERT INTO rooms VALUES(?,?,?,?)", (code, json.dumps(cfg), now, now))
-    log_event(code, "room_created", {"code": code, "q_duration": q_dur})
+    log_event(code, "room_created", {"code": code, "plan_id": plan_id, "games": len(playlist), "timing_mode": timing_mode})
     return web.json_response({"code": code})
 
 
@@ -1120,13 +1567,29 @@ async def api_room(req: web.Request) -> web.Response:
                 cfg["team_mode"] = body["teamMode"]
             if "qDuration" in body:
                 qd = int(body["qDuration"])
-                require(qd in (25, 35, 45, 60), "Invalid duration.")
-                cfg["q_duration"] = qd
+                if qd == 0:
+                    cfg["timing_mode"] = "per_game"
+                    cfg["uniform_duration"] = 0
+                    cfg["q_duration"] = effective_q_duration(cfg, cfg["q_idx"])
+                else:
+                    require(15 <= qd <= 180, "Invalid duration (15-180s or 0 for per-game).")
+                    cfg["timing_mode"] = "uniform"
+                    cfg["uniform_duration"] = qd
+                    cfg["q_duration"] = qd
             if "revealThreshold" in body:
                 rt = int(body["revealThreshold"])
                 require(rt in (0, 85, 100), "Invalid reveal threshold.")
                 cfg["reveal_threshold"] = rt
             save_room(code, cfg)
+        elif act == "set_playlist":
+            require(cfg["round"] == 0 or cfg["phase"] == "lobby", "Live playlist edits are only allowed in the Lobby before starting.")
+            playlist, plan_id = resolve_playlist(body.get("planId"), body.get("questions"))
+            cfg["questions"] = playlist
+            if body.get("planId"):
+                cfg["plan_id"] = plan_id
+            cfg["q_duration"] = effective_q_duration(cfg, 0)
+            save_room(code, cfg)
+            log_event(code, "playlist_updated", {"count": len(playlist)})
         elif act == "simulate_bots":
             count = min(18, max(6, int(body.get("count", 12))))
             roster = rows("SELECT team, state, role FROM players WHERE room=?", code)
@@ -1300,7 +1763,7 @@ async def on_cleanup(app: web.Application) -> None:
 
 
 def create_app() -> web.Application:
-    app = web.Application(middlewares=[guard], client_max_size=32768)
+    app = web.Application(middlewares=[guard], client_max_size=262144)
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)
 
@@ -1309,6 +1772,12 @@ def create_app() -> web.Application:
     app.router.add_get("/data/content.json", content_handler)
     app.router.add_get("/api/info", api_info)
     app.router.add_post("/api/create", api_create)
+    app.router.add_get("/api/host/library", api_host_library)
+    app.router.add_post("/api/host/library", api_host_library)
+    app.router.add_post("/api/host/library/reset", api_host_library_reset)
+    app.router.add_delete("/api/host/library/{gid}", api_host_library_delete)
+    app.router.add_post("/api/host/plans", api_host_plans)
+    app.router.add_delete("/api/host/plans/{pid}", api_host_plans_delete)
     app.router.add_route("*", "/api/{code}/{op}", api_room)
     app.router.add_get("/ws/{code}", ws_handler)
 

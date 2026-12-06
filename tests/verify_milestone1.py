@@ -149,7 +149,7 @@ def main() -> None:
         [sys.executable, str(ROOT / "server.py")],
         cwd=str(ROOT),
         env=env,
-        stdout=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
         stderr=subprocess.STDOUT,
     )
 
@@ -191,6 +191,7 @@ def main() -> None:
             hook_errors(host_page, "HOST")
             host_page.goto(f"{BASE_URL}/?view=host", wait_until="networkidle")
             host_page.fill("#host-key-input", HOST_KEY)
+            host_page.select_option("#host-plan", "plan-classic-5")
             host_page.select_option("#host-dur", "25")
             host_page.select_option("#host-auto", "1")
             host_page.select_option("#host-team-mode", "mixed")
@@ -258,8 +259,9 @@ def main() -> None:
             m1_page.wait_for_selector(".countdown-stage", timeout=4000)
             led_page.screenshot(path=str(EVIDENCE / "mg_countdown.png"))
 
-            # Play all 5 distinct interactive mini-games!
-            qs = CONTENT["questions"]
+            # Play all 5 distinct interactive mini-games from plan-classic-5!
+            games_map = {g["id"]: g for g in CONTENT["games"]}
+            qs = [games_map[gid] for gid in ("shield", "gap", "hub", "pipeline", "gate")]
 
             # Mission 1: Data Shield (M1 completes all 6; M2 sorts 3 cards -> tests mid-mission reload + partial credit!)
             m1_page.wait_for_selector("#active-drag-card", timeout=7000)
@@ -283,7 +285,7 @@ def main() -> None:
             host_page.click("[data-host-act='reveal']")
             led_page.wait_for_selector(".race-board", timeout=6000)
             # Verify M2 (who only finished 3/6 cards before Reveal) got partial credit > 0!
-            m2_page.wait_for_selector(".score-badge", timeout=5000)
+            m2_page.wait_for_function("() => parseInt((document.querySelector('.score-badge')?.innerText || '').replace(/[^0-9]/g, '') || '0') > 0", timeout=6000)
             m2_pts = int("".join(ch for ch in m2_page.locator(".score-badge").inner_text() if ch.isdigit()) or "0")
             assert m2_pts > 0, f"Expected M2 partial credit > 0, got {m2_pts}"
             print("Verified partial credit awarded to unfinished player on Reveal:", m2_pts)
