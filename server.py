@@ -229,7 +229,7 @@ def load_library_map() -> dict[str, dict[str, Any]]:
 def resolve_playlist(plan_id: str | None = None, raw_items: list[Any] | None = None) -> tuple[list[dict[str, Any]], str]:
     lib = load_library_map()
     resolved: list[dict[str, Any]] = []
-    chosen_plan = plan_id or "plan-showcase"
+    chosen_plan = plan_id or "plan-classic-5"
 
     if raw_items is not None:
         require(isinstance(raw_items, list) and len(raw_items) >= 1, "Playlist must contain at least 1 game.")

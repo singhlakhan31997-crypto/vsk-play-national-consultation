@@ -87,7 +87,13 @@ def main() -> None:
             host_page.click("#host-unlock-btn")
             host_page.wait_for_function("() => document.body.innerText.includes('Library Synced')", timeout=6000)
 
-            # Edit first game in plan (DPDP Packet Catcher) timing -> 22s via Visual Editor
+            # Verify Quick Launch defaults cleanly to Standard VSK Challenge (5 Core Missions)
+            assert host_page.input_value("#host-plan") == "plan-classic-5"
+            host_page.screenshot(path=str(EVIDENCE / "dyn_host_launch.png"))
+
+            # Switch to Custom Game Zone -> select Arcade + DPDP Custom Mix -> edit Catcher timing
+            host_page.click("[data-host-tab='zone']")
+            host_page.select_option("#host-plan", "plan-showcase")
             host_page.click("[data-pl-edit='0']")
             host_page.wait_for_selector("#ed-backdrop", timeout=5000)
             host_page.fill("#ed-dur", "22")
@@ -111,8 +117,8 @@ def main() -> None:
             host_page.click("[data-lib-del='custom-test-catcher']")
             host_page.wait_for_function("() => document.querySelectorAll('.lib-card').length === 10", timeout=6000)
 
-            # Return to Plan tab and trim playlist to our 3 new Arcade games: dpdp-catcher, dpdp-runner, breach-buster
-            host_page.click("[data-host-tab='plan']")
+            # Return to Custom Game Zone tab and trim playlist to our 3 new Arcade games
+            host_page.click("[data-host-tab='zone']")
             host_page.select_option("#host-plan", "plan-showcase")
             # Showcase order: 0=catcher, 1=shield, 2=runner, 3=gap, 4=breach-buster, 5=gate
             # Delete shield (idx 1), gap (now idx 2), gate (now idx 3) -> leaves [catcher, runner, breach-buster]

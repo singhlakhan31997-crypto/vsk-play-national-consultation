@@ -382,9 +382,21 @@
   ],
   "plans": [
     {
+      "id": "plan-classic-5",
+      "name": "Standard VSK Challenge (5 Core Missions)",
+      "description": "Direct client-ready 5-mission flow: Data Shield, Spot the Gap, Wire 6A Hub, Data Pipeline, and Role & Phish Gate.",
+      "items": [
+        { "gameId": "shield", "duration": 35 },
+        { "gameId": "gap", "duration": 35 },
+        { "gameId": "hub", "duration": 40 },
+        { "gameId": "pipeline", "duration": 35 },
+        { "gameId": "gate", "duration": 35 }
+      ]
+    },
+    {
       "id": "plan-showcase",
-      "name": "National Showcase Mix (Arcade + DPDP)",
-      "description": "Balanced 6-game mix combining playable Catcher, 3-Lane Dash, Breach Buster, Canvas Lasso, and DPDP Security.",
+      "name": "Arcade + DPDP Custom Mix (6 Games)",
+      "description": "Custom interactive mix combining playable Catcher, 3-Lane Dash, Breach Buster, Canvas Lasso, and DPDP Security.",
       "items": [
         { "gameId": "dpdp-catcher", "duration": 35 },
         { "gameId": "shield", "duration": 35 },
@@ -396,7 +408,7 @@
     },
     {
       "id": "plan-dpdp",
-      "name": "DPDP & Cybersecurity Drill",
+      "name": "DPDP & Cybersecurity Drill (5 Games)",
       "description": "5 focused games covering DPDP Act consent, data minimisation, phishing defense, and 72-hour breach response.",
       "items": [
         { "gameId": "dpdp-catcher", "duration": 35 },
@@ -404,18 +416,6 @@
         { "gameId": "shield", "duration": 35 },
         { "gameId": "dpdp-runner", "duration": 35 },
         { "gameId": "incident-drill", "duration": 40 }
-      ]
-    },
-    {
-      "id": "plan-classic-5",
-      "name": "Classic 5 VSK Missions",
-      "description": "Original 5 tactical VSK missions: Data Shield, Spot the Gap, Wire 6A Hub, Data Pipeline, and Role Gate.",
-      "items": [
-        { "gameId": "shield", "duration": 35 },
-        { "gameId": "gap", "duration": 35 },
-        { "gameId": "hub", "duration": 40 },
-        { "gameId": "pipeline", "duration": 35 },
-        { "gameId": "gate", "duration": 35 }
       ]
     },
     {

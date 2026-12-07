@@ -23,11 +23,15 @@ function itemSummary(g) {
   return `${(g.items || []).length} items`;
 }
 
+function sortPlans(plans = []) {
+  return [...plans].sort((a, b) => (a.id === 'plan-classic-5' ? -1 : b.id === 'plan-classic-5' ? 1 : 0));
+}
+
 function ensureHostLocal(local, content, hostKey = '') {
   if (!local.host) {
     const games = content?.games || [];
-    const plans = content?.plans || [];
-    const firstPlan = plans.find((p) => p.id === 'plan-showcase') || plans[0];
+    const plans = sortPlans(content?.plans || []);
+    const firstPlan = plans.find((p) => p.id === 'plan-classic-5') || plans[0];
     const gMap = Object.fromEntries(games.map((g) => [g.id, g]));
     const playlist = (firstPlan?.items || []).map((it) => {
       const base = gMap[it.gameId];
@@ -35,14 +39,14 @@ function ensureHostLocal(local, content, hostKey = '') {
     }).filter(Boolean);
 
     local.host = {
-      tab: 'plan',
+      tab: 'launch',
       key: hostKey || '',
       loaded: false,
       loading: false,
       games,
       plans,
       mechanics: content?.mechanics || [],
-      activePlanId: firstPlan?.id || 'plan-showcase',
+      activePlanId: firstPlan?.id || 'plan-classic-5',
       playlist,
       planName: firstPlan?.name || 'Custom Session Plan',
       filter: 'ALL',
@@ -106,24 +110,93 @@ export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled, local 
       </section>
 
       <div class="host-tabs">
-        <button type="button" class="host-tab ${h.tab === 'plan' ? 'active' : ''}" data-host-tab="plan">🚀 Session Plan &amp; Game Zone (${h.playlist.length})</button>
+        <button type="button" class="host-tab ${h.tab === 'launch' ? 'active' : ''}" data-host-tab="launch">🚀 Launch Session</button>
+        <button type="button" class="host-tab ${h.tab === 'zone' ? 'active' : ''}" data-host-tab="zone">🎛️ Custom Game Zone (${h.playlist.length})</button>
         <button type="button" class="host-tab ${h.tab === 'library' ? 'active' : ''}" data-host-tab="library">🎮 Game Library (${h.games.length} Games)</button>
       </div>
 
-      ${h.tab === 'plan' ? `
+      ${h.tab === 'launch' ? `
+        <div class="console-grid">
+          <section class="card pop-in">
+            <span style="font-size:12px;font-weight:800;color:var(--indigo);text-transform:uppercase;letter-spacing:.08em">Moderator Control Centre</span>
+            <h1 style="font-size:32px;margin:4px 0 8px">Launch a National Session</h1>
+            <p style="color:var(--ink-soft);margin:0 0 16px">Start the standard client-ready VSK session directly, or pick any custom Arcade &amp; DPDP plan from the Game Zone.</p>
+
+            <form id="host-create-form">
+              <label class="field-label">
+                Session Plan / Game Mode
+                <select id="host-plan" class="select">
+                  ${h.plans.map((p) => `<option value="${escapeHtml(p.id)}" ${p.id === h.activePlanId ? 'selected' : ''}>${escapeHtml(p.name)} (${p.items.length})</option>`).join('')}
+                  ${h.activePlanId === '__custom__' ? `<option value="__custom__" selected>* Custom Game Zone Lineup (${h.playlist.length})</option>` : ''}
+                </select>
+              </label>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                <label class="field-label">
+                  Mission Timing Mode
+                  <select id="host-dur" class="select">
+                    <option value="0" ${h.dur === '0' ? 'selected' : ''}>Use Plan's Timing (${mins}m ${secs}s total)</option>
+                    <option value="25" ${h.dur === '25' ? 'selected' : ''}>25 seconds (Fast Arcade)</option>
+                    <option value="35" ${h.dur === '35' ? 'selected' : ''}>35 seconds (Recommended)</option>
+                    <option value="45" ${h.dur === '45' ? 'selected' : ''}>45 seconds (Conclave Pace)</option>
+                    <option value="60" ${h.dur === '60' ? 'selected' : ''}>60 seconds (Relaxed)</option>
+                  </select>
+                </label>
+                <label class="field-label">
+                  Auto-Advance Phases
+                  <select id="host-auto" class="select">
+                    <option value="1" ${h.auto !== '0' ? 'selected' : ''}>ON (Auto-transition rounds)</option>
+                    <option value="0" ${h.auto === '0' ? 'selected' : ''}>OFF (Manual pacing)</option>
+                  </select>
+                </label>
+                <label class="field-label">
+                  Team Allocation Mode
+                  <select id="host-team-mode" class="select">
+                    <option value="mixed" ${h.teamMode !== 'state_cluster' ? 'selected' : ''}>Mixed State/UT Squads (Recommended)</option>
+                    <option value="state_cluster" ${h.teamMode === 'state_cluster' ? 'selected' : ''}>Same State Together (Clustered)</option>
+                  </select>
+                </label>
+                <label class="field-label">
+                  Early Auto-Reveal Threshold
+                  <select id="host-threshold" class="select">
+                    <option value="100" ${h.threshold === '100' ? 'selected' : ''}>Wait for 100% Active or Timer</option>
+                    <option value="85" ${h.threshold === '85' ? 'selected' : ''}>85% Done (Best for 200+ Hall)</option>
+                    <option value="0" ${h.threshold === '0' ? 'selected' : ''}>Full Timer / Manual Reveal Only</option>
+                  </select>
+                </label>
+              </div>
+              <button type="submit" class="btn btn-sun btn-lg" style="width:100%">🚀 Create Live Room →</button>
+            </form>
+          </section>
+
+          <aside class="card" style="background:var(--ivory);display:flex;flex-direction:column;gap:12px">
+            <img src="/assets/env/arrival_plaza.webp" alt="Arrival Plaza" style="border-radius:16px;border:2px solid var(--line)">
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+                <b style="font-size:16px">Queued Games (${h.playlist.length})</b>
+                <span class="pill num" style="padding:2px 9px;font-size:12px">⏱ ${mins}m ${secs}s</span>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px">
+                ${h.playlist.map((g, idx) => `<span class="tag-chip">${idx + 1}. ${escapeHtml(g.title)} · ${g.duration}s</span>`).join('')}
+              </div>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" data-host-tab="zone">🎛️ Customize Games in Game Zone →</button>
+            ${lanInfo?.lanIps?.length ? `<div style="background:#FFF;border:2px solid var(--line);border-radius:12px;padding:10px;font-size:12px"><b>LAN Venue Host URL:</b><br><code>http://${escapeHtml(lanInfo.lanIps[0])}:${lanInfo.port}/?view=host</code></div>` : ''}
+          </aside>
+        </div>
+      ` : h.tab === 'zone' ? `
         <div class="console-grid">
           <section class="card pop-in">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px">
               <div>
-                <span style="font-size:12px;font-weight:800;color:var(--indigo);text-transform:uppercase;letter-spacing:.08em">Moderator Game Zone</span>
-                <h1 style="font-size:28px;margin:2px 0">Select &amp; Customize Session Plan</h1>
+                <span style="font-size:12px;font-weight:800;color:var(--indigo);text-transform:uppercase;letter-spacing:.08em">Custom Session Builder</span>
+                <h1 style="font-size:28px;margin:2px 0">Custom Game Zone</h1>
               </div>
               <span class="pill num" style="background:#EEF2FF;border-color:var(--indigo);color:var(--indigo)">⏱ ${h.playlist.length} Games · ${mins}m ${secs}s</span>
             </div>
 
             <div class="plan-picker-bar">
               <label class="field-label" style="margin:0;flex:1;min-width:210px">
-                Active Plan Preset
+                Load Plan into Game Zone
                 <select id="host-plan" class="select">
                   ${h.plans.map((p) => `<option value="${escapeHtml(p.id)}" ${p.id === h.activePlanId ? 'selected' : ''}>${escapeHtml(p.name)} (${p.items.length})</option>`).join('')}
                   ${h.activePlanId === '__custom__' ? `<option value="__custom__" selected>* Custom Unsaved Lineup (${h.playlist.length})</option>` : ''}
@@ -166,17 +239,17 @@ export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled, local 
           </section>
 
           <aside class="card" style="background:var(--ivory)">
-            <span style="font-size:12px;font-weight:800;color:var(--terracotta-dark);text-transform:uppercase;letter-spacing:.08em">Launch Settings</span>
-            <h2 style="font-size:24px;margin:2px 0 12px">Start Live Session</h2>
+            <span style="font-size:12px;font-weight:800;color:var(--terracotta-dark);text-transform:uppercase;letter-spacing:.08em">Ready to Go Live?</span>
+            <h2 style="font-size:24px;margin:2px 0 12px">Launch Custom Plan</h2>
             <form id="host-create-form">
               <label class="field-label">
                 Mission Timing Mode
                 <select id="host-dur" class="select">
                   <option value="0" ${h.dur === '0' ? 'selected' : ''}>Use Each Game's Custom Time (${mins}m ${secs}s total)</option>
-                  <option value="25" ${h.dur === '25' ? 'selected' : ''}>Override All: 25s (Fast Arcade)</option>
-                  <option value="35" ${h.dur === '35' ? 'selected' : ''}>Override All: 35s (Balanced)</option>
-                  <option value="45" ${h.dur === '45' ? 'selected' : ''}>Override All: 45s (Conclave Pace)</option>
-                  <option value="60" ${h.dur === '60' ? 'selected' : ''}>Override All: 60s (Relaxed)</option>
+                  <option value="25" ${h.dur === '25' ? 'selected' : ''}>Override All: 25s</option>
+                  <option value="35" ${h.dur === '35' ? 'selected' : ''}>Override All: 35s</option>
+                  <option value="45" ${h.dur === '45' ? 'selected' : ''}>Override All: 45s</option>
+                  <option value="60" ${h.dur === '60' ? 'selected' : ''}>Override All: 60s</option>
                 </select>
               </label>
               <label class="field-label">
@@ -189,34 +262,33 @@ export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled, local 
               <label class="field-label">
                 Team Allocation Mode
                 <select id="host-team-mode" class="select">
-                  <option value="mixed" ${h.teamMode !== 'state_cluster' ? 'selected' : ''}>Mixed State/UT Squads (Recommended)</option>
-                  <option value="state_cluster" ${h.teamMode === 'state_cluster' ? 'selected' : ''}>Same State Together (Clustered)</option>
+                  <option value="mixed" ${h.teamMode !== 'state_cluster' ? 'selected' : ''}>Mixed State/UT Squads</option>
+                  <option value="state_cluster" ${h.teamMode === 'state_cluster' ? 'selected' : ''}>Same State Together</option>
                 </select>
               </label>
               <label class="field-label">
                 Early Auto-Reveal Threshold
                 <select id="host-threshold" class="select">
                   <option value="100" ${h.threshold === '100' ? 'selected' : ''}>Wait for 100% Active or Timer</option>
-                  <option value="85" ${h.threshold === '85' ? 'selected' : ''}>85% Done (Best for 200+ Hall)</option>
-                  <option value="0" ${h.threshold === '0' ? 'selected' : ''}>Full Timer / Manual Reveal Only</option>
+                  <option value="85" ${h.threshold === '85' ? 'selected' : ''}>85% Done (Large Hall)</option>
+                  <option value="0" ${h.threshold === '0' ? 'selected' : ''}>Full Timer Only</option>
                 </select>
               </label>
-              <button type="submit" class="btn btn-sun btn-lg" style="width:100%">🚀 Create Live Room →</button>
+              <button type="submit" class="btn btn-sun btn-lg" style="width:100%">🚀 Create Custom Room →</button>
             </form>
-            ${lanInfo?.lanIps?.length ? `<div style="margin-top:14px;background:#FFF;border:2px solid var(--line);border-radius:12px;padding:10px;font-size:12px"><b>LAN Venue Host URL:</b><br><code>http://${escapeHtml(lanInfo.lanIps[0])}:${lanInfo.port}/?view=host</code></div>` : ''}
           </aside>
         </div>
       ` : `
         <section class="card pop-in">
           <div class="lib-toolbar">
             <div>
-              <span style="font-size:12px;font-weight:800;color:var(--indigo);text-transform:uppercase;letter-spacing:.08em">Reusable Mini-Game Catalog</span>
+              <span style="font-size:12px;font-weight:800;color:var(--indigo);text-transform:uppercase;letter-spacing:.08em">Custom &amp; Arcade Mini-Game Catalog</span>
               <h1 style="font-size:28px;margin:2px 0">VSK &amp; DPDP Game Library</h1>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-sun btn-sm" id="lib-new-game">+ Create New Custom Game</button>
               <button type="button" class="btn btn-ghost btn-sm" id="lib-reset-btn" title="Restore built-in VSK & DPDP games">↺ Restore Defaults</button>
-              <button type="button" class="btn btn-mint btn-sm" data-host-tab="plan">← Back to Plan (${h.playlist.length})</button>
+              <button type="button" class="btn btn-mint btn-sm" data-host-tab="zone">← Custom Game Zone (${h.playlist.length})</button>
             </div>
           </div>
 
@@ -250,7 +322,7 @@ export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled, local 
                     ${escapeHtml(g.category)} · ${escapeHtml(g.pillar || '')} · ${escapeHtml(itemSummary(g))}
                   </div>
                   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto">
-                    <button type="button" class="btn btn-sm ${inPlanCount ? 'btn-mint' : 'btn-sun'}" data-lib-add="${escapeHtml(g.id)}">${inPlanCount ? `+ Add Again (${inPlanCount})` : '+ Add to Plan'}</button>
+                    <button type="button" class="btn btn-sm ${inPlanCount ? 'btn-mint' : 'btn-sun'}" data-lib-add="${escapeHtml(g.id)}">${inPlanCount ? `+ Add Again (${inPlanCount})` : '+ Add to Zone'}</button>
                     <button type="button" class="btn btn-sm btn-ghost" data-lib-edit="${escapeHtml(g.id)}">✎ Edit Questions</button>
                     <button type="button" class="btn btn-sm btn-coral" data-lib-del="${escapeHtml(g.id)}" ${h.games.length <= 1 ? 'disabled' : ''}>🗑</button>
                   </div>
@@ -466,7 +538,7 @@ export function bindHost(root, ctx) {
       if (!res.ok) throw new Error(await res.text());
       const data = await res.json();
       h.games = data.games || h.games;
-      h.plans = data.plans || h.plans;
+      h.plans = sortPlans(data.plans || h.plans);
       h.mechanics = data.mechanics || h.mechanics;
       h.loaded = true;
       if (h.activePlanId !== '__custom__') {
