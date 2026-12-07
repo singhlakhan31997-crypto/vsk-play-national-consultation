@@ -21,7 +21,7 @@ jobs:
       - name: Send keep-warm ping
         shell: bash
         env:
-          TARGET: ${{ vars.RENDER_HEALTH_URL || 'https://vsk-play-challenge.onrender.com/healthz' }}
+          TARGET: ${{ vars.RENDER_HEALTH_URL || 'https://vskplay.onrender.com/healthz' }}
         run: |
           echo "Pinging $TARGET ..."
           HTTP_CODE=$(curl -s -o /tmp/healthz.json -w "%{http_code}" \
