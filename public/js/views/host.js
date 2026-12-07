@@ -1,6 +1,7 @@
 import { topBar, mascotImg } from '../components.js';
 import { escapeHtml, toast } from '../fx.js';
 import { buildStarterGame, collectEditorFormIntoGame, renderGameEditorModal } from './host_editor.js';
+import { initMiniGameState, renderMiniGameBody, bindInteractiveMission } from './mobile.js';
 
 /**
  * 3. Dynamic Moderator Control Centre (`view=host`).
@@ -43,12 +44,18 @@ function ensureHostLocal(local, content, hostKey = '') {
       key: hostKey || '',
       loaded: false,
       loading: false,
+      syncAttempted: false,
       games,
       plans,
       mechanics: content?.mechanics || [],
       activePlanId: firstPlan?.id || 'plan-classic-5',
       playlist,
       planName: firstPlan?.name || 'Custom Session Plan',
+      startRound: 1,
+      r2Cases: [0, 6, 7],
+      pastRooms: [],
+      pastRoomsLoaded: false,
+      preview: null,
       filter: 'ALL',
       search: '',
       editing: null,
@@ -76,9 +83,40 @@ function resolvePlanToPlaylist(planId, plans, games) {
   }).filter(Boolean);
 }
 
+function renderSoloPreviewModal(preview, content) {
+  if (!preview || !preview.game) return '';
+  const g = preview.game;
+  const fakeSnap = {
+    code: 'TEST',
+    config: { q_duration: Number(g.duration || 35) },
+    stats: { submittedCurrent: 1, totalPlayers: 1 },
+  };
+  return `
+    <div class="modal-backdrop" id="solo-preview-backdrop">
+      <div class="modal-card solo-preview-card pop-in">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <div>
+            <span class="pill" style="background:var(--mint-soft,#E5FBF3);border-color:var(--mint-dark);color:var(--mint-dark);font-size:11px">Solo Interactive Preview</span>
+            <h3 style="margin:4px 0 0;font-size:18px">${escapeHtml(g.title)}</h3>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="solo-preview-close">✕ Close</button>
+        </div>
+        ${preview.submitted ? `
+          <div class="card" style="text-align:center;background:#E8FBF4;border-color:var(--mint-dark)">
+            <h2>✓ Test Complete!</h2>
+            <p style="font-weight:700;color:var(--ink-soft)">Mistakes: ${preview.submitted.mistakes} · Ready to play live!</p>
+            <button type="button" class="btn btn-sun btn-sm" id="solo-preview-retry">↻ Play Again</button>
+          </div>
+        ` : `<div id="solo-preview-stage" class="mobile-shell" style="padding:0;min-height:auto">${renderMiniGameBody({ ...g, index: 0 }, preview.mg, fakeSnap, Number(g.duration || 35))}</div>`}
+      </div>
+    </div>
+  `;
+}
+
 export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled, local = {} }) {
   const h = ensureHostLocal(local, content, hostKey);
-  if (hostKey && !h.key) h.key = hostKey;
+  if (hostKey && !h.key && !h.syncAttempted) h.key = hostKey;
+  const casesList = content?.cases || [];
   const totalSec = h.playlist.reduce((acc, g) => acc + Number(g.duration || 35), 0);
   const mins = Math.floor(totalSec / 60);
   const secs = totalSec % 60;
@@ -99,7 +137,7 @@ export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled, local 
         <div class="host-auth-bar">
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:1">
             <span class="pill" style="background:var(--ivory)">🔑 Moderator Access</span>
-            <input id="host-key-input" type="password" class="input" style="max-width:220px;min-height:42px;padding:8px 12px" value="${escapeHtml(h.key)}" placeholder="Enter Moderator Key">
+            <input id="host-key-input" name="vsk_mod_key" autocomplete="new-password" type="password" class="input" style="max-width:220px;min-height:42px;padding:8px 12px" value="${escapeHtml(h.key)}" placeholder="Enter Moderator Key">
             <button type="button" class="btn btn-sm ${h.loaded ? 'btn-mint' : 'btn-sun'}" id="host-unlock-btn">${h.loaded ? '✓ Library Synced' : '🔓 Unlock & Sync'}</button>
           </div>
           <form id="host-recover-form" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -120,16 +158,25 @@ export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled, local 
           <section class="card pop-in">
             <span style="font-size:12px;font-weight:800;color:var(--indigo);text-transform:uppercase;letter-spacing:.08em">Moderator Control Centre</span>
             <h1 style="font-size:32px;margin:4px 0 8px">Launch a National Session</h1>
-            <p style="color:var(--ink-soft);margin:0 0 16px">Start the standard client-ready VSK session directly, or pick any custom Arcade &amp; DPDP plan from the Game Zone.</p>
+            <p style="color:var(--ink-soft);margin:0 0 16px">Start Round 1 Arcade Rush (holds on Round 1 Winners until you launch Round 2), OR start straight at Round 2: The Suryapur Mystery.</p>
 
             <form id="host-create-form">
-              <label class="field-label">
-                Session Plan / Game Mode
-                <select id="host-plan" class="select">
-                  ${h.plans.map((p) => `<option value="${escapeHtml(p.id)}" ${p.id === h.activePlanId ? 'selected' : ''}>${escapeHtml(p.name)} (${p.items.length})</option>`).join('')}
-                  ${h.activePlanId === '__custom__' ? `<option value="__custom__" selected>* Custom Game Zone Lineup (${h.playlist.length})</option>` : ''}
-                </select>
-              </label>
+              <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:12px">
+                <label class="field-label">
+                  Session Plan / Game Mode
+                  <select id="host-plan" class="select">
+                    ${h.plans.map((p) => `<option value="${escapeHtml(p.id)}" ${p.id === h.activePlanId ? 'selected' : ''}>${escapeHtml(p.name)} (${p.items.length})</option>`).join('')}
+                    ${h.activePlanId === '__custom__' ? `<option value="__custom__" selected>* Custom Game Zone Lineup (${h.playlist.length})</option>` : ''}
+                  </select>
+                </label>
+                <label class="field-label">
+                  Start Flow At
+                  <select id="host-start-round" class="select">
+                    <option value="1" ${Number(h.startRound) !== 2 ? 'selected' : ''}>Round 1 Full Show (Arcade → Winners → Round 2)</option>
+                    <option value="2" ${Number(h.startRound) === 2 ? 'selected' : ''}>Direct Round 2: The Suryapur Mystery</option>
+                  </select>
+                </label>
+              </div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
                 <label class="field-label">
                   Mission Timing Mode
@@ -144,7 +191,7 @@ export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled, local 
                 <label class="field-label">
                   Auto-Advance Phases
                   <select id="host-auto" class="select">
-                    <option value="1" ${h.auto !== '0' ? 'selected' : ''}>ON (Auto-transition rounds)</option>
+                    <option value="1" ${h.auto !== '0' ? 'selected' : ''}>ON (Auto-transition steps)</option>
                     <option value="0" ${h.auto === '0' ? 'selected' : ''}>OFF (Manual pacing)</option>
                   </select>
                 </label>
@@ -164,6 +211,25 @@ export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled, local 
                   </select>
                 </label>
               </div>
+              ${casesList.length ? `
+                <div style="background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:12px">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                    <b style="font-size:12px;text-transform:uppercase;color:var(--indigo)">🕵️ Round 2 District Cases (${h.r2Cases.length} selected)</b>
+                    <small style="color:var(--ink-soft);font-weight:700">1–6 cases</small>
+                  </div>
+                  <div style="display:flex;flex-wrap:wrap;gap:6px">
+                    ${casesList.map((c) => {
+                      const on = h.r2Cases.includes(c.index);
+                      return `
+                        <label style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:99px;border:1.5px solid ${on ? 'var(--indigo)' : 'var(--line)'};background:${on ? '#EEF2FF' : '#FFF'};font-size:12px;font-weight:700;cursor:pointer">
+                          <input type="checkbox" data-r2-case-pick="${c.index}" ${on ? 'checked' : ''}>
+                          <span>${c.index + 1}. ${escapeHtml(c.title)}</span>
+                        </label>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              ` : ''}
               <button type="submit" class="btn btn-sun btn-lg" style="width:100%">🚀 Create Live Room →</button>
             </form>
           </section>
@@ -183,6 +249,40 @@ export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled, local 
             ${lanInfo?.lanIps?.length ? `<div style="background:#FFF;border:2px solid var(--line);border-radius:12px;padding:10px;font-size:12px"><b>LAN Venue Host URL:</b><br><code>http://${escapeHtml(lanInfo.lanIps[0])}:${lanInfo.port}/?view=host</code></div>` : ''}
           </aside>
         </div>
+
+        <section class="card" style="margin-top:18px">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+            <div>
+              <span style="font-size:11px;font-weight:800;color:var(--indigo);text-transform:uppercase;letter-spacing:.06em">Resume From Anywhere · No Restart Needed</span>
+              <h2 style="font-size:22px;margin:2px 0">Past Sessions &amp; Live Round 2 Launcher</h2>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="host-refresh-rooms">↻ Refresh Sessions</button>
+          </div>
+          ${h.pastRooms.length ? `
+            <div class="past-rooms-list">
+              ${h.pastRooms.map((rm) => {
+                const statusTxt = rm.round === 0
+                  ? 'Lobby'
+                  : rm.round === 1
+                    ? (rm.phase === 'podium' ? '🏆 R1 Winners Held' : `R1 · ${rm.phase}`)
+                    : `🕵️ R2 · ${rm.phase}`;
+                return `
+                  <div class="past-room-row">
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                      <span class="led-code-big num" style="font-size:20px;padding:3px 10px">${escapeHtml(rm.code)}</span>
+                      <span class="pill" style="font-size:12px;padding:4px 10px">${escapeHtml(statusTxt)}</span>
+                      <span style="font-size:13px;font-weight:700;color:var(--ink-soft)">${rm.playersCount} players · ${rm.uniqueStates} states${rm.topTeam ? ` · Top: <b style="color:var(--indigo)">${escapeHtml(rm.topTeam)}</b>` : ''}</span>
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap">
+                      <a class="btn btn-ghost btn-sm" href="/?view=host&room=${encodeURIComponent(rm.code)}">Resume Room →</a>
+                      ${rm.round <= 1 ? `<button type="button" class="btn btn-mint btn-sm" data-past-r2="${escapeHtml(rm.code)}">🕵️ Resume at Round 2 →</button>` : ''}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : `<p style="font-size:13px;color:var(--ink-soft);margin:0">${h.key ? 'No past rooms saved on this server yet.' : 'Enter Moderator Key & click Unlock to browse & resume past sessions.'}</p>`}
+        </section>
       ` : h.tab === 'zone' ? `
         <div class="console-grid">
           <section class="card pop-in">
@@ -203,6 +303,9 @@ export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled, local 
                 </select>
               </label>
               <button type="button" class="btn btn-sm btn-ghost" id="plan-save-as-btn" title="Save current lineup & timings as reusable Plan">💾 Save Plan</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="plan-export-btn" title="Export Session Plan as JSON">⬇ Export</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="plan-import-btn" title="Import Session Plan JSON">⬆ Import</button>
+              <input type="file" id="plan-import-file" accept=".json" hidden>
               <button type="button" class="btn btn-sm btn-coral" id="plan-delete-btn" ${h.plans.length <= 1 || h.activePlanId === '__custom__' ? 'disabled' : ''}>🗑</button>
             </div>
 
@@ -323,7 +426,9 @@ export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled, local 
                   </div>
                   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto">
                     <button type="button" class="btn btn-sm ${inPlanCount ? 'btn-mint' : 'btn-sun'}" data-lib-add="${escapeHtml(g.id)}">${inPlanCount ? `+ Add Again (${inPlanCount})` : '+ Add to Zone'}</button>
-                    <button type="button" class="btn btn-sm btn-ghost" data-lib-edit="${escapeHtml(g.id)}">✎ Edit Questions</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-lib-preview="${escapeHtml(g.id)}" title="Test-play this mini-game solo">▶ Test</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-lib-clone="${escapeHtml(g.id)}" title="Duplicate as custom template">📋 Clone</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-lib-edit="${escapeHtml(g.id)}">✎ Edit</button>
                     <button type="button" class="btn btn-sm btn-coral" data-lib-del="${escapeHtml(g.id)}" ${h.games.length <= 1 ? 'disabled' : ''}>🗑</button>
                   </div>
                 </article>
@@ -333,6 +438,7 @@ export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled, local 
         </section>
       `}
 
+      ${renderSoloPreviewModal(h.preview, content)}
       ${renderGameEditorModal(h.editing, { mechanics: h.mechanics, teams: content.teams })}
     </main>
   `;
@@ -349,11 +455,18 @@ export function renderHostRoom({ snap, content, timeLeft, connected, soundEnable
   const mobileUrl = `/?room=${encodeURIComponent(snap.code)}`;
   const roomPlaylist = snap.playlist || [];
 
+  const r2 = snap.round2 || {};
   const phaseLabel = cfg.round === 0
     ? `Live Lobby (${roomPlaylist.length} Games Queued)`
     : cfg.round === 1
       ? `${q.title} · Mission ${cfg.q_idx + 1}/${snap.totalQuestions} (${cfg.phase.toUpperCase()})`
-      : 'Round 2 · The Suryapur Mystery';
+      : cfg.round === 2
+        ? (cfg.phase === 'briefing'
+            ? `Round 2 Briefing (${r2.totalCases || 3} Cases Ready)`
+            : cfg.phase === 'finale'
+              ? 'Round 2 Grand National Finale!'
+              : `Case ${(r2.casePos ?? 0) + 1}/${r2.totalCases || 3} · ${r2.case?.title || 'Suryapur Mystery'} (${cfg.phase.toUpperCase()})`)
+        : 'Grand Championship Finale';
 
   return `
     ${topBar({ content, code: snap.code, connected, soundEnabled, rightSlot: `<a class="btn btn-ghost btn-sm" href="/?view=host">← Game Library</a><span class="pill" style="background:var(--ivory)">Moderator Desk</span>` })}
@@ -380,14 +493,39 @@ export function renderHostRoom({ snap, content, timeLeft, connected, soundEnable
           <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px">
             ${cfg.round === 0 ? `
               <button type="button" class="btn btn-sun" data-host-act="start">🚀 Launch Arcade Rush (3-2-1 Sync)</button>
+              <button type="button" class="btn btn-ghost" data-host-act="start_round2">🕵️ Start Directly at Round 2</button>
+            ` : cfg.round === 1 && cfg.phase === 'podium' ? `
+              <button type="button" class="btn btn-sun" id="host-launch-r2-btn" data-host-act="start_round2">🕵️ Start Round 2: The Suryapur Mystery →</button>
+              <button type="button" class="btn btn-ghost" data-host-act="back">← Back to Last Reveal</button>
             ` : `
               <button type="button" class="btn ${cfg.paused ? 'btn-mint' : 'btn-ghost'}" data-host-act="${cfg.paused ? 'resume' : 'pause'}">${cfg.paused ? '▶ Resume Timer' : '⏸ Pause Timer'}</button>
               <button type="button" class="btn btn-ghost" data-host-act="extend">+15s Extend</button>
-              ${cfg.phase === 'question' ? `<button type="button" class="btn btn-coral" data-host-act="reveal">👁 Reveal Now</button>` : ''}
-              <button type="button" class="btn" data-host-act="next">⏭ Next Step</button>
+              ${(cfg.phase === 'question' || cfg.phase === 'investigate') ? `<button type="button" class="btn btn-coral" data-host-act="reveal">👁 Reveal Now</button>` : ''}
+              <button type="button" class="btn" data-host-act="next">${cfg.round === 2 && cfg.phase === 'briefing' ? '🔍 Open Case 1' : cfg.round === 2 && cfg.phase === 'r2_reveal' && (r2.casePos ?? 0) + 1 >= (r2.totalCases || 1) ? '🏆 Open Finale Podium' : '⏭ Next Step'}</button>
               <button type="button" class="btn btn-ghost" data-host-act="back">← Back</button>
             `}
           </div>
+
+          ${cfg.round === 1 && cfg.phase === 'podium' ? `
+            <div style="background:linear-gradient(160deg, #FFF5D2 0%, #FFFFFF 80%);border:2.5px solid var(--marigold-dark);border-radius:16px;padding:14px;margin-bottom:16px">
+              <b style="font-size:16px;color:var(--marigold-dark)">🏆 Holding on Round 1 Winners</b>
+              <p style="font-size:13px;color:var(--ink-soft);margin:4px 0 8px">
+                Auditorium LED &amp; delegate phones are celebrating the Round 1 Winners Podium right now. When you're ready (now or later from Past Sessions), launch Round 2:
+              </p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="btn btn-sun btn-sm" id="host-r2-brief-btn" data-host-act="start_round2">🕵️ Open Round 2 Briefing →</button>
+              </div>
+            </div>
+          ` : ''}
+
+          ${cfg.round === 2 && r2.case ? `
+            <div style="background:#F4F7FF;border:2px solid var(--indigo);border-radius:16px;padding:14px;margin-bottom:16px">
+              <span style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--indigo)">Active District Case · Case ${(r2.casePos ?? 0) + 1} / ${r2.totalCases || 3}</span>
+              <h3 style="font-size:19px;margin:4px 0">${escapeHtml(r2.case.title)}</h3>
+              <p style="margin:0 0 6px;font-size:13px;color:var(--ink-soft)">${escapeHtml(r2.case.prompt)}</p>
+              <b style="font-size:12px;color:var(--mint-dark)">Field Clues Shared: ${r2.sharedCount || 0} / ${r2.case.cluesCount || 5}</b>
+            </div>
+          ` : ''}
 
           <div style="background:var(--ivory);border:2px solid var(--line);border-radius:16px;padding:14px;margin-bottom:16px;display:grid;gap:10px">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
@@ -504,9 +642,9 @@ export function renderHostRoom({ snap, content, timeLeft, connected, soundEnable
           <p style="font-size:12px;color:var(--ink-soft);word-break:break-all;margin:0 0 14px">${escapeHtml(joinUrl)}</p>
 
           <div style="display:grid;gap:10px">
-            <a class="btn btn-sun" target="_blank" rel="noopener" href="${ledUrl}">📺 Open Auditorium LED ↗</a>
-            <a class="btn btn-mint" target="_blank" rel="noopener" href="${analyticsUrl}">📊 Open Live Analytics ↗</a>
-            <a class="btn btn-ghost" target="_blank" rel="noopener" href="${mobileUrl}">📱 Open Mobile Player ↗</a>
+            <a class="btn btn-sun" target="_blank" rel="noopener" href="/led/${encodeURIComponent(snap.code)}">📺 Auditorium LED (/led/${escapeHtml(snap.code)}) ↗</a>
+            <a class="btn btn-mint" target="_blank" rel="noopener" href="/stats/${encodeURIComponent(snap.code)}">📊 Analytics (/stats/${escapeHtml(snap.code)}) ↗</a>
+            <a class="btn btn-ghost" target="_blank" rel="noopener" href="/play/${encodeURIComponent(snap.code)}">📱 Player Join (/play/${escapeHtml(snap.code)}) ↗</a>
           </div>
 
           ${lanInfo?.lanIps?.length ? `<p style="font-size:12px;color:var(--ink-soft);margin-top:12px">LAN Wi-Fi URL: <code>http://${escapeHtml(lanInfo.lanIps[0])}:${lanInfo.port}/?room=${escapeHtml(snap.code)}</code></p>` : ''}
@@ -529,6 +667,21 @@ export function bindHost(root, ctx) {
     return val;
   };
 
+  const loadPastRooms = async () => {
+    const k = getKey();
+    if (!k) return;
+    try {
+      const res = await fetch('/api/host/rooms', { headers: { 'X-Host': k } });
+      if (!res.ok) return;
+      const data = await res.json();
+      h.pastRooms = data.rooms || [];
+      h.pastRoomsLoaded = true;
+      ctx.rerender();
+    } catch {
+      /* optional past rooms fetch */
+    }
+  };
+
   const syncLibraryFromServer = async (silent = false) => {
     const k = getKey();
     if (!k || h.loading) return;
@@ -545,6 +698,7 @@ export function bindHost(root, ctx) {
         h.playlist = resolvePlanToPlaylist(h.activePlanId, h.plans, h.games);
       }
       ctx.rerender();
+      loadPastRooms();
     } catch (err) {
       if (!silent) toast(err.message);
     } finally {
@@ -552,14 +706,17 @@ export function bindHost(root, ctx) {
     }
   };
 
-  if (h.key && !h.loaded && !h.loading && !ctx.snap) {
+  if (h.key && !h.loaded && !h.loading && !h.syncAttempted && !ctx.snap) {
+    h.syncAttempted = true;
     syncLibraryFromServer(true);
-  } else if (ctx.hostKey && !h.loaded && !h.loading && ctx.snap) {
+  } else if (ctx.hostKey && !h.loaded && !h.loading && !h.syncAttempted && ctx.snap) {
+    h.syncAttempted = true;
     syncLibraryFromServer(true);
   }
 
   root.querySelector('#host-key-input')?.addEventListener('input', (ev) => {
     h.key = ev.target.value.trim();
+    h.syncAttempted = false;
   });
   root.querySelector('#host-dur')?.addEventListener('change', (ev) => { h.dur = ev.target.value; });
   root.querySelector('#host-auto')?.addEventListener('change', (ev) => { h.auto = ev.target.value; });
@@ -685,7 +842,78 @@ export function bindHost(root, ctx) {
     }
   });
 
-  // Game Library filters, search, add, edit, create, delete, reset
+  root.querySelector('#plan-export-btn')?.addEventListener('click', () => {
+    const payload = {
+      name: h.planName || 'VSK Custom Plan',
+      items: h.playlist.map((g) => ({ gameId: g.id, duration: Number(g.duration || 35), game: g })),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `vsk-plan-${Date.now()}.json`;
+    a.click();
+    toast('Exported Session Plan JSON!');
+  });
+
+  root.querySelector('#plan-import-btn')?.addEventListener('click', () => {
+    root.querySelector('#plan-import-file')?.click();
+  });
+
+  root.querySelector('#plan-import-file')?.addEventListener('change', async (ev) => {
+    const file = ev.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const imported = (parsed.items || []).map((it) => {
+        if (it.game) return { ...it.game, duration: Number(it.duration || it.game.duration || 35) };
+        const base = h.games.find((g) => g.id === it.gameId);
+        return base ? { ...JSON.parse(JSON.stringify(base)), duration: Number(it.duration || base.duration || 35) } : null;
+      }).filter(Boolean);
+      if (!imported.length) throw new Error('No matching games in imported plan.');
+      h.playlist = imported;
+      h.activePlanId = '__custom__';
+      h.planName = parsed.name || 'Imported Plan';
+      toast(`Imported "${h.planName}" (${imported.length} games)!`);
+      ctx.rerender();
+    } catch (err) {
+      toast(`Import failed: ${err.message}`);
+    }
+  });
+
+  root.querySelector('#host-start-round')?.addEventListener('change', (ev) => {
+    h.startRound = Number(ev.target.value || 1);
+  });
+
+  root.querySelectorAll('[data-r2-case-pick]').forEach((cb) => {
+    cb.addEventListener('change', () => {
+      const picked = [...root.querySelectorAll('[data-r2-case-pick]:checked')].map((el) => Number(el.dataset.r2CasePick));
+      h.r2Cases = picked.length ? picked.slice(0, 6) : [0];
+      ctx.rerender();
+    });
+  });
+
+  root.querySelector('#host-refresh-rooms')?.addEventListener('click', () => loadPastRooms());
+  root.querySelectorAll('[data-past-r2]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const code = btn.dataset.pastR2;
+      const k = getKey();
+      if (!k) { toast('Enter your Moderator Key first.'); return; }
+      try {
+        const res = await fetch(`/api/${encodeURIComponent(code)}/host`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Host': k },
+          body: JSON.stringify({ act: 'start_round2', r2Cases: h.r2Cases }),
+        });
+        if (!res.ok) throw new Error(await res.text());
+        sessionStorage.setItem('vsk-host-key', k);
+        location.href = `/?view=host&room=${encodeURIComponent(code)}`;
+      } catch (err) {
+        toast(err.message);
+      }
+    });
+  });
+
+  // Game Library filters, search, add, preview, clone, edit, create, delete, reset
   root.querySelectorAll('[data-lib-filter]').forEach((b) => {
     b.addEventListener('click', () => { h.filter = b.dataset.libFilter; ctx.rerender(); });
   });
@@ -705,6 +933,35 @@ export function bindHost(root, ctx) {
       h.playlist.push(JSON.parse(JSON.stringify(g)));
       h.activePlanId = '__custom__';
       toast(`Added "${g.title}" to Session Plan!`);
+      ctx.rerender();
+    });
+  });
+  root.querySelectorAll('[data-lib-preview]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const g = h.games.find((x) => x.id === b.dataset.libPreview);
+      if (!g) return;
+      const copy = JSON.parse(JSON.stringify(g));
+      copy.index = 0;
+      h.preview = {
+        game: copy,
+        mg: initMiniGameState(copy),
+        submitted: null,
+      };
+      ctx.rerender();
+    });
+  });
+  root.querySelectorAll('[data-lib-clone]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const g = h.games.find((x) => x.id === b.dataset.libClone);
+      if (!g) return;
+      const clone = JSON.parse(JSON.stringify(g));
+      clone.id = `custom-${Date.now().toString(36)}`;
+      clone.title = `${g.title} (Copy)`;
+      h.editing = {
+        game: clone,
+        isNew: true,
+        targetContext: 'library',
+      };
       ctx.rerender();
     });
   });
@@ -762,6 +1019,39 @@ export function bindHost(root, ctx) {
   };
   root.querySelector('#lib-new-game')?.addEventListener('click', openNewGame);
   root.querySelector('#host-create-inline-game')?.addEventListener('click', openNewGame);
+
+  // Bind Solo Test Play Preview Modal
+  if (h.preview?.cleanup) {
+    h.preview.cleanup();
+    h.preview.cleanup = null;
+  }
+  if (h.preview) {
+    const closePrev = () => {
+      h.preview?.cleanup?.();
+      h.preview = null;
+      ctx.rerender();
+    };
+    root.querySelector('#solo-preview-close')?.addEventListener('click', closePrev);
+    root.querySelector('#solo-preview-retry')?.addEventListener('click', () => {
+      const g = h.preview.game;
+      h.preview = { game: g, mg: initMiniGameState(g), submitted: null };
+      ctx.rerender();
+    });
+    const stage = root.querySelector('#solo-preview-stage');
+    if (stage && !h.preview.submitted) {
+      const g = h.preview.game;
+      const soloCtx = {
+        rerender: () => ctx.rerender(),
+        sendProgress: () => {},
+        submitMission: async (_qIdx, _payload, mistakes = 0) => {
+          h.preview.submitted = { mistakes };
+          ctx.rerender();
+        },
+      };
+      const teamMeta = ctx.content?.teams?.[g.teamIndex || 0];
+      h.preview.cleanup = bindInteractiveMission(stage, g, h.preview.mg, soloCtx, teamMeta);
+    }
+  }
 
   // Bind Game Editor Modal
   if (h.editing) {
@@ -879,12 +1169,15 @@ export function bindHost(root, ctx) {
       const autoAdvance = root.querySelector('#host-auto').value === '1';
       const teamMode = root.querySelector('#host-team-mode')?.value || 'mixed';
       const revealThreshold = Number(root.querySelector('#host-threshold')?.value ?? 100);
+      const startRound = Number(root.querySelector('#host-start-round')?.value || h.startRound || 1);
       await ctx.createRoom({
         hostKey: k,
         qDuration,
         autoAdvance,
         teamMode,
         revealThreshold,
+        startRound,
+        r2Cases: h.r2Cases,
         planId: h.activePlanId !== '__custom__' ? h.activePlanId : undefined,
         questions: h.playlist,
       });

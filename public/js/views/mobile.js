@@ -2,6 +2,7 @@ import { spriteAnim, mascotImg, countdownOverlay, raceTrack } from '../component
 import { boom, escapeHtml, vibrate } from '../fx.js';
 import { sfx } from '../audio.js';
 import { renderArcadeBody, bindArcadeGame } from '../arcade_engines.js';
+import { i18n } from '../i18n.js';
 
 /**
  * 1. Participant Mobile Game View (`view=play`).
@@ -119,7 +120,7 @@ export function initMiniGameState(q) {
   return { qIdx: q.index };
 }
 
-function renderMiniGameBody(q, mg, snap, timeLeft) {
+export function renderMiniGameBody(q, mg, snap, timeLeft) {
   const totalDur = Math.max(1, snap.config.q_duration);
   const pct = Math.max(0, Math.min(100, (timeLeft / totalDur) * 100));
   const urgent = timeLeft <= 5;
@@ -305,6 +306,7 @@ export function renderMobile({ snap, content, local, timeLeft, connected, soundE
           </div>
           <div class="m-hud-right">
             <span class="dot-live ${connected ? '' : 'off'}"></span>
+            <button type="button" class="btn btn-ghost btn-sm" style="min-height:34px;padding:4px 8px;font-size:12px" data-action="toggle-lang">${i18n.label()}</button>
             <button type="button" class="btn btn-ghost btn-sm" data-action="toggle-sound">${soundEnabled ? '🔊' : '🔇'}</button>
           </div>
         </div>
@@ -313,13 +315,14 @@ export function renderMobile({ snap, content, local, timeLeft, connected, soundE
           <div style="border-radius:16px;overflow:hidden;margin-bottom:14px;border:2px solid var(--line)">
             <img src="/assets/env/arrival_plaza.webp" alt="Arrival Plaza" style="aspect-ratio:2.1;width:100%;object-fit:cover">
           </div>
-          <span style="font-size:12px;font-weight:800;color:var(--indigo);text-transform:uppercase;letter-spacing:.08em">Hello, India! · ${snap.stats.totalPlayers} Connected</span>
-          <h1 style="font-size:28px;margin:4px 0 8px">Join Your Squad</h1>
-          <p style="color:var(--ink-soft);margin:0 0 16px;font-size:15px">Select your State/UT. We’ll balance you into one of six mixed mascot-led teams across India.</p>
+          <span style="font-size:12px;font-weight:800;color:var(--indigo);text-transform:uppercase;letter-spacing:.08em">${escapeHtml(i18n.t('helloIndia'))} · ${snap.stats.totalPlayers} ${escapeHtml(i18n.t('live'))}</span>
+          <h1 style="font-size:28px;margin:4px 0 8px">${escapeHtml(i18n.t('joinSquadTitle'))}</h1>
+          <p style="color:var(--ink-soft);margin:0 0 14px;font-size:15px">${escapeHtml(i18n.t('joinSquadSub'))}</p>
 
           <form id="player-join-form">
             <label class="field-label">
-              State / Union Territory *
+              ${escapeHtml(i18n.t('stateUtLabel'))}
+              <input id="join-state-filter" class="input state-filter-box" type="search" placeholder="${escapeHtml(i18n.t('searchState'))}" autocomplete="off">
               <select id="join-state" class="select" required>
                 <option value="">Choose your State / UT</option>
                 ${content.states.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('')}
@@ -335,7 +338,7 @@ export function renderMobile({ snap, content, local, timeLeft, connected, soundE
               Display Name / Callsign (optional)
               <input id="join-name" class="input" maxlength="28" placeholder="e.g. Asha · DIET Mentor">
             </label>
-            <button type="submit" class="btn btn-sun btn-lg">Enter Arrival Plaza →</button>
+            <button type="submit" class="btn btn-sun btn-lg">${escapeHtml(i18n.t('enterPlaza'))}</button>
           </form>
         </section>
       </main>
@@ -347,7 +350,7 @@ export function renderMobile({ snap, content, local, timeLeft, connected, soundE
     <div class="m-hud">
       <div class="m-hud-team">
         <div class="m-hud-avatar" style="background:${team.soft}">
-          <img src="${team.idle}" alt="${escapeHtml(team.mascot)}" style="width:100%;height:100%;object-fit:contain">
+          <img id="m-hud-mascot" src="${team.idle}" alt="${escapeHtml(team.mascot)}" style="width:100%;height:100%;object-fit:contain">
         </div>
         <div class="m-hud-meta">
           <b>${escapeHtml(team.name)}</b>
@@ -357,6 +360,7 @@ export function renderMobile({ snap, content, local, timeLeft, connected, soundE
       <div class="m-hud-right">
         <div class="score-badge num">${me.totalScore.toLocaleString()} pts</div>
         <span class="dot-live ${connected ? '' : 'off'}" title="${connected ? 'Connected live' : 'Reconnecting'}"></span>
+        <button type="button" class="btn btn-ghost btn-sm" style="min-height:34px;padding:4px 8px;font-size:11px" data-action="toggle-lang">${i18n.label()}</button>
         <button type="button" class="btn btn-ghost btn-sm" style="min-height:34px;padding:4px 9px" data-action="toggle-sound">${soundEnabled ? '🔊' : '🔇'}</button>
       </div>
     </div>
@@ -481,31 +485,168 @@ export function renderMobile({ snap, content, local, timeLeft, connected, soundE
     const myStanding = snap.leaderboard.find((x) => x.teamIndex === me.teamIndex);
     bodyHtml = `
       <section class="squad-banner pop-in" style="background:linear-gradient(160deg, #FFF5D2 0%, #FFFFFF 80%);border-color:var(--marigold-dark);box-shadow:0 7px 0 var(--marigold-dark)">
-        <span style="font-size:12px;font-weight:800;text-transform:uppercase;color:var(--marigold-dark)">Arcade Rush Complete!</span>
+        <span style="font-size:12px;font-weight:800;text-transform:uppercase;color:var(--marigold-dark)">${escapeHtml(i18n.t('r1WinnersTitle'))}</span>
         <div style="display:flex;justify-content:center;margin:8px 0">${mascotImg(team, 'celebrate', 108, 'mascot-bob')}</div>
         <h2>${escapeHtml(team.name)} finished #${myStanding?.rank || '–'}!</h2>
         <p style="font-weight:700;color:var(--ink-soft);margin:6px 0 0">Your contribution: <b style="color:var(--indigo)">${me.totalScore.toLocaleString()} pts</b> across ${me.answeredCount} missions</p>
-        ${cfg.auto_advance ? `<div class="pill-state">Advancing to Round 2 in <span class="num">${Math.max(1, Math.ceil(timeLeft))}s</span>…</div>` : ''}
+        <div class="pill-state">🕵️ ${escapeHtml(i18n.t('r1HoldingSub'))}</div>
       </section>
       ${raceTrack(content.teams, snap.leaderboard, { compact: true, highlightTeam: me.teamIndex })}
+      <section class="card" style="padding:14px">
+        <b style="font-size:13px;display:block;margin-bottom:8px">Send Victory Cheers to Auditorium Stage 🎉</b>
+        <div class="sticker-grid">
+          ${content.stickers.slice(0, 4).map((s) => `
+            <button type="button" class="sticker-btn" data-action="sticker" data-id="${s.id}">
+              <img src="${s.img}" alt="${escapeHtml(s.label)}">
+              <span>${escapeHtml(s.label)}</span>
+            </button>
+          `).join('')}
+        </div>
+      </section>
     `;
-  } else {
+  } else if (cfg.round === 2 && cfg.phase === 'briefing') {
     const sp = content.suryapurPreview;
+    const r2 = snap.round2 || {};
     bodyHtml = `
       <section class="card pop-in" style="padding:18px;border-color:var(--indigo)">
         <div style="border-radius:16px;overflow:hidden;border:2px solid var(--line);margin-bottom:14px">
           <img src="/assets/env/suryapur_mystery.webp" alt="Suryapur District" style="aspect-ratio:1.9;width:100%;object-fit:cover">
         </div>
-        <span style="font-size:12px;font-weight:800;color:var(--terracotta-dark);text-transform:uppercase;letter-spacing:.08em">Round 2 Unlocked</span>
+        <span style="font-size:12px;font-weight:800;color:var(--terracotta-dark);text-transform:uppercase;letter-spacing:.08em">Round 2 · ${r2.totalCases || 3} District Cases</span>
         <h2 style="font-size:26px;margin:4px 0 6px">${escapeHtml(sp.title)}</h2>
         <p style="font-weight:700;color:var(--indigo);margin:0 0 8px">${escapeHtml(sp.headline)}</p>
-        <p style="color:var(--ink-soft);font-size:14px;margin:0 0 14px">${escapeHtml(sp.summary)}</p>
+        <p style="color:var(--ink-soft);font-size:14px;margin:0 0 14px">Each squadmate holds <b>1 Secret Field Clue</b>. Share yours onto the Squad Evidence Board before choosing the District Root Cause!</p>
         <div style="display:flex;align-items:center;gap:12px;padding:12px;background:${team.soft};border-radius:16px;border:2px solid ${team.dark}">
           ${spriteAnim(team, 58)}
           <div>
             <b>${escapeHtml(team.name)} Investigation Circle Ready</b>
-            <div style="font-size:13px;color:var(--ink-soft)">Wait for the Moderator to open Clue Cards on stage.</div>
+            <div style="font-size:13px;color:var(--ink-soft)">Wait for the Moderator to open Case 1 on stage.</div>
           </div>
+        </div>
+      </section>
+    `;
+  } else if (cfg.round === 2 && cfg.phase === 'investigate') {
+    const r2 = snap.round2 || {};
+    const c = r2.case;
+    const totalDur = Math.max(1, cfg.q_duration || c?.duration || 75);
+    const pct = Math.max(0, Math.min(100, (timeLeft / totalDur) * 100));
+    const urgent = timeLeft <= 10;
+    const locked = me.currentAnswer;
+    const shared = r2.sharedClues || [];
+    const myShared = shared.some((sc) => sc.clue_idx === r2.myClueIdx);
+
+    if (!c) {
+      bodyHtml = `<section class="card"><h2>Loading Case…</h2></section>`;
+    } else if (cfg.paused) {
+      bodyHtml = `
+        <section class="card" style="text-align:center;background:var(--ivory)">
+          ${mascotImg(team, 'think', 90)}
+          <h2 style="font-size:26px;margin:8px 0">Investigation Paused</h2>
+          <p style="color:var(--ink-soft)">Hold tight — the Moderator paused the timer briefly.</p>
+        </section>
+      `;
+    } else {
+      bodyHtml = `
+        <section class="card pop-in" style="padding:16px">
+          <div class="mg-header">
+            <div>
+              <small>Case ${r2.casePos + 1} / ${r2.totalCases} · ${escapeHtml(c.topic)}</small>
+              <h3>${escapeHtml(c.title)}</h3>
+            </div>
+            <div style="text-align:right">
+              <div class="rush-timer-num num ${urgent ? 'urgent' : ''}">${Math.ceil(timeLeft)}s</div>
+            </div>
+          </div>
+          <div class="rush-timer-bar" style="margin-bottom:12px"><div class="rush-timer-fill ${urgent ? 'urgent' : ''}" style="width:${pct}%"></div></div>
+          <p style="margin:0 0 12px;font-size:14px;font-weight:700;color:var(--ink);line-height:1.45">${escapeHtml(c.prompt)}</p>
+
+          <div class="r2-clue-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
+              <span style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--indigo)">🔍 Your Secret Field Clue (#${(r2.myClueIdx ?? 0) + 1})</span>
+              <span class="num" style="font-size:11px;font-weight:800;color:var(--ink-mut)">${shared.length}/${c.cluesCount} shared</span>
+            </div>
+            <p style="margin:0 0 10px;font-size:13px;font-weight:600;color:var(--ink)">${escapeHtml(r2.myClueText || '')}</p>
+            <button type="button" class="btn ${myShared ? 'btn-mint' : 'btn-primary'} btn-sm" id="r2-share-clue-btn" data-my-clue="${r2.myClueIdx ?? 0}" data-shared="${myShared ? '1' : '0'}" ${shared.length >= c.cluesCount && myShared ? 'disabled' : ''}>
+              ${myShared ? (shared.length >= c.cluesCount ? '✓ All Field Clues Uncovered' : '🔓 Unlock Extra Squad Clue') : '📢 Share My Clue to Squad'}
+            </button>
+          </div>
+
+          <div class="r2-board">
+            <b style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-soft)">Squad Evidence Board (${shared.length}/${c.cluesCount})</b>
+            ${shared.length ? shared.map((sc) => `
+              <div class="r2-clue-item">
+                <b>Clue #${sc.clue_idx + 1} · ${escapeHtml(sc.name)} (${escapeHtml(sc.state)})</b>
+                <span>${escapeHtml(sc.text)}</span>
+              </div>
+            `).join('') : `<p style="font-size:12px;color:var(--ink-mut);margin:6px 0 0">Tap "Share My Clue" so teammates see what your district found!</p>`}
+          </div>
+
+          ${locked ? `
+            <div style="margin-top:12px;padding:14px;border-radius:16px;background:linear-gradient(180deg, #E8FBF4 0%, #FFFFFF 75%);border:2.5px solid var(--mint-dark);text-align:center">
+              <span style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--mint-dark)">✓ Diagnosis Locked!</span>
+              <div style="font-weight:800;font-size:14px;margin:4px 0;color:var(--ink)">${escapeHtml(c.options[locked.choice] || '')}</div>
+              <small style="color:var(--ink-soft);font-weight:700">Room: ${snap.stats.submittedCurrent}/${snap.stats.totalPlayers} diagnosed</small>
+            </div>
+          ` : `
+            <div style="margin-top:12px">
+              <b style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-soft);display:block;margin-bottom:8px">Choose Root Cause (Lock Diagnosis):</b>
+              <div class="r2-options">
+                ${c.options.map((opt, idx) => `
+                  <button type="button" class="r2-option-btn" data-r2-choice="${idx}">
+                    <i>${['A', 'B', 'C'][idx]}</i>
+                    <span>${escapeHtml(opt)}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          `}
+        </section>
+      `;
+    }
+  } else if (cfg.round === 2 && cfg.phase === 'r2_reveal') {
+    const r2 = snap.round2 || {};
+    const c = r2.case;
+    const ans = me.currentAnswer;
+    const badge = ans ? (ans.correct ? '🕵️ CASE CRACKED!' : '🔍 ALMOST THERE!') : '⏱ TIME EXPIRED';
+    bodyHtml = `
+      <section class="card pop-in" style="border-color:${team.dark};background:linear-gradient(180deg, ${team.soft} 0%, #FFFFFF 45%)">
+        <div style="display:flex;align-items:center;gap:14px">
+          ${mascotImg(team, ans?.correct ? 'celebrate' : 'happy', 78)}
+          <div>
+            <span style="font-size:12px;font-weight:800;text-transform:uppercase;color:${team.dark}">${badge}</span>
+            <h2 style="font-size:28px">${ans ? `+${ans.totalPts} pts` : '0 pts'}</h2>
+            <small style="font-weight:700;color:var(--ink-soft)">Verified Answer: Option ${['A', 'B', 'C'][c?.correct ?? 0]}</small>
+          </div>
+        </div>
+        ${c ? `
+          <div style="margin:12px 0 0;padding:12px;border-radius:16px;background:#E8FBF4;border:2px solid var(--mint-dark);font-size:13px;font-weight:700;color:var(--ink)">
+            ✓ ${escapeHtml(c.options[c.correct] || '')}
+          </div>
+          <div style="margin:8px 0 0;padding:12px;border-radius:16px;background:#F4F7FF;border:2px solid var(--line);font-size:13px;font-weight:600;color:var(--ink)">
+            ${escapeHtml(c.insight || '')}
+          </div>
+        ` : ''}
+      </section>
+      ${raceTrack(content.teams, snap.leaderboard, { compact: true, highlightTeam: me.teamIndex })}
+    `;
+  } else {
+    const myStanding = snap.leaderboard.find((x) => x.teamIndex === me.teamIndex);
+    bodyHtml = `
+      <section class="squad-banner pop-in" style="background:linear-gradient(160deg, #FFF5D2 0%, #FFFFFF 80%);border-color:var(--marigold-dark);box-shadow:0 7px 0 var(--marigold-dark)">
+        <span style="font-size:12px;font-weight:800;text-transform:uppercase;color:var(--marigold-dark)">🏆 National Intelligence Finale</span>
+        <div style="display:flex;justify-content:center;margin:8px 0">${mascotImg(team, 'celebrate', 112, 'mascot-bob')}</div>
+        <h2>${escapeHtml(team.name)} · #${myStanding?.rank || '–'} in India!</h2>
+        <p style="font-weight:700;color:var(--ink-soft);margin:6px 0 0">Your Total Score: <b style="color:var(--indigo)">${me.totalScore.toLocaleString()} pts</b></p>
+      </section>
+      ${raceTrack(content.teams, snap.leaderboard, { compact: true, highlightTeam: me.teamIndex })}
+      <section class="card" style="padding:14px">
+        <div class="sticker-grid">
+          ${content.stickers.slice(0, 4).map((s) => `
+            <button type="button" class="sticker-btn" data-action="sticker" data-id="${s.id}">
+              <img src="${s.img}" alt="${escapeHtml(s.label)}">
+              <span>${escapeHtml(s.label)}</span>
+            </button>
+          `).join('')}
         </div>
       </section>
     `;
@@ -524,32 +665,32 @@ function pointInPoly(x, y, poly) {
   return hit;
 }
 
-export function bindMobile(root, ctx) {
-  const joinForm = root.querySelector('#player-join-form');
-  if (joinForm) {
-    joinForm.addEventListener('submit', async (ev) => {
-      ev.preventDefault();
-      const state = root.querySelector('#join-state').value;
-      const role = root.querySelector('#join-role').value;
-      const name = root.querySelector('#join-name').value.trim();
-      await ctx.join({ state, role, name });
-    });
-    return;
+let _moodTimer = null;
+function setHudMood(root, teamMeta, mood = 'idle') {
+  const img = root?.querySelector('#m-hud-mascot') || document.querySelector('#m-hud-mascot');
+  if (!img || !teamMeta) return;
+  const src = teamMeta[mood] || teamMeta.idle;
+  if (src) img.src = src;
+  clearTimeout(_moodTimer);
+  if (mood !== 'idle' && teamMeta.idle) {
+    _moodTimer = setTimeout(() => {
+      const cur = document.querySelector('#m-hud-mascot');
+      if (cur && teamMeta.idle) cur.src = teamMeta.idle;
+    }, 900);
   }
+}
 
-  ctx.local.cleanupArcade?.();
-  ctx.local.cleanupArcade = null;
-
-  const snap = ctx.snap;
-  if (!snap || snap.config.round !== 1 || snap.config.phase !== 'question' || snap.me?.currentAnswer) return;
-  const q = snap.question;
-  const mg = ctx.local.mg;
-  if (!mg) return;
+export function bindInteractiveMission(root, q, mg, ctx, teamMeta) {
+  const withMood = {
+    ...ctx,
+    onMood: (mood) => {
+      ctx.onMood?.(mood);
+      setHudMood(root, teamMeta, mood);
+    },
+  };
 
   if (q.type === 'catcher' || q.type === 'runner' || q.type === 'whack') {
-    const teamMeta = ctx.content?.teams?.[snap.me.teamIndex];
-    ctx.local.cleanupArcade = bindArcadeGame(root, q, mg, ctx, teamMeta);
-    return;
+    return bindArcadeGame(root, q, mg, withMood, teamMeta);
   }
 
   // ---- 1. Sort2 / Sort3 Card Deck Drag + Tap ----
@@ -565,6 +706,7 @@ export function bindMobile(root, ctx) {
         mg.feedbackKind = 'bad';
         vibrate([12, 20, 12]);
         sfx.playTick(true);
+        withMood.onMood('think');
         const fb = root.querySelector('#mg-fb');
         const mk = root.querySelector('#mg-mistakes');
         if (fb) { fb.textContent = mg.feedback; fb.className = 'mg-feedback bad'; }
@@ -578,11 +720,13 @@ export function bindMobile(root, ctx) {
       mg.feedbackKind = 'ok';
       vibrate(18);
       sfx.playLock();
+      withMood.onMood('happy');
       boom(clientX, clientY, 20);
       ctx.sendProgress(mg.cursor, q.items.length);
 
       if (mg.cursor >= q.items.length) {
         mg.submitting = true;
+        withMood.onMood('celebrate');
         const payload = q.items.map((_, i) => mg.answersMap[i]);
         ctx.rerender();
         await ctx.submitMission(q.index, payload, mg.mistakes);
@@ -638,14 +782,15 @@ export function bindMobile(root, ctx) {
         }
       };
     }
+    return null;
   }
 
   // ---- 2. Spot the Gap Canvas Lasso ----
-  else if (q.type === 'lasso' && q.map) {
+  if (q.type === 'lasso' && q.map) {
     const cv = root.querySelector('#gap-canvas');
     const clearBtn = root.querySelector('#lasso-clear');
     const lockBtn = root.querySelector('#lasso-lock');
-    if (!cv) return;
+    if (!cv) return null;
     const ctx2d = cv.getContext('2d');
     const W = q.map.width;
     const H = q.map.height;
@@ -717,6 +862,7 @@ export function bindMobile(root, ctx) {
       if (d > 140) {
         mg.feedback = 'Close the loop near where you started!';
         mg.feedbackKind = 'bad';
+        withMood.onMood('think');
         const fb = root.querySelector('#mg-fb');
         if (fb) { fb.textContent = mg.feedback; fb.className = 'mg-feedback bad'; }
         drawMap();
@@ -735,6 +881,7 @@ export function bindMobile(root, ctx) {
       const targetReq = Math.max(2, Math.ceil((q.clusterCount || 8) * 0.7));
       mg.feedback = `Looped ${lows} flagged & ${healthy} healthy schools. Tap Lock Cluster!`;
       mg.feedbackKind = lows >= targetReq ? 'ok' : '';
+      if (lows >= targetReq) withMood.onMood('happy');
       const fb = root.querySelector('#mg-fb');
       if (fb) { fb.textContent = mg.feedback; fb.className = `mg-feedback ${mg.feedbackKind}`; }
       if (lockBtn) lockBtn.disabled = false;
@@ -754,12 +901,13 @@ export function bindMobile(root, ctx) {
     }
 
     if (lockBtn) {
-      lockBtn.onclick = async (ev) => {
+      lockBtn.onclick = async () => {
         if (!mg.closed || mg.submitting) return;
         mg.submitting = true;
         lockBtn.disabled = true;
         try {
           const r = lockBtn.getBoundingClientRect();
+          withMood.onMood('celebrate');
           await ctx.submitMission(q.index, { poly: mg.path }, mg.mistakes);
           boom(r.left + r.width / 2, r.top + r.height / 2, 26);
         } catch (err) {
@@ -767,6 +915,7 @@ export function bindMobile(root, ctx) {
           mg.mistakes++;
           mg.feedback = err.message;
           mg.feedbackKind = 'bad';
+          withMood.onMood('think');
           lockBtn.disabled = false;
           const fb = root.querySelector('#mg-fb');
           if (fb) { fb.textContent = mg.feedback; fb.className = 'mg-feedback bad'; }
@@ -775,10 +924,11 @@ export function bindMobile(root, ctx) {
     }
 
     drawMap();
+    return null;
   }
 
-  // ---- 3. Wire the 6A Hub (Live SVG Rubber-Band Drag + Tap) ----
-  else if (q.type === 'wire') {
+  // ---- 3. Wire the 6A Hub ----
+  if (q.type === 'wire') {
     const board = root.querySelector('#wire-board');
     const svg = root.querySelector('#wire-svg');
 
@@ -818,6 +968,7 @@ export function bindMobile(root, ctx) {
         mg.feedbackKind = 'bad';
         vibrate([12, 20, 12]);
         sfx.playTick(true);
+        withMood.onMood('think');
         ctx.rerender();
         return;
       }
@@ -827,12 +978,14 @@ export function bindMobile(root, ctx) {
       mg.feedbackKind = 'ok';
       vibrate(18);
       sfx.playLock();
+      withMood.onMood('happy');
       boom(cx, cy, 20);
       const done = Object.keys(mg.matched).length;
       ctx.sendProgress(done, q.nodes.length);
 
       if (done >= q.nodes.length) {
         mg.submitting = true;
+        withMood.onMood('celebrate');
         ctx.rerender();
         await ctx.submitMission(q.index, q.nodes.map((_, i) => i), mg.mistakes);
       } else {
@@ -892,10 +1045,11 @@ export function bindMobile(root, ctx) {
     });
 
     requestAnimationFrame(() => drawWires());
+    return null;
   }
 
   // ---- 4. Data Pipeline Sequence Drag + Tap ----
-  else if (q.type === 'order') {
+  if (q.type === 'order') {
     const placeTile = async (tileId, slotIdx, cx, cy) => {
       if (mg.submitting || mg.placed[slotIdx] !== null) return false;
       if (tileId !== slotIdx) {
@@ -904,6 +1058,7 @@ export function bindMobile(root, ctx) {
         mg.feedbackKind = 'bad';
         vibrate([12, 20, 12]);
         sfx.playTick(true);
+        withMood.onMood('think');
         const fb = root.querySelector('#mg-fb');
         const mk = root.querySelector('#mg-mistakes');
         if (fb) { fb.textContent = mg.feedback; fb.className = 'mg-feedback bad'; }
@@ -916,12 +1071,14 @@ export function bindMobile(root, ctx) {
       mg.feedbackKind = 'ok';
       vibrate(18);
       sfx.playLock();
+      withMood.onMood('happy');
       boom(cx, cy, 18);
       const done = mg.placed.filter((x) => x !== null).length;
       ctx.sendProgress(done, q.steps.length);
 
       if (done >= q.steps.length) {
         mg.submitting = true;
+        withMood.onMood('celebrate');
         ctx.rerender();
         await ctx.submitMission(q.index, q.steps.map((_, i) => i), mg.mistakes);
       } else {
@@ -981,5 +1138,73 @@ export function bindMobile(root, ctx) {
         }
       };
     });
+    return null;
   }
+  return null;
+}
+
+export function bindMobile(root, ctx) {
+  const joinForm = root.querySelector('#player-join-form');
+  if (joinForm) {
+    const filterInput = root.querySelector('#join-state-filter');
+    const stateSelect = root.querySelector('#join-state');
+    if (filterInput && stateSelect && ctx.content?.states) {
+      filterInput.addEventListener('input', () => {
+        const needle = filterInput.value.trim().toLowerCase();
+        const prev = stateSelect.value;
+        const matches = ctx.content.states.filter((s) => !needle || s.toLowerCase().includes(needle));
+        stateSelect.innerHTML = `<option value="">Choose your State / UT</option>${matches.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('')}`;
+        if (matches.length === 1) stateSelect.value = matches[0];
+        else if (matches.includes(prev)) stateSelect.value = prev;
+      });
+    }
+    joinForm.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const state = root.querySelector('#join-state').value;
+      const role = root.querySelector('#join-role').value;
+      const name = root.querySelector('#join-name').value.trim();
+      await ctx.join({ state, role, name });
+    });
+    return;
+  }
+
+  ctx.local.cleanupArcade?.();
+  ctx.local.cleanupArcade = null;
+
+  const snap = ctx.snap;
+  if (!snap) return;
+
+  if (snap.config.round === 2 && snap.config.phase === 'investigate') {
+    const shareBtn = root.querySelector('#r2-share-clue-btn');
+    if (shareBtn) {
+      shareBtn.addEventListener('click', async () => {
+        shareBtn.disabled = true;
+        const alreadyShared = shareBtn.dataset.shared === '1';
+        const r = shareBtn.getBoundingClientRect();
+        await ctx.shareR2Clue(alreadyShared ? null : Number(shareBtn.dataset.myClue));
+        sfx.playLock();
+        boom(r.left + r.width / 2, r.top + r.height / 2, 18);
+      });
+    }
+    root.querySelectorAll('[data-r2-choice]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (snap.me?.currentAnswer) return;
+        const choice = Number(btn.dataset.r2Choice);
+        const r = btn.getBoundingClientRect();
+        root.querySelectorAll('[data-r2-choice]').forEach((b) => { b.disabled = true; });
+        sfx.playLock();
+        boom(r.left + r.width / 2, r.top + r.height / 2, 22);
+        await ctx.submitR2Answer(choice, (snap.round2?.sharedClues || []).length);
+      });
+    });
+    return;
+  }
+
+  if (snap.config.round !== 1 || snap.config.phase !== 'question' || snap.me?.currentAnswer) return;
+  const q = snap.question;
+  const mg = ctx.local.mg;
+  if (!mg) return;
+
+  const teamMeta = ctx.content?.teams?.[snap.me.teamIndex];
+  ctx.local.cleanupArcade = bindInteractiveMission(root, q, mg, ctx, teamMeta);
 }

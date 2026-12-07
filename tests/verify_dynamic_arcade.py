@@ -107,6 +107,17 @@ def main() -> None:
             assert host_page.locator(".lib-card").count() == 10, f"Expected 10 library cards, got {host_page.locator('.lib-card').count()}"
             host_page.screenshot(path=str(EVIDENCE / "dyn_host_library.png"))
 
+            # Verify Solo Interactive Preview Modal & Clone Game Template
+            host_page.click("[data-lib-preview='dpdp-catcher']")
+            host_page.wait_for_selector("#solo-preview-stage #arcade-catcher-cv", timeout=5000)
+            host_page.click("#solo-preview-close")
+            host_page.wait_for_selector("#solo-preview-backdrop", state="detached", timeout=4000)
+            host_page.click("[data-lib-clone='dpdp-catcher']")
+            host_page.wait_for_selector("#ed-backdrop", timeout=5000)
+            assert "(Copy)" in host_page.input_value("#ed-title")
+            host_page.click("#ed-close")
+            host_page.wait_for_selector("#ed-backdrop", state="detached", timeout=4000)
+
             # Create a brand-new custom game in Library, verify it saves & appears, then clean up
             host_page.click("#lib-new-game")
             host_page.wait_for_selector("#ed-backdrop", timeout=5000)
@@ -160,7 +171,8 @@ def main() -> None:
             m_page = m_ctx.new_page()
             hook(m_page, "MOBILE")
             m_page.goto(f"{BASE_URL}/?room={code}", wait_until="networkidle")
-            m_page.select_option("#join-state", "Karnataka")
+            m_page.fill("#join-state-filter", "Karn")
+            assert m_page.input_value("#join-state") == "Karnataka"
             m_page.fill("#join-name", "Meera (Karnataka)")
             m_page.click("#player-join-form button[type='submit']")
             m_page.wait_for_selector(".squad-banner", timeout=6000)
@@ -251,14 +263,55 @@ def main() -> None:
             m_page.wait_for_function("() => document.body.innerText.toUpperCase().includes('MISSION COMPLETED!')", timeout=10000)
             print("Completed Mission 3: Breach Buster cleanly!")
 
-            # Reveal Game 3 -> Advance to Final Podium
+            # Reveal Game 3 -> Advance to Round 1 Winners Podium (Must HOLD cleanly!)
             host_page.click("[data-host-act='reveal']")
             led_page.wait_for_function("() => document.body.innerText.includes('Clean Sweeps')", timeout=8000)
             host_page.click("[data-host-act='next']")
-            led_page.wait_for_function("() => document.body.innerText.includes('Vidya Valley Podium!')", timeout=10000)
+            led_page.wait_for_function("() => document.body.innerText.includes('Round 1 Winners')", timeout=10000)
+            time.sleep(1.8)
+            assert led_page.evaluate("() => document.body.innerText.includes('Round 1 Winners')"), "Round 1 Winners should hold until Moderator triggers Round 2!"
             led_page.screenshot(path=str(EVIDENCE / "dyn_led_podium.png"))
+            host_page.screenshot(path=str(EVIDENCE / "dyn_host_podium_hold.png"))
+
+            # Moderator launches Round 2 -> Open Case 1 -> Clue Share + Diagnosis -> Reveal -> Finale!
+            host_page.wait_for_selector("#host-launch-r2-btn", timeout=5000)
+            host_page.click("#host-launch-r2-btn")
+            led_page.wait_for_function("() => document.body.innerText.toUpperCase().includes('LIVE INVESTIGATION CASES')", timeout=8000)
+            m_page.wait_for_function("() => document.body.innerText.toUpperCase().includes('SECRET FIELD CLUE') || document.body.innerText.toUpperCase().includes('ROUND 2')", timeout=6000)
+
+            host_page.click("[data-host-act='next']")
+            m_page.wait_for_selector("#r2-share-clue-btn", timeout=8000)
+            m_page.click("#r2-share-clue-btn")
+            m_page.wait_for_selector(".r2-clue-item", timeout=5000)
+            m_page.screenshot(path=str(EVIDENCE / "dyn_play_r2_case.png"))
+            led_page.screenshot(path=str(EVIDENCE / "dyn_led_r2_case.png"))
+            m_page.click("[data-r2-choice='1']")
+            m_page.wait_for_function("() => document.body.innerText.toUpperCase().includes('DIAGNOSIS LOCKED')", timeout=6000)
+
+            host_page.click("[data-host-act='reveal']")
+            led_page.wait_for_function("() => document.body.innerText.toUpperCase().includes('ROOT CAUSE VERIFIED')", timeout=8000)
+
+            # Advance remaining selected Round 2 cases to Grand Finale Podium
+            for _ in range(8):
+                is_finale = led_page.evaluate("() => document.body.innerText.includes('National Conclave Champions!')")
+                if is_finale:
+                    break
+                if host_page.locator("[data-host-act='reveal']").count() > 0:
+                    host_page.click("[data-host-act='reveal']")
+                else:
+                    host_page.click("[data-host-act='next']")
+                time.sleep(0.45)
+
+            led_page.wait_for_function("() => document.body.innerText.includes('National Conclave Champions!')", timeout=10000)
+            led_page.screenshot(path=str(EVIDENCE / "dyn_led_finale.png"))
+
+            # Verify Past Sessions Resume table on Moderator Desk lists our session!
+            host_page.goto(f"{BASE_URL}/?view=host", wait_until="networkidle")
+            host_page.wait_for_function(f"() => document.body.innerText.includes('{code}')", timeout=8000)
+            host_page.screenshot(path=str(EVIDENCE / "dyn_host_past_rooms.png"))
+
             assert not errors, f"Browser console/page errors: {errors}"
-            print("ALL DYNAMIC LIBRARY, PLAN & 3 NEW ARCADE MINI-GAMES VERIFIED!")
+            print("ALL DYNAMIC LIBRARY, SOLO PREVIEW, ROUND 1 HOLD, PLAYABLE ROUND 2 & RESUME CHECKS PASSED!")
             browser.close()
     finally:
         proc.terminate()

@@ -1717,3 +1717,189 @@ img { max-width: 100%; display: block; }
   .playlist-row { flex-wrap: wrap; }
   .runner-lane-btns { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* Searchable State Filter & Round 2 Case Cards */
+.state-filter-box {
+  margin-bottom: 8px;
+  background: #F4F7FF;
+  min-height: 40px;
+  padding: 7px 12px;
+  font-size: 14px;
+}
+.rush-timer-num {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--indigo);
+}
+.rush-timer-num.urgent {
+  color: var(--terracotta-dark);
+}
+.r2-clue-card {
+  background: linear-gradient(160deg, #EEF2FF 0%, #FFFFFF 90%);
+  border: 2.5px solid var(--indigo);
+  border-radius: 16px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+.r2-board {
+  background: #F8FAFF;
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+.r2-clue-item {
+  background: #FFFFFF;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+.r2-clue-item b {
+  display: block;
+  color: var(--indigo);
+  margin-bottom: 2px;
+}
+.r2-options {
+  display: grid;
+  gap: 8px;
+}
+.r2-option-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 2.5px solid var(--ink);
+  background: #FFFFFF;
+  font: 700 13px/1.35 var(--font-sans);
+  color: var(--ink);
+  box-shadow: 0 4px 0 var(--ink);
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.12s ease;
+}
+.r2-option-btn:hover {
+  background: #F4F7FF;
+}
+.r2-option-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+.r2-option-btn i {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--marigold);
+  border: 2px solid var(--ink);
+  font-style: normal;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+/* LED Marquee Roll-Call, Live Feed Bar & Podium Runner-Ups */
+.led-marquee {
+  overflow: hidden;
+  width: 100%;
+  mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+}
+.led-marquee-track {
+  display: flex;
+  gap: 8px;
+  width: max-content;
+  animation: vskMarquee 28s linear infinite;
+}
+@keyframes vskMarquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.led-feed-bar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding: 8px 12px;
+  background: #FFF9E6;
+  border: 2px solid var(--marigold-dark);
+  border-radius: 14px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.feed-chip {
+  background: #FFFFFF;
+  border: 1.5px solid var(--line);
+  border-radius: 99px;
+  padding: 2px 9px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.podium-runners {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.runner-chip {
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 99px;
+  padding: 4px 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.runner-chip i { font-style: normal; color: var(--indigo); margin-left: 4px; }
+
+/* Past Sessions Resume List & Solo Preview Modal */
+.past-rooms-list {
+  display: grid;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+.past-room-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: #F8FAFF;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+}
+.solo-preview-card {
+  width: min(500px, 100%);
+  padding: 16px;
+  max-height: 92vh;
+  overflow-y: auto;
+}
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+@media (max-width: 540px) {
+  .topbar {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .brand-logo {
+    height: 40px;
+  }
+  .topbar-actions {
+    gap: 5px;
+  }
+}

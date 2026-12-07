@@ -473,11 +473,194 @@
   "suryapurPreview": {
     "title": "The Suryapur Mystery",
     "headline": "92% Attendance · Only 41% Maths Proficiency",
-    "summary": "Your mixed-State mascot squad is entering Suryapur District. In Round 2, you will share field clues, spot the hidden remote school cluster on the survey map, and uncover what district averages conceal.",
+    "summary": "Your mixed-State mascot squad is entering Suryapur District. In Round 2, share secret field clues with your squad and crack the real data root cause.",
     "metrics": [
       { "label": "District Attendance", "value": "92%" },
       { "label": "Maths Proficiency", "value": "41%" },
       { "label": "Schools Surveyed", "value": "100" }
     ]
-  }
+  },
+  "cases": [
+    {
+      "index": 0,
+      "id": "suryapur",
+      "title": "The Suryapur Mystery",
+      "topic": "Cluster Equity & Attendance",
+      "duration": 45,
+      "prompt": "A district with 92% attendance reports only 41% maths proficiency. Where would you start?",
+      "options": [
+        "Compare cluster results and verify local barriers",
+        "Roll out district-wide teacher recruitment",
+        "Attribute the gap to transport alone"
+      ],
+      "correct": 0,
+      "clues": [
+        "Same reporting day: 20 remote schools, 2,000 enrolled, 1,120 present (56%).",
+        "60 urban schools: 11,760/12,000 present (98%). Other 20 schools: 5,520/6,000 present (92%).",
+        "Term assessment: 460/2,000 remote, 5,880/12,000 urban, and 1,860/6,000 other learners proficient.",
+        "98 of 100 scheduled teacher posts are filled; transport complaints are only anecdotal."
+      ],
+      "insight": "Compare schools and verify access barriers locally — a 92% district average hides a severe 56% attendance and 23% proficiency pocket in the 20 remote schools."
+    },
+    {
+      "index": 1,
+      "id": "vanishing-attendance",
+      "title": "The Vanishing Attendance",
+      "topic": "Data Quality & Reporting",
+      "duration": 40,
+      "prompt": "Attendance drops sharply on a live reporting screen. What is your first operational check?",
+      "options": [
+        "Mark all missing returns absent",
+        "Check calendar and reporting status",
+        "Send a district-wide student notice"
+      ],
+      "correct": 1,
+      "clues": [
+        "50 schools were expected to report on the block dashboard today.",
+        "10 schools had pre-approved local district holidays on the academic calendar.",
+        "32 of the 40 open schools uploaded counts; 8 are pending sync (red cell = no return, not zero students)."
+      ],
+      "insight": "Reporting coverage is 32/40 = 80% of open schools. Missing returns and scheduled holidays cannot be counted as student absence."
+    },
+    {
+      "index": 2,
+      "id": "duplicate-school",
+      "title": "The Duplicate School",
+      "topic": "UDISE+ & Master Registers",
+      "duration": 40,
+      "prompt": "A state register suddenly shows 10 extra campuses overnight. What should you do?",
+      "options": [
+        "Open ten inspection visits",
+        "Accept the larger total",
+        "Reconcile stable school identifiers"
+      ],
+      "correct": 2,
+      "clues": [
+        "110 dashboard rows exist today, yet they contain only 100 distinct UDISE school IDs.",
+        "Ten upgraded/renamed schools appear twice under both their old and new names.",
+        "A new reporting schema mapping script was pushed yesterday."
+      ],
+      "insight": "Always count by canonical stable school identifiers (UDISE IDs) after mapping name aliases — renaming does not create new campuses."
+    },
+    {
+      "index": 3,
+      "id": "perfect-dashboard",
+      "title": "The Perfect Dashboard",
+      "topic": "Data Freshness & Audit",
+      "duration": 40,
+      "prompt": "Every tile on a block monitoring wall shows 100% populated numbers. What do you verify?",
+      "options": [
+        "Check freshness against the reporting window",
+        "Publish the headline immediately",
+        "Count every populated cell as current"
+      ],
+      "correct": 0,
+      "clues": [
+        "All 80 school tiles contain numeric attendance figures with zero blank errors.",
+        "Timestamp audit reveals only 56 values were updated this week.",
+        "The remaining 24 tiles still display stale cached values from last month."
+      ],
+      "insight": "Current reporting coverage is actually 56/80 = 70%. Never mistake non-empty cached cells for fresh weekly telemetry."
+    },
+    {
+      "index": 4,
+      "id": "missing-teachers",
+      "title": "The Missing Teachers",
+      "topic": "Administration & HR Sync",
+      "duration": 40,
+      "prompt": "A block roster flags 15 absent teacher slots during a workshop week. Next step?",
+      "options": [
+        "Assume unauthorised absence",
+        "Reconcile duty status first",
+        "Deduct pay from the roster alone"
+      ],
+      "correct": 1,
+      "clues": [
+        "100 teachers are scheduled across the cluster; 85 clocked biometric attendance at school.",
+        "10 approved DIET training deputation orders match missing teacher IDs.",
+        "Only 5 teacher records remain genuinely unverified."
+      ],
+      "insight": "Integrate approved training/duty orders before escalating — 10 of 15 gaps were sanctioned capacity-building duty."
+    },
+    {
+      "index": 5,
+      "id": "learning-puzzle",
+      "title": "The Learning Puzzle",
+      "topic": "Assessment Analytics",
+      "duration": 40,
+      "prompt": "A district summary shows a balanced 60% overall numeracy score. How do you intervene?",
+      "options": [
+        "Use one worksheet for everyone",
+        "Rank schools by enrolment",
+        "Examine skill-level assessment results"
+      ],
+      "correct": 2,
+      "clues": [
+        "100 pupils attempted both basic addition and division competencies.",
+        "80 of 100 learners solved addition smoothly, while only 40 solved division.",
+        "Combined task accuracy averages to 120/200 (60%), masking the split."
+      ],
+      "insight": "Aggregate 60% hides a 40-point foundational prerequisite gap. Inspect skill-wise mastery before assigning adaptive remediation."
+    },
+    {
+      "index": 6,
+      "id": "ai-alert",
+      "title": "The AI Alert",
+      "topic": "Responsible AI in VSK",
+      "duration": 40,
+      "prompt": "An automated model flags a remote school as 'Extreme Dropout Risk'. Your action?",
+      "options": [
+        "Verify the data feed and speak with staff",
+        "Publish a risk label publicly",
+        "Assume students stopped attending"
+      ],
+      "correct": 0,
+      "clues": [
+        "Out of 20 scheduled sync slots this month, only 4 uploads reached the server.",
+        "Telecom logs show the local school router/gateway was offline for 16 days.",
+        "Zero field inspection or headteacher confirmation has been recorded yet."
+      ],
+      "insight": "Under Responsible AI principles, human verification must check telemetry outages before acting on or publishing algorithmic risk flags."
+    },
+    {
+      "index": 7,
+      "id": "open-data-door",
+      "title": "The Open Data Door",
+      "topic": "DPDP Privacy & Small-Cell Risk",
+      "duration": 40,
+      "prompt": "A public portal filter isolates just 2 learners in a specific school + age group without names. Safe?",
+      "options": [
+        "Publish because names are removed",
+        "Review disclosure risk and combine groups",
+        "Add a unique learner hash"
+      ],
+      "correct": 1,
+      "clues": [
+        "40 learners form the whole block dataset, which looks large on the surface.",
+        "Drilling down by school + age + category narrows the output cell to just 2 students.",
+        "One learner's status is already known locally inside the village."
+      ],
+      "insight": "Removing names is NOT enough under DPDP privacy safeguards — suppress or merge small cells (<5 learners) to prevent local re-identification."
+    },
+    {
+      "index": 8,
+      "id": "connected-state",
+      "title": "The Connected State",
+      "topic": "Data Integration & Deduplication",
+      "duration": 40,
+      "prompt": "Integrating two state datasets shows 600 + 500 = 1,100 beneficiaries. What is true?",
+      "options": [
+        "Celebrate doubled enrolment",
+        "Delete the old platform",
+        "Reconcile overlapping source records"
+      ],
+      "correct": 2,
+      "clues": [
+        "Source A reports 600 enrolled beneficiaries; Source B reports 500 entries.",
+        "Both datasets cover the exact same reference week across shared schools.",
+        "Unique ID linkage reveals 200 learners appear in both Source A and Source B."
+      ],
+      "insight": "The true verified reach is 600 + 500 − 200 = 900 unique learners. Deduplicate overlapping feeds before reporting totals."
+    }
+  ]
 }

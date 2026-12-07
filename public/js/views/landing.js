@@ -1,5 +1,6 @@
 import { topBar, mascotImg } from '../components.js';
 import { escapeHtml } from '../fx.js';
+import { i18n } from '../i18n.js';
 
 /**
  * Landing portal: Enter Room Code to join, OR launch Moderator Control Centre.
@@ -7,16 +8,16 @@ import { escapeHtml } from '../fx.js';
  */
 export function renderLanding({ content, soundEnabled }) {
   return `
-    ${topBar({ content, soundEnabled, rightSlot: `<a class="btn btn-ghost btn-sm" href="/?view=host">Moderator Desk</a>` })}
+    ${topBar({ content, soundEnabled, rightSlot: `<a class="btn btn-ghost btn-sm" href="/?view=host">${i18n.t('moderatorDesk')}</a>` })}
     <main class="landing-wrap">
       <section class="landing-hero pop-in">
         <div>
           <span class="kicker-pill">🏛️ Rashtriya Vidya Samiksha Kendra</span>
-          <h1>Small Steps.<br>Big Futures.</h1>
-          <p>Join your mixed State/UT mascot squad for <strong>VSK Arcade Rush</strong> — scan the auditorium QR code or enter your 6-character room PIN below to begin together.</p>
+          <h1>${i18n.t('heroTitle')}</h1>
+          <p>${i18n.t('heroSub')}</p>
           <div style="display:flex;gap:12px;flex-wrap:wrap">
-            <a class="btn btn-sun" href="#join-card">Join Live Room</a>
-            <a class="btn btn-ghost" href="/?view=host">Host a Session →</a>
+            <a class="btn btn-sun" href="#join-card">${i18n.t('joinLiveRoom')}</a>
+            <a class="btn btn-ghost" href="/?view=host">${i18n.t('hostSession')}</a>
           </div>
         </div>
         <div class="landing-art">
@@ -26,15 +27,15 @@ export function renderLanding({ content, soundEnabled }) {
 
       <section class="landing-grid" id="join-card">
         <div class="card">
-          <span style="font-size:12px;font-weight:800;color:var(--indigo);text-transform:uppercase;letter-spacing:.08em">Participant Entrance</span>
-          <h2 style="font-size:28px;margin:4px 0 8px">Join with Room Code</h2>
+          <span style="font-size:12px;font-weight:800;color:var(--indigo);text-transform:uppercase;letter-spacing:.08em">${i18n.t('participantEntrance')}</span>
+          <h2 style="font-size:28px;margin:4px 0 8px">${i18n.t('joinWithCode')}</h2>
           <p style="color:var(--ink-soft);margin:0 0 16px">Enter the 6-character room code shown on the auditorium screen.</p>
           <form id="join-code-form">
             <label class="field-label">
               Room PIN
               <input id="pin-input" class="input input-pin" maxlength="6" placeholder="A4F91C" autocomplete="off" required>
             </label>
-            <button type="submit" class="btn btn-lg">Enter Room →</button>
+            <button type="submit" class="btn btn-lg">${i18n.t('enterRoom')}</button>
           </form>
         </div>
 

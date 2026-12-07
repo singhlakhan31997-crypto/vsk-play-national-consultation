@@ -341,12 +341,17 @@ def main() -> None:
             led_page.wait_for_selector(".race-board", timeout=6000)
             ana_page.screenshot(path=str(EVIDENCE / "mg_analytics_live.png"))
 
-            # Advance to Podium -> Auto-transition to Round 2
+            # Advance to Podium -> Hold on Round 1 Winners -> Host launches Round 2
             host_page.click("[data-host-act='next']")
             led_page.wait_for_selector(".podium-wrap", timeout=6000)
-            led_page.wait_for_function("document.body.innerText.toUpperCase().includes('AUTOMATIC ROUND TRANSITION')", timeout=13000)
-            m1_page.wait_for_function("document.body.innerText.toUpperCase().includes('ROUND 2 UNLOCKED')", timeout=6000)
-            print("Verified Podium -> Automatic Round 2 transition!")
+            led_page.wait_for_function("document.body.innerText.toUpperCase().includes('ROUND 1 WINNERS')", timeout=6000)
+            time.sleep(2.0)
+            assert led_page.evaluate("document.body.innerText.toUpperCase().includes('ROUND 1 WINNERS')"), "Round 1 Podium should hold until Moderator launches Round 2!"
+            host_page.wait_for_selector("#host-launch-r2-btn", timeout=5000)
+            host_page.click("#host-launch-r2-btn")
+            led_page.wait_for_function("document.body.innerText.toUpperCase().includes('SURYAPUR')", timeout=8000)
+            m1_page.wait_for_function("document.body.innerText.toUpperCase().includes('ROUND 2')", timeout=6000)
+            print("Verified Round 1 Winners hold -> Moderator launches Round 2!")
 
             # Check exports
             for fmt, magic in [("json", b"{"), ("csv", b"\xef\xbb\xbf"), ("xlsx", b"PK"), ("pdf", b"%PDF")]:

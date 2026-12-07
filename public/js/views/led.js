@@ -1,5 +1,6 @@
 import { spriteAnim, mascotImg, countdownOverlay, raceTrack } from '../components.js';
 import { escapeHtml } from '../fx.js';
+import { i18n } from '../i18n.js';
 
 /**
  * 2. Auditorium LED Presentation (`view=led`).
@@ -213,17 +214,26 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
             }).join('')}
           </div>
 
-          <div style="position:relative;z-index:2;margin-top:12px;background:rgba(19,27,51,0.78);border:2px solid rgba(255,255,255,0.18);border-radius:18px;padding:10px 14px">
+          <div style="position:relative;z-index:2;margin-top:12px;background:rgba(19,27,51,0.78);border:2px solid rgba(255,255,255,0.18);border-radius:18px;padding:10px 14px;overflow:hidden">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px;font-weight:800;color:#CFD9FF;text-transform:uppercase;letter-spacing:.06em">
               <span>All-India Roll Call (Unique States &amp; UTs)</span>
               <span class="num">${roll.length} / 36 Active</span>
             </div>
-            <div style="display:flex;flex-wrap:wrap;gap:6px;max-height:66px;overflow:hidden">
-              ${roll.slice(0, 18).map((r) => `
-                <span class="state-tag" style="background:#E5FBF3;border-color:var(--mint-dark)">${escapeHtml(r.state)} <b class="num" style="color:var(--mint-dark)">· ${r.count}</b></span>
-              `).join('') || `<span style="font-size:13px;color:#B7C4EB">States &amp; UTs will light up here as delegates scan the QR code…</span>`}
-              ${roll.length > 18 ? `<span class="state-tag" style="background:var(--marigold)">+${roll.length - 18} more States</span>` : ''}
-            </div>
+            ${roll.length > 12 ? `
+              <div class="led-marquee">
+                <div class="led-marquee-track">
+                  ${[...roll, ...roll].map((r) => `
+                    <span class="state-tag" style="background:#E5FBF3;border-color:var(--mint-dark);flex-shrink:0">${escapeHtml(r.state)} <b class="num" style="color:var(--mint-dark)">· ${r.count}</b></span>
+                  `).join('')}
+                </div>
+              </div>
+            ` : `
+              <div style="display:flex;flex-wrap:wrap;gap:6px">
+                ${roll.map((r) => `
+                  <span class="state-tag" style="background:#E5FBF3;border-color:var(--mint-dark)">${escapeHtml(r.state)} <b class="num" style="color:var(--mint-dark)">· ${r.count}</b></span>
+                `).join('') || `<span style="font-size:13px;color:#B7C4EB">States &amp; UTs will light up here as delegates scan the QR code…</span>`}
+              </div>
+            `}
           </div>
 
           <div class="sticker-stage" id="led-sticker-stage"></div>
@@ -281,6 +291,12 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
               <small style="color:var(--ink-soft);font-weight:600;display:block;margin-top:6px">Play interactively on your phone — 0-mistake clean sweeps earn +150 bonus!</small>
             </div>
           </div>
+          ${(snap.recentFeed || []).length ? `
+            <div class="led-feed-bar">
+              <span>⚡ Live Highlights:</span>
+              ${(snap.recentFeed || []).slice(0, 3).map((txt) => `<span class="feed-chip">${escapeHtml(txt)}</span>`).join('')}
+            </div>
+          ` : ''}
         </div>
 
         <div class="race-board" style="justify-content:flex-start;gap:10px">
@@ -361,12 +377,14 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
   } else if (cfg.round === 1 && cfg.phase === 'podium') {
     const top3 = snap.leaderboard.slice(0, 3);
     const ordered = [top3[1], top3[0], top3[2]].filter(Boolean);
+    const runnersUp = snap.leaderboard.slice(3, 6);
+    const mvps = (snap.mvpList || []).slice(0, 3);
     stageHtml = `
-      <div class="led-world-card" style="padding:26px;text-align:center;justify-content:space-around">
+      <div class="led-world-card" style="padding:22px 26px;text-align:center;justify-content:space-around">
         <img class="led-env-bg" src="/assets/env/grand_finale.webp" alt="" style="opacity:0.3">
         <div style="position:relative;z-index:2">
-          <span class="kicker-pill" style="background:var(--marigold);color:var(--ink);border-color:#FFF">VSK Arcade Rush Champions</span>
-          <h1 style="font-size:clamp(34px,4.5vw,58px);margin:10px 0 18px">Vidya Valley Podium!</h1>
+          <span class="kicker-pill" style="background:var(--marigold);color:var(--ink);border-color:#FFF">${escapeHtml(i18n.t('r1WinnersTitle'))}</span>
+          <h1 style="font-size:clamp(32px,4.1vw,54px);margin:8px 0 14px">Vidya Valley Round 1 Winners!</h1>
 
           <div class="podium-wrap">
             ${ordered.map((entry) => {
@@ -376,42 +394,226 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
               return `
                 <div class="podium-step ${cls} pop-in" style="border-color:${meta.dark}">
                   <b style="font-size:14px;color:${meta.dark}">${medal}</b>
-                  <div style="display:flex;justify-content:center;margin:8px 0">${spriteAnim(meta, entry.rank === 1 ? 104 : 84, true)}</div>
-                  <h3 style="font-size:24px">${escapeHtml(meta.name)}</h3>
-                  <div class="num" style="font-family:var(--font-display);font-size:32px;font-weight:800;color:var(--indigo);margin:4px 0">${entry.score.toLocaleString()}</div>
+                  <div style="display:flex;justify-content:center;margin:8px 0">${spriteAnim(meta, entry.rank === 1 ? 100 : 80, true)}</div>
+                  <h3 style="font-size:22px">${escapeHtml(meta.name)}</h3>
+                  <div class="num" style="font-family:var(--font-display);font-size:30px;font-weight:800;color:var(--indigo);margin:4px 0">${entry.score.toLocaleString()}</div>
                   <small style="color:var(--ink-soft);font-weight:700">${entry.uniqueStates} States · ${entry.avgAccuracyPct}% accuracy</small>
                 </div>
               `;
             }).join('')}
           </div>
 
-          <div style="margin-top:20px;display:inline-flex;align-items:center;gap:12px;background:#FFFFFF;color:var(--ink);padding:10px 22px;border-radius:99px;border:3px solid var(--ink);font-weight:800">
-            ${cfg.auto_advance ? `<span>🚀 Next Round: <b>The Suryapur Mystery</b> starting in <span class="num" id="led-timer">${Math.max(1, Math.ceil(timeLeft))}s</span>…</span>` : '<span>Arcade Rush Complete — Ready for Round 2!</span>'}
+          ${runnersUp.length ? `
+            <div class="podium-runners">
+              ${runnersUp.map((entry) => {
+                const meta = content.teams[entry.teamIndex];
+                return `<span class="runner-chip">#${entry.rank} <b>${escapeHtml(meta.name)}</b> <i class="num">${entry.score.toLocaleString()}</i></span>`;
+              }).join('')}
+            </div>
+          ` : ''}
+
+          ${mvps.length ? `
+            <div class="podium-runners" style="margin-top:8px">
+              <span style="font-size:12px;font-weight:800;color:#FFE28A;text-transform:uppercase">★ Top Delegates:</span>
+              ${mvps.map((m, i) => `<span class="runner-chip" style="background:#FFF8DF;border-color:var(--marigold-dark)">${i === 0 ? '👑' : '⭐'} ${escapeHtml(m.name)} (${escapeHtml(m.state)}) · <b class="num">${m.score}</b></span>`).join('')}
+            </div>
+          ` : ''}
+
+          <div style="margin-top:14px;display:inline-flex;align-items:center;gap:12px;background:#FFFFFF;color:var(--ink);padding:10px 22px;border-radius:99px;border:3px solid var(--ink);font-weight:800">
+            <span>🏆 ${escapeHtml(i18n.t('r1HoldingSub'))}</span>
           </div>
+          <div class="sticker-stage" id="led-sticker-stage"></div>
         </div>
       </div>
     `;
-  } else {
+  } else if (cfg.round === 2 && cfg.phase === 'briefing') {
     const sp = content.suryapurPreview;
+    const r2 = snap.round2 || {};
     stageHtml = `
       <div class="led-world-card" style="padding:32px;justify-content:center">
         <img class="led-env-bg" src="/assets/env/suryapur_mystery.webp" alt="" style="opacity:0.25">
-        <div style="position:relative;z-index:2;max-width:960px;margin:0 auto;text-align:center;background:rgba(19,27,51,0.72);backdrop-filter:blur(6px);padding:28px 32px;border-radius:28px;border:2px solid rgba(255,255,255,0.16)">
-          <span class="kicker-pill" style="background:var(--terracotta);border-color:#FFF">Automatic Round Transition · Round 2</span>
-          <h1 style="font-size:clamp(38px,5vw,64px);margin:12px 0">${escapeHtml(sp.title)}</h1>
-          <p style="font-size:24px;font-weight:700;color:var(--marigold);margin:0 auto 14px">${escapeHtml(sp.headline)}</p>
-          <p style="font-size:18px;color:#F0F4FF;max-width:60ch;margin:0 auto 24px">${escapeHtml(sp.summary)}</p>
-          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;max-width:680px;margin:0 auto 24px">
+        <div style="position:relative;z-index:2;max-width:960px;margin:0 auto;text-align:center;background:rgba(19,27,51,0.78);backdrop-filter:blur(6px);padding:28px 32px;border-radius:28px;border:2px solid rgba(255,255,255,0.16)">
+          <span class="kicker-pill" style="background:var(--terracotta);border-color:#FFF">Round 2 Unlocked · ${r2.totalCases || 3} Live Investigation Cases</span>
+          <h1 style="font-size:clamp(38px,5vw,60px);margin:12px 0">${escapeHtml(sp.title)}</h1>
+          <p style="font-size:22px;font-weight:700;color:var(--marigold);margin:0 auto 12px">${escapeHtml(sp.headline)}</p>
+          <p style="font-size:17px;color:#F0F4FF;max-width:60ch;margin:0 auto 22px">${escapeHtml(sp.summary)}</p>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;max-width:680px;margin:0 auto 22px">
             ${sp.metrics.map((m) => `
               <div style="background:#FFFFFF;color:var(--ink);border-radius:20px;border:3px solid var(--ink);padding:16px">
-                <b class="num" style="font-family:var(--font-display);font-size:38px;color:var(--indigo)">${escapeHtml(m.value)}</b>
+                <b class="num" style="font-family:var(--font-display);font-size:36px;color:var(--indigo)">${escapeHtml(m.value)}</b>
                 <span style="display:block;font-weight:700;font-size:13px;color:var(--ink-soft)">${escapeHtml(m.label)}</span>
               </div>
             `).join('')}
           </div>
           <div style="display:flex;justify-content:center;gap:14px">
-            ${content.teams.map((t) => spriteAnim(t, 72)).join('')}
+            ${content.teams.map((t) => spriteAnim(t, 68)).join('')}
           </div>
+        </div>
+      </div>
+    `;
+  } else if (cfg.round === 2 && cfg.phase === 'investigate') {
+    const r2 = snap.round2 || {};
+    const c = r2.case || {};
+    const totalP = Math.max(1, snap.stats.totalPlayers);
+    const subPct = Math.round((snap.stats.submittedCurrent / totalP) * 100);
+    const urgent = timeLeft <= 10 && !cfg.paused;
+    const shared = r2.sharedClues || [];
+
+    stageHtml = `
+      <div class="led-rush-grid">
+        <div class="led-q-card">
+          <img class="led-env-bg" src="/assets/env/suryapur_mystery.webp" alt="" style="opacity:0.12">
+          <div style="position:relative;z-index:2">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:14px">
+              <span class="pill" style="background:var(--ivory);border-color:var(--terracotta-dark);color:var(--terracotta-dark)">
+                Case ${(r2.casePos ?? 0) + 1} of ${r2.totalCases || 3} · ${escapeHtml(c.topic || '')}
+              </span>
+              <div class="led-timer-circle num ${urgent ? 'urgent' : ''}" id="led-timer">
+                ${cfg.paused ? '⏸' : Math.ceil(Math.max(0, timeLeft))}
+              </div>
+            </div>
+            <h1 style="font-size:clamp(24px,2.7vw,36px);margin:10px 0 6px">${escapeHtml(c.title || 'District Case')}</h1>
+            <p style="font-size:16px;font-weight:700;color:var(--ink-soft);margin:0 0 12px">${escapeHtml(c.prompt || '')}</p>
+
+            <div style="background:#F4F7FF;border:2px solid var(--line);border-radius:16px;padding:12px">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                <b style="font-size:13px;color:var(--indigo);text-transform:uppercase">🕵️ Live Field Clues Shared</b>
+                <span class="pill num" style="padding:3px 10px;font-size:12px">${shared.length} Shared</span>
+              </div>
+              <div style="display:grid;gap:6px;max-height:150px;overflow:hidden">
+                ${shared.slice(-4).reverse().map((sc) => `
+                  <div style="background:#FFF;border:1.5px solid var(--line);border-radius:11px;padding:6px 10px;font-size:12px">
+                    <b style="color:var(--indigo)">Clue #${sc.clue_idx + 1} · ${escapeHtml(sc.name)} (${escapeHtml(sc.state)}):</b>
+                    <span style="color:var(--ink)">${escapeHtml(sc.text)}</span>
+                  </div>
+                `).join('') || `<p style="margin:4px 0;font-size:13px;color:var(--ink-mut)">Teams are inspecting their phones &amp; sharing district field clues…</p>`}
+              </div>
+            </div>
+          </div>
+
+          <div style="position:relative;z-index:2;margin-top:12px">
+            <div style="display:flex;justify-content:space-between;font-weight:800;font-size:15px;margin-bottom:5px">
+              <span>Diagnoses Submitted</span>
+              <span class="num">${snap.stats.submittedCurrent} / ${snap.stats.totalPlayers} (${subPct}%)</span>
+            </div>
+            <div class="rush-timer-bar" style="height:16px">
+              <div class="rush-timer-fill" style="width:${subPct}%;background:linear-gradient(90deg, var(--terracotta), var(--marigold))"></div>
+            </div>
+            ${(snap.recentFeed || []).length ? `
+              <div class="led-feed-bar" style="margin-top:8px">
+                <span>🔍 Activity:</span>
+                ${(snap.recentFeed || []).slice(0, 3).map((txt) => `<span class="feed-chip">${escapeHtml(txt)}</span>`).join('')}
+              </div>
+            ` : ''}
+          </div>
+        </div>
+
+        <div class="race-board" style="justify-content:flex-start;gap:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <h3 style="font-size:21px">🔍 Squad Case Progress</h3>
+            <span style="font-size:12px;font-weight:700;color:var(--ink-soft)">Cumulative + Clue Share Bonus</span>
+          </div>
+          <div style="display:grid;gap:8px;flex:1;align-content:space-evenly">
+            ${snap.teams.map((t) => {
+              const meta = content.teams[t.teamIndex];
+              const pct = t.liveProgressPct || 0;
+              const allIn = t.memberCount > 0 && t.submittedNow >= t.memberCount;
+              return `
+                <div style="padding:9px 12px;border-radius:16px;border:2px solid ${allIn ? 'var(--mint-dark)' : 'var(--line)'};background:${allIn ? '#E5FBF3' : 'var(--bg)'}">
+                  <div style="display:grid;grid-template-columns:42px 150px 1fr 56px;align-items:center;gap:10px">
+                    <div style="text-align:center">${mascotImg(meta, allIn ? 'celebrate' : 'think', 38)}</div>
+                    <div>
+                      <b style="display:block;font-size:14px">${escapeHtml(meta.name)}</b>
+                      <small class="num" style="color:var(--ink-soft);font-weight:700">✓ ${t.submittedNow} / ${t.memberCount} solved</small>
+                    </div>
+                    <div class="race-track-rail" style="height:22px;overflow:hidden">
+                      <div class="race-track-fill" style="width:${pct}%;min-width:${pct ? '12px' : '0'};background:${meta.color}"></div>
+                    </div>
+                    <div style="text-align:right;font-weight:800" class="num">${t.score.toLocaleString()}</div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+  } else if (cfg.round === 2 && cfg.phase === 'r2_reveal') {
+    const r2 = snap.round2 || {};
+    const c = r2.case || {};
+    const votes = r2.optionVotes || [0, 0, 0];
+    const totalVotes = Math.max(1, votes.reduce((a, b) => a + b, 0));
+    stageHtml = `
+      <div class="led-rush-grid">
+        <div class="led-q-card">
+          <div>
+            <span class="pill" style="background:#E3F9F1;border-color:var(--mint-dark);color:var(--mint-dark)">Case ${(r2.casePos ?? 0) + 1}/${r2.totalCases || 3} · Root Cause Verified</span>
+            <h2 style="font-size:clamp(20px,2.1vw,26px);margin:10px 0 8px">${escapeHtml(c.title || '')}</h2>
+            <div style="display:grid;gap:8px;margin:10px 0">
+              ${(c.options || []).map((opt, idx) => {
+                const isOk = idx === c.correct;
+                const vPct = Math.round(((votes[idx] || 0) / totalVotes) * 100);
+                return `
+                  <div style="padding:10px 12px;border-radius:14px;border:2.5px solid ${isOk ? 'var(--mint-dark)' : 'var(--line)'};background:${isOk ? '#E5FBF3' : 'var(--bg)'}">
+                    <div style="display:flex;justify-content:space-between;font-weight:800;font-size:13px;margin-bottom:4px">
+                      <span>${isOk ? '✓' : ['A', 'B', 'C'][idx] + '.'} ${escapeHtml(opt)}</span>
+                      <span class="num">${votes[idx] || 0} votes (${vPct}%)</span>
+                    </div>
+                    <div class="rush-timer-bar" style="height:10px"><div class="rush-timer-fill" style="width:${vPct}%;background:${isOk ? 'var(--mint-dark)' : 'var(--indigo)'}"></div></div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <div style="background:#F4F7FF;border:2px solid var(--indigo);border-radius:14px;padding:12px;font-size:14px;font-weight:600">
+              💡 ${escapeHtml(c.insight || '')}
+            </div>
+          </div>
+        </div>
+        ${raceTrack(content.teams, snap.leaderboard, { showBreakdown: true })}
+      </div>
+    `;
+  } else {
+    const top3 = snap.leaderboard.slice(0, 3);
+    const ordered = [top3[1], top3[0], top3[2]].filter(Boolean);
+    const runnersUp = snap.leaderboard.slice(3, 6);
+    const mvps = (snap.mvpList || []).slice(0, 3);
+    stageHtml = `
+      <div class="led-world-card" style="padding:22px 26px;text-align:center;justify-content:space-around">
+        <img class="led-env-bg" src="/assets/env/grand_finale.webp" alt="" style="opacity:0.32">
+        <div style="position:relative;z-index:2">
+          <span class="kicker-pill" style="background:var(--marigold);color:var(--ink);border-color:#FFF">🏆 Grand National Intelligence Finale</span>
+          <h1 style="font-size:clamp(32px,4.2vw,54px);margin:8px 0 14px">National Conclave Champions!</h1>
+          <div class="podium-wrap">
+            ${ordered.map((entry) => {
+              const meta = content.teams[entry.teamIndex];
+              const cls = entry.rank === 1 ? 'first' : entry.rank === 2 ? 'second' : 'third';
+              const medal = entry.rank === 1 ? '🥇 Grand Champion' : entry.rank === 2 ? '🥈 2nd Place' : '🥉 3rd Place';
+              return `
+                <div class="podium-step ${cls} pop-in" style="border-color:${meta.dark}">
+                  <b style="font-size:14px;color:${meta.dark}">${medal}</b>
+                  <div style="display:flex;justify-content:center;margin:8px 0">${spriteAnim(meta, entry.rank === 1 ? 100 : 80, true)}</div>
+                  <h3 style="font-size:22px">${escapeHtml(meta.name)}</h3>
+                  <div class="num" style="font-family:var(--font-display);font-size:30px;font-weight:800;color:var(--indigo);margin:4px 0">${entry.score.toLocaleString()}</div>
+                  <small style="color:var(--ink-soft);font-weight:700">${entry.uniqueStates} States</small>
+                </div>
+              `;
+            }).join('')}
+          </div>
+          ${runnersUp.length ? `
+            <div class="podium-runners">
+              ${runnersUp.map((entry) => {
+                const meta = content.teams[entry.teamIndex];
+                return `<span class="runner-chip">#${entry.rank} <b>${escapeHtml(meta.name)}</b> <i class="num">${entry.score.toLocaleString()}</i></span>`;
+              }).join('')}
+            </div>
+          ` : ''}
+          ${mvps.length ? `
+            <div class="podium-runners" style="margin-top:8px">
+              <span style="font-size:12px;font-weight:800;color:#FFE28A;text-transform:uppercase">★ Conclave MVPs:</span>
+              ${mvps.map((m, i) => `<span class="runner-chip" style="background:#FFF8DF;border-color:var(--marigold-dark)">${i === 0 ? '👑' : '⭐'} ${escapeHtml(m.name)} (${escapeHtml(m.state)}) · <b class="num">${m.score}</b></span>`).join('')}
+            </div>
+          ` : ''}
+          <div class="sticker-stage" id="led-sticker-stage"></div>
         </div>
       </div>
     `;
@@ -427,6 +629,7 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
           <div class="led-pill"><span class="dot-live ${connected ? '' : 'off'}"></span> Room <b class="num">${escapeHtml(snap.code)}</b></div>
           <div class="led-pill num">👥 ${snap.stats.totalPlayers} · 🗺️ ${snap.stats.uniqueStates}/36</div>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="toggle-lang">${i18n.label()}</button>
           <button type="button" class="btn btn-ghost btn-sm" data-action="fullscreen">⛶ Fullscreen</button>
           <button type="button" class="btn btn-ghost btn-sm" data-action="toggle-sound">${soundEnabled ? '🔊' : '🔇'}</button>
         </div>

@@ -1,4 +1,5 @@
 import { escapeHtml } from './fx.js';
+import { i18n } from './i18n.js';
 
 /**
  * Shared Direction D1 + Claude Arcade UI components.
@@ -13,7 +14,22 @@ export function mascotImg(team, mood = 'idle', size = 84, extraClass = '') {
   return `<img src="${src}" alt="${escapeHtml(team.mascot)}" class="${extraClass}" style="width:${size}px;height:${size}px;object-fit:contain">`;
 }
 
-export function topBar({ content, code = '', connected = null, soundEnabled = false, rightSlot = '' }) {
+export function kpiRing(pct = 0, color = '#4057D6', text = '', size = 62) {
+  const p = Math.max(0, Math.min(1, Number(pct) || 0));
+  const r = 24;
+  const c = +(2 * Math.PI * r).toFixed(1);
+  const off = +(c * (1 - p)).toFixed(1);
+  return `
+    <svg viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true" style="flex-shrink:0">
+      <circle cx="32" cy="32" r="${r}" fill="none" stroke="#E4EAF8" stroke-width="8"/>
+      <circle cx="32" cy="32" r="${r}" fill="none" stroke="${color}" stroke-width="8" stroke-linecap="round"
+        stroke-dasharray="${c}" stroke-dashoffset="${off}" transform="rotate(-90 32 32)" style="transition:stroke-dashoffset 0.7s ease"/>
+      <text x="32" y="37" text-anchor="middle" font-family="var(--font-display)" font-size="13" font-weight="800" fill="#243047">${escapeHtml(text || `${Math.round(p * 100)}%`)}</text>
+    </svg>
+  `;
+}
+
+export function topBar({ code = '', connected = null, soundEnabled = false, rightSlot = '' }) {
   const connPill = code
     ? `<div class="pill"><span class="dot-live ${connected === false ? 'off' : ''}"></span> Room <span class="num">${escapeHtml(code)}</span></div>`
     : '';
@@ -22,10 +38,11 @@ export function topBar({ content, code = '', connected = null, soundEnabled = fa
       <a class="brand" href="/">
         <img src="/assets/vsk_play_logo.webp" class="brand-logo" alt="VSK PLAY — National Intelligence Challenge">
       </a>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <div class="topbar-actions">
         ${connPill}
         ${rightSlot}
-        <button type="button" class="btn btn-ghost btn-sm" data-action="toggle-sound">${soundEnabled ? '🔊 Sound on' : '🔇 Sound off'}</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-action="toggle-lang" title="Switch English / Hindi">${i18n.label()}</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-action="toggle-sound">${soundEnabled ? i18n.t('soundOn') : i18n.t('soundOff')}</button>
       </div>
     </header>
   `;
@@ -40,7 +57,7 @@ export function countdownOverlay(secondsLeft, teams = []) {
         <img src="/assets/vsk_play_logo.webp" class="hero-logo" style="margin:0 auto 10px" alt="VSK PLAY">
         <div class="kicker-pill" style="margin-bottom:16px">Synchronised Launch · VSK Arcade Rush</div>
         <div class="countdown-ring num">${label}</div>
-        <h1 style="font-size:clamp(30px,5vw,52px);margin-bottom:10px">${n > 0 ? 'Get Ready!' : 'Play Now!'}</h1>
+        <h1 style="font-size:clamp(30px,5vw,52px);margin-bottom:10px">${n > 0 ? i18n.t('getReady') : i18n.t('playNow')}</h1>
         <p style="color:#CFD9FF;font-size:18px;margin:0 auto 24px;max-width:40ch">Complete each interactive VSK mission quickly and cleanly — your accuracy and speed power your squad!</p>
         <div style="display:flex;justify-content:center;gap:14px;flex-wrap:wrap">
           ${teams.map((t) => spriteAnim(t, 68, true)).join('')}
@@ -63,33 +80,32 @@ export function raceTrack(teamsMeta, leaderboard, { compact = false, highlightTe
       </div>
       ${leaderboard.map((entry) => {
         const meta = teamsMeta[entry.teamIndex];
-        const pct = entry.score > 0 ? Math.max(10, Math.min(92, Math.round((entry.score / maxScore) * 86) + 6)) : 6;
-        const isMe = highlightTeam === entry.teamIndex;
-        const crown = entry.rank === 1 && entry.score > 0 ? '👑 ' : '';
-        const surge = !compact && entry.rankDelta > 0 ? `<span class="surge-tag">▲ +${entry.rankDelta}</span>` : '';
-        const subText = compact
-          ? `${entry.memberCount}p · ${entry.uniqueStates} States`
-          : showBreakdown
-            ? `✓ ${entry.fullNow || 0}/${entry.memberCount} Full${entry.partialNow ? ` · ⏳ ${entry.partialNow} Partial` : ''}`
-            : `${entry.memberCount} players · ${entry.uniqueStates} States`;
+        const pct = entry.score > 0 ? Math.max(11, Math.round((entry.score / maxScore) * 100)) : 8;
+        const isYou = highlightTeam === entry.teamIndex;
+        const deltaBadge = entry.rankDelta > 0
+          ? `<span class="rank-up">▲ +${entry.rankDelta}</span>`
+          : entry.rankDelta < 0
+            ? `<span class="rank-down">▼ ${entry.rankDelta}</span>`
+            : '';
         return `
-          <div class="race-lane ${entry.rank === 1 && entry.score > 0 ? 'leader' : ''}" style="${isMe ? `outline:3px solid ${meta.dark};` : ''}">
-            <div class="race-rank num">${crown}#${entry.rank}</div>
+          <div class="race-lane ${isYou ? 'highlight' : ''}">
+            <div class="race-avatar">${mascotImg(meta, entry.rank === 1 && entry.score > 0 ? 'celebrate' : 'idle', compact ? 38 : 44)}</div>
             <div style="min-width:0">
-              <div style="font-weight:800;font-size:${compact ? '13px' : '15px'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
-                ${escapeHtml(meta.name)} ${surge}
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px">
+                <b style="font-size:${compact ? '13px' : '15px'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                  #${entry.rank} ${escapeHtml(meta.name)} ${isYou ? '(You)' : ''} ${deltaBadge}
+                </b>
+                ${showBreakdown && entry.memberCount ? `<small class="num" style="font-size:11px;font-weight:700;color:var(--ink-soft)">✓${entry.fullNow} · ⏳${entry.partialNow || 0}/${entry.memberCount} · ${entry.avgAccuracyPct}% acc</small>` : ''}
               </div>
-              <small style="color:var(--ink-soft);font-weight:600">${subText}</small>
-            </div>
-            <div class="race-track-rail">
-              <div class="race-track-fill" style="width:${pct}%;background:linear-gradient(90deg, ${meta.soft}, ${meta.color});border-right:2px solid ${meta.dark}"></div>
-              <div class="race-runner" style="left:${pct}%">
-                ${spriteAnim(meta, compact ? 46 : 56, entry.lastGain > 0)}
+              <div class="race-track-rail">
+                <div class="race-track-fill" style="width:${pct}%;background:${meta.color};border-right:2px solid ${meta.dark}">
+                  ${entry.score >= 450 ? `<span class="num">${entry.score.toLocaleString()}</span>` : ''}
+                </div>
               </div>
             </div>
-            <div style="text-align:right">
-              <b class="num" style="font-family:var(--font-display);font-size:${compact ? '17px' : '21px'}">${entry.score.toLocaleString()}</b>
-              ${entry.lastGain > 0 ? `<small style="display:block;color:var(--mint-dark);font-weight:800">+${entry.lastGain}</small>` : '<small style="display:block;color:var(--ink-mut)">pts</small>'}
+            <div class="race-pts">
+              <div class="num">${entry.score.toLocaleString()}</div>
+              ${entry.lastGain ? `<span class="delta num">+${entry.lastGain}</span>` : ''}
             </div>
           </div>
         `;

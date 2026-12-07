@@ -180,7 +180,8 @@ function bindCatcherGame(root, q, mg, ctx, teamMeta) {
   let dodgedBad = 0;
   let mistakes = 0;
   let combo = 1;
-  let spawnTimer = 0.2;
+  let spawnTimer = 0.7;
+  let hintLeft = 2.0;
   let ended = false;
   let rafId = 0;
   let lastTs = performance.now();
@@ -254,12 +255,14 @@ function bindCatcherGame(root, q, mg, ctx, teamMeta) {
   const step = (now) => {
     const dt = Math.min(0.05, (now - lastTs) / 1000);
     lastTs = now;
+    if (hintLeft > 0) hintLeft = Math.max(0, hintLeft - dt);
 
     if (holdDir !== 0) {
       targetX = Math.max(58, Math.min(W - 58, playerX + holdDir * 440 * dt));
     }
     playerX += (targetX - playerX) * Math.min(1, dt * 15);
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+    if (hintLeft > 0) hintLeft = Math.max(0, hintLeft - dt);
 
     spawnTimer -= dt;
     if (queue.length > 0 && spawnTimer <= 0 && activeDrops.length < 2) {
@@ -297,6 +300,7 @@ function bindCatcherGame(root, q, mg, ctx, teamMeta) {
           vibrate(14);
           pops.push({ x: playerX, y: catchY - 30, text: `+100 ✓`, color: '#137D5F', life: 0.9 });
           setFeedback(root, `Safe Catch! ${d.why || d.text}`, 'ok');
+          ctx.onMood?.('happy');
         } else {
           mistakes++;
           combo = 1;
@@ -305,6 +309,7 @@ function bindCatcherGame(root, q, mg, ctx, teamMeta) {
           vibrate([15, 25, 15]);
           pops.push({ x: playerX, y: catchY - 30, text: `DPDP Leak!`, color: '#BD4533', life: 1.0 });
           setFeedback(root, `Dodge violations! ${d.why || d.text}`, 'bad');
+          ctx.onMood?.('think');
         }
         updateHud();
         ctx.sendProgress(resolved, totalItems);
@@ -405,9 +410,23 @@ function bindCatcherGame(root, q, mg, ctx, teamMeta) {
       g.fillText(p.text, p.x, p.y);
       g.globalAlpha = 1;
     }
+
+    if (hintLeft > 0) {
+      g.globalAlpha = Math.min(1, hintLeft);
+      drawRoundedRect(g, W / 2 - 145, 18, 290, 36, 18);
+      g.fillStyle = '#243047';
+      g.fill();
+      g.fillStyle = '#FFBE45';
+      g.font = '800 14px "DM Sans", sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('👆 Slide / Drag Left or Right!', W / 2, 36);
+      g.globalAlpha = 1;
+    }
     g.restore();
 
     if (queue.length === 0 && activeDrops.length === 0 && !ended) {
+      ctx.onMood?.('celebrate');
       finish();
       return;
     }
@@ -483,6 +502,7 @@ function bindRunnerGame(root, q, mg, ctx, teamMeta) {
   };
 
   let boostActive = false;
+  let hintLeft = 2.0;
   const boostBtn = root.querySelector('#runner-boost');
   if (boostBtn) {
     boostBtn.onclick = () => { if (!pauseAfterHit && !ended) boostActive = true; };
@@ -531,6 +551,7 @@ function bindRunnerGame(root, q, mg, ctx, teamMeta) {
   const step = (now) => {
     const dt = Math.min(0.05, (now - lastTs) / 1000);
     lastTs = now;
+    if (hintLeft > 0) hintLeft = Math.max(0, hintLeft - dt);
 
     runnerX += (laneCenter(lane) - runnerX) * Math.min(1, dt * 16);
     stripeOffset = (stripeOffset + dt * (boostActive ? 360 : 180)) % 44;
@@ -559,11 +580,13 @@ function bindRunnerGame(root, q, mg, ctx, teamMeta) {
           sfx.playLock();
           vibrate(18);
           setFeedback(root, `✓ Great dash! ${w.why || ''}`, 'ok');
+          ctx.onMood?.('happy');
         } else {
           mistakes++;
           sfx.playTick(true);
           vibrate([15, 25, 15]);
           setFeedback(root, `✕ Wrong gate! ${w.why || ''}`, 'bad');
+          ctx.onMood?.('think');
         }
         syncWaveDom();
         ctx.sendProgress(choices.length, waves.length);
@@ -622,6 +645,19 @@ function bindRunnerGame(root, q, mg, ctx, teamMeta) {
     g.fill();
     if (mascotSprite.complete && mascotSprite.naturalWidth) {
       g.drawImage(mascotSprite, runnerX - 30, H - 86 + bob, 60, 60);
+    }
+
+    if (hintLeft > 0) {
+      g.globalAlpha = Math.min(1, hintLeft);
+      drawRoundedRect(g, W / 2 - 150, H - 135, 300, 34, 17);
+      g.fillStyle = '#FFBE45';
+      g.fill();
+      g.fillStyle = '#243047';
+      g.font = '800 13px "DM Sans", sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('👆 Tap a Lane or Swipe Left / Right!', W / 2, H - 118);
+      g.globalAlpha = 1;
     }
 
     if (!ended) rafId = requestAnimationFrame(step);
@@ -737,6 +773,7 @@ function bindWhackGame(root, q, mg, ctx) {
         btn.classList.add('hit-ok');
         setTimeout(() => btn.classList.remove('hit-ok'), 320);
         setFeedback(root, `💥 Blocked! ${item.why || item.text}`, 'ok');
+        ctx.onMood?.('happy');
         ctx.sendProgress(blocked, threatsTotal);
       } else {
         mistakes++;
@@ -746,6 +783,7 @@ function bindWhackGame(root, q, mg, ctx) {
         btn.classList.add('hit-bad');
         setTimeout(() => btn.classList.remove('hit-bad'), 350);
         setFeedback(root, `Oops! Safe query: ${item.why || item.text}`, 'bad');
+        ctx.onMood?.('think');
       }
       updateHud();
       renderSlots(performance.now());

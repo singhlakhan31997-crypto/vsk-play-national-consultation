@@ -1,6 +1,7 @@
 import { sfx } from './audio.js';
 import { boom, celebrateScreen, toast, vibrate } from './fx.js';
 import { SessionClient } from './net.js';
+import { i18n } from './i18n.js';
 import { renderLanding, bindLanding } from './views/landing.js';
 import { renderMobile, bindMobile, initMiniGameState } from './views/mobile.js';
 import { renderLed, spawnLedSticker } from './views/led.js';
@@ -56,10 +57,10 @@ function updateLiveTimers() {
 
   const ledTimer = document.getElementById('led-timer');
   if (ledTimer && !cfg.paused && cfg.phase_end) {
-    if (cfg.phase === 'question') {
+    if (cfg.phase === 'question' || cfg.phase === 'investigate') {
       ledTimer.textContent = String(Math.ceil(left));
       ledTimer.classList.toggle('urgent', left <= 5);
-    } else if (cfg.phase === 'reveal') {
+    } else if (cfg.phase === 'reveal' || cfg.phase === 'r2_reveal') {
       ledTimer.textContent = `Next in ${Math.max(1, Math.ceil(left))}s`;
     } else if (cfg.phase === 'podium') {
       ledTimer.textContent = `${Math.max(1, Math.ceil(left))}s`;
@@ -71,13 +72,18 @@ function updateLiveTimers() {
     hostTimer.textContent = `${Math.ceil(left)}s`;
   }
 
-  if (view === 'play' && cfg.round === 1 && cfg.phase === 'question' && !cfg.paused) {
+  if (view === 'play' && ((cfg.round === 1 && cfg.phase === 'question') || (cfg.round === 2 && cfg.phase === 'investigate')) && !cfg.paused) {
     const dur = Math.max(1, cfg.q_duration);
     const pct = Math.max(0, Math.min(100, (left / dur) * 100));
     const fill = document.querySelector('.rush-timer-fill');
     if (fill) {
       fill.style.width = `${pct}%`;
       fill.classList.toggle('urgent', left <= 5);
+    }
+    const rNum = document.querySelector('.rush-timer-num');
+    if (rNum) {
+      rNum.textContent = `${Math.ceil(left)}s`;
+      rNum.classList.toggle('urgent', left <= 10);
     }
     const pill = document.getElementById('m-q-pill');
     if (pill) {
@@ -86,7 +92,7 @@ function updateLiveTimers() {
     }
   }
 
-  if (cfg.round === 1 && cfg.phase === 'question' && !cfg.paused) {
+  if ((cfg.round === 1 && cfg.phase === 'question') && !cfg.paused) {
     const sec = Math.ceil(left);
     if (sec <= 5 && sec >= 1 && sec !== state.lastCountdownTick) {
       state.lastCountdownTick = sec;
@@ -126,10 +132,10 @@ function handleStateUpdate(snap) {
 
   if (snap.config.last_burst_id > prevBurst) {
     state.lastBurstId = snap.config.last_burst_id;
-    if (snap.config.phase === 'reveal') {
+    if (snap.config.phase === 'reveal' || snap.config.phase === 'r2_reveal') {
       sfx.playReveal();
       if (view === 'led') celebrateScreen();
-    } else if (snap.config.phase === 'podium') {
+    } else if (snap.config.phase === 'podium' || snap.config.phase === 'finale') {
       sfx.playVictory();
       celebrateScreen();
     }
@@ -161,6 +167,8 @@ function handleStateUpdate(snap) {
     r: snap.config.round,
     p: snap.config.phase,
     q: snap.config.q_idx,
+    r2i: snap.config.r2_idx ?? 0,
+    r2c: snap.round2?.sharedClues?.length ?? 0,
     paused: snap.config.paused,
     auto: snap.config.auto_advance,
     tm: snap.config.team_mode,
@@ -176,7 +184,10 @@ function handleStateUpdate(snap) {
     sub: snap.stats.submittedCurrent,
     us: snap.stats.uniqueStates,
     rc: snap.statesRollCall?.length || 0,
+    mvp: snap.mvpList?.[0]?.score || 0,
+    feed: snap.recentFeed?.[0] || '',
     evId: snap.analytics?.events?.[0]?.id || 0,
+    lang: i18n.lang,
     lb: snap.leaderboard.map((x) => `${x.teamIndex}:${x.score}:${x.submittedNow}:${x.liveProgressPct}:${x.memberCount}`),
   });
 
@@ -224,17 +235,38 @@ const actions = {
     await state.client.fetchState();
   },
 
+  async shareR2Clue(clueIdx = null) {
+    try {
+      const payload = clueIdx !== null && !Number.isNaN(clueIdx) ? { clueIdx } : {};
+      await state.client.post('r2_clue', payload);
+      await state.client.fetchState();
+    } catch (err) {
+      toast(err.message);
+    }
+  },
+
+  async submitR2Answer(choice, cluesViewed = 0) {
+    try {
+      await state.client.post('r2_answer', { choice, cluesViewed });
+      vibrate([22, 25, 22]);
+      sfx.playReveal();
+      await state.client.fetchState();
+    } catch (err) {
+      toast(err.message);
+    }
+  },
+
   rerender() {
     render();
   },
 
-  async createRoom({ hostKey, qDuration, autoAdvance, teamMode = 'mixed', revealThreshold = 100, planId, questions }) {
+  async createRoom({ hostKey, qDuration, autoAdvance, teamMode = 'mixed', revealThreshold = 100, startRound = 1, r2Cases, planId, questions }) {
     try {
       sessionStorage.setItem('vsk-host-key', hostKey);
       const res = await fetch('/api/create', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Host': hostKey },
-        body: JSON.stringify({ qDuration, autoAdvance, teamMode, revealThreshold, planId, questions }),
+        body: JSON.stringify({ qDuration, autoAdvance, teamMode, revealThreshold, startRound, r2Cases, planId, questions }),
       });
       if (!res.ok) throw new Error(await res.text());
       const data = await res.json();
@@ -369,6 +401,11 @@ appEl.addEventListener('click', async (ev) => {
   if (!btn) return;
   const act = btn.dataset.action;
 
+  if (act === 'toggle-lang') {
+    i18n.toggle();
+    render();
+    return;
+  }
   if (act === 'toggle-sound') {
     sfx.toggle();
     render();

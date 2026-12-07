@@ -1,4 +1,4 @@
-import { topBar, mascotImg } from '../components.js';
+import { topBar, mascotImg, kpiRing } from '../components.js';
 import { escapeHtml } from '../fx.js';
 
 /**
@@ -29,20 +29,29 @@ export function renderAnalytics({ snap, content, connected, soundEnabled }) {
           <b class="num">${totalP}</b>
           <span style="font-size:12px;color:var(--ink-soft);font-weight:600">${a.humansCount} live · ${a.botsCount} sim</span>
         </div>
-        <div class="kpi-card">
-          <small>National Coverage</small>
-          <b class="num">${snap.stats.uniqueStates} / 36</b>
-          <span style="font-size:12px;color:var(--ink-soft);font-weight:600">${Math.round((snap.stats.uniqueStates / 36) * 100)}% States &amp; UTs</span>
+        <div class="kpi-card" style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <div>
+            <small>National Coverage</small>
+            <b class="num">${snap.stats.uniqueStates} / 36</b>
+            <span style="font-size:12px;color:var(--ink-soft);font-weight:600">States &amp; UTs</span>
+          </div>
+          ${kpiRing(Math.round((snap.stats.uniqueStates / 36) * 100), 'var(--mint-dark)', `${Math.round((snap.stats.uniqueStates / 36) * 100)}%`, 58)}
         </div>
-        <div class="kpi-card">
-          <small>Current Mission Done</small>
-          <b class="num">${subPct}%</b>
-          <span style="font-size:12px;color:var(--ink-soft);font-weight:600">${snap.stats.submittedCurrent} of ${totalP} completed</span>
+        <div class="kpi-card" style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <div>
+            <small>Current Stage Done</small>
+            <b class="num">${snap.stats.submittedCurrent} / ${totalP}</b>
+            <span style="font-size:12px;color:var(--ink-soft);font-weight:600">Completed</span>
+          </div>
+          ${kpiRing(subPct, 'var(--indigo)', `${subPct}%`, 58)}
         </div>
-        <div class="kpi-card">
-          <small>Mean Accuracy</small>
-          <b class="num">${avgTeamAcc}${avgTeamAcc === '–' ? '' : '%'}</b>
-          <span style="font-size:12px;color:var(--ink-soft);font-weight:600">Phase: ${escapeHtml(cfg.phase)}</span>
+        <div class="kpi-card" style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <div>
+            <small>Mean Accuracy</small>
+            <b class="num">${avgTeamAcc}${avgTeamAcc === '–' ? '' : '%'}</b>
+            <span style="font-size:12px;color:var(--ink-soft);font-weight:600">R${cfg.round} · ${escapeHtml(cfg.phase)}</span>
+          </div>
+          ${kpiRing(avgTeamAcc === '–' ? 0 : Number(avgTeamAcc), 'var(--marigold-dark)', avgTeamAcc === '–' ? '–' : `${Math.round(Number(avgTeamAcc))}%`, 58)}
         </div>
       </div>
 
@@ -93,10 +102,13 @@ export function renderAnalytics({ snap, content, connected, soundEnabled }) {
                     </span>
                   </div>
                   ${q.responses ? `
-                    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;font-size:13px;font-weight:700">
-                      <div>Clean Sweeps: <b style="color:var(--mint-dark)">${q.cleanRatePct}%</b></div>
-                      <div>Avg Mistakes: <b style="color:var(--terracotta-dark)">${q.avgMistakes ?? 0}</b></div>
-                      <div>Pillar: <b style="color:var(--indigo)">${escapeHtml(q.pillar)}</b></div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+                      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;font-size:13px;font-weight:700;flex:1">
+                        <div>Clean Sweeps: <b style="color:var(--mint-dark)">${q.cleanRatePct}%</b></div>
+                        <div>Avg Mistakes: <b style="color:var(--terracotta-dark)">${q.avgMistakes ?? 0}</b></div>
+                        <div>Pillar: <b style="color:var(--indigo)">${escapeHtml(q.pillar)}</b></div>
+                      </div>
+                      ${kpiRing(q.cleanRatePct ?? 0, 'var(--mint-dark)', `${q.cleanRatePct ?? 0}%`, 46)}
                     </div>
                   ` : `<div style="font-size:13px;color:var(--ink-mut);font-weight:600">Awaiting mission completions…</div>`}
                 </div>
@@ -121,6 +133,30 @@ export function renderAnalytics({ snap, content, connected, soundEnabled }) {
         </div>
 
         <aside style="display:grid;gap:18px">
+          <section class="card">
+            <h3 style="font-size:19px;margin-bottom:10px">★ Top Individual Delegates (MVP)</h3>
+            ${(snap.mvpList || []).length ? `
+              <div style="display:grid;gap:8px">
+                ${(snap.mvpList || []).map((m, idx) => {
+                  const tMeta = content.teams[m.teamIndex] || content.teams[0];
+                  return `
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:12px;background:var(--bg);border:1.5px solid ${idx === 0 ? 'var(--marigold-dark)' : 'var(--line)'}">
+                      <div style="display:flex;align-items:center;gap:8px;min-width:0">
+                        <b class="num" style="width:20px">${idx === 0 ? '👑' : `#${idx + 1}`}</b>
+                        ${mascotImg(tMeta, 'idle', 26)}
+                        <div style="min-width:0">
+                          <b style="display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(m.name)}</b>
+                          <small style="color:var(--ink-soft);font-size:11px">${escapeHtml(m.state)}</small>
+                        </div>
+                      </div>
+                      <b class="num" style="color:var(--indigo);font-size:14px">${m.score.toLocaleString()}</b>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : '<p style="color:var(--ink-mut);font-size:13px">MVP leaderboard updates live once missions begin…</p>'}
+          </section>
+
           <section class="card">
             <h3 style="font-size:19px;margin-bottom:10px">Role Composition</h3>
             ${content.roles.map((r) => {
@@ -148,15 +184,20 @@ export function renderAnalytics({ snap, content, connected, soundEnabled }) {
                 const p = ev.payload || {};
                 const teamName = typeof p.team === 'number' ? content.teams[p.team]?.name : '';
                 let desc = JSON.stringify(p);
-                if (ev.kind === 'room_created') desc = `Room ${p.code} opened (${p.q_duration}s per mission)`;
+                if (ev.kind === 'room_created') desc = `Room ${p.code} opened (${p.games ?? 5} games · ${p.timing_mode || 'moderator'} timing)`;
                 else if (ev.kind === 'join') desc = `${p.name} (${p.state} · ${p.role}) joined ${teamName}`;
                 else if (ev.kind === 'simulate_bots') desc = `Added ${p.count} simulated delegates across mixed squads`;
                 else if (ev.kind === 'countdown') desc = `Synchronised countdown started for Arcade Rush`;
                 else if (ev.kind === 'question') desc = `Mission ${(p.q_idx ?? 0) + 1} opened`;
                 else if (ev.kind === 'answer') desc = `${p.name} (${teamName}) completed M${(p.q_idx ?? 0) + 1}${p.clean ? ' ★ Clean Sweep!' : ''}`;
                 else if (ev.kind === 'reveal') desc = `Revealed M${(p.q_idx ?? 0) + 1} & updated team race`;
-                else if (ev.kind === 'podium') desc = `Arcade Rush Podium celebrated`;
-                else if (ev.kind === 'round_transition') desc = `Auto-advanced to Round ${p.round}: ${p.title}`;
+                else if (ev.kind === 'podium') desc = `Round 1 Winners celebrated — awaiting Round 2`;
+                else if (ev.kind === 'round2_started' || ev.kind === 'round_transition') desc = `Round 2 (${p.cases ? `${p.cases} cases` : p.title || 'Suryapur Mystery'}) started`;
+                else if (ev.kind === 'r2_case') desc = `Opened District Case #${(p.case_pos ?? 0) + 1}: ${p.title || ''}`;
+                else if (ev.kind === 'r2_clue') desc = `${p.name} shared Clue #${(p.clue_idx ?? 0) + 1} to Squad Board`;
+                else if (ev.kind === 'r2_answer') desc = `${p.name} diagnosed Case (${p.correct ? '✓ Correct' : 'Recorded'})`;
+                else if (ev.kind === 'r2_reveal') desc = `Verified Root Cause for Case #${(p.case_pos ?? 0) + 1}`;
+                else if (ev.kind === 'finale') desc = `Grand National Championship Finale crowned!`;
                 return `
                   <div style="padding:8px 10px;border-radius:12px;background:var(--bg);border:1.5px solid var(--line);font-size:13px">
                     <div style="display:flex;justify-content:space-between;font-weight:700">

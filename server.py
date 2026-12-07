@@ -604,9 +604,31 @@ def compute_and_lock_team_scores(code: str, q_idx: int) -> None:
         )
 
 
+def active_q_slot(cfg: dict[str, Any]) -> int:
+    if cfg.get("round") == 2:
+        return 100 + int(cfg.get("r2_idx", 0))
+    return int(cfg.get("q_idx", 0))
+
+
+def round2_cases_list(cfg: dict[str, Any]) -> list[dict[str, Any]]:
+    cases_bank = CONTENT.get("cases", [])
+    indices = cfg.get("r2_cases") or [0, 6, 7]
+    out = []
+    for pos, ci in enumerate(indices):
+        if 0 <= int(ci) < len(cases_bank):
+            c = dict(cases_bank[int(ci)])
+            c["casePos"] = pos
+            out.append(c)
+    if not out and cases_bank:
+        c = dict(cases_bank[0])
+        c["casePos"] = 0
+        out.append(c)
+    return out
+
+
 def current_team_standings(code: str, cfg: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     players = rows("SELECT id, name, state, role, team, is_bot, joined_at FROM players WHERE room=? ORDER BY joined_at ASC", code)
-    q_idx = cfg["q_idx"]
+    q_idx = active_q_slot(cfg)
     phase = cfg["phase"]
     q_answers = rows("SELECT player_id, meta, total_pts FROM answers WHERE room=? AND q_idx=?", code, q_idx)
     q_ans_set = {a["player_id"] for a in q_answers}
@@ -734,6 +756,7 @@ def build_snapshot(code: str, cfg: dict[str, Any], view: str = "play", player: d
 
     qs = room_questions(cfg)
     q_idx = min(max(0, cfg["q_idx"]), max(0, len(qs) - 1))
+    score_slot = active_q_slot(cfg)
     phase = cfg["phase"]
     q_meta = dict(qs[q_idx])
     if q_meta["type"] == "lasso":
@@ -757,14 +780,34 @@ def build_snapshot(code: str, cfg: dict[str, Any], view: str = "play", player: d
             ],
         }
 
-    q_answers = rows("SELECT * FROM answers WHERE room=? AND q_idx=?", code, q_idx)
+    q_answers = rows("SELECT * FROM answers WHERE room=? AND q_idx=?", code, score_slot)
     submitted_count = len(q_answers)
     total_players = len(players)
     online_count = sum(1 for p in players if (now - p["last_seen"]) < 45 or p["is_bot"])
     standings, ranked = current_team_standings(code, cfg)
 
+    # Top individual MVP delegates (real + simulated combined, humans prioritized on ties)
+    player_totals = {
+        r["player_id"]: r["pts"]
+        for r in rows("SELECT player_id, SUM(total_pts) AS pts FROM answers WHERE room=? GROUP BY player_id", code)
+    }
+    mvp_list = sorted(
+        [
+            {
+                "id": p["id"],
+                "name": p["name"],
+                "state": p["state"],
+                "teamIndex": p["team"],
+                "score": int(player_totals.get(p["id"], 0)),
+                "isBot": bool(p["is_bot"]),
+            }
+            for p in players
+        ],
+        key=lambda x: (-x["score"], x["isBot"], x["name"]),
+    )[:5]
+
     reveal_data = None
-    if phase in ("reveal", "podium") or (view in ("host", "analytics") and q_answers):
+    if phase in ("reveal", "podium", "r2_reveal", "finale") or (view in ("host", "analytics") and q_answers):
         metas = [json.loads(a["meta"] or "{}") for a in q_answers]
         full_count = sum(1 for m in metas if not m.get("partial"))
         partial_count = sum(1 for m in metas if m.get("partial"))
@@ -773,7 +816,7 @@ def build_snapshot(code: str, cfg: dict[str, Any], view: str = "play", player: d
         avg_time_s = round(sum(a["elapsed_ms"] for a in q_answers) / len(q_answers) / 1000.0, 1) if q_answers else 0.0
         fastest_ms = min((a["elapsed_ms"] for a in q_answers), default=0)
         reveal_data = {
-            "qIdx": q_idx,
+            "qIdx": score_slot,
             "responses": len(q_answers),
             "fullCount": full_count,
             "partialCount": partial_count,
@@ -785,12 +828,64 @@ def build_snapshot(code: str, cfg: dict[str, Any], view: str = "play", player: d
             "fastestSec": round(fastest_ms / 1000.0, 1) if fastest_ms else None,
         }
 
+    # Round 2 Case State
+    round2_data = None
+    r2_cases = round2_cases_list(cfg)
+    r2_idx = min(max(0, int(cfg.get("r2_idx", 0))), max(0, len(r2_cases) - 1))
+    if r2_cases:
+        cur_case = r2_cases[r2_idx]
+        show_r2_key = phase in ("r2_reveal", "finale") or view == "host"
+        r2_slot = 100 + r2_idx
+        r2_answers = q_answers if cfg.get("round") == 2 else rows("SELECT * FROM answers WHERE room=? AND q_idx=?", code, r2_slot)
+        vote_counts = [0] * len(cur_case["options"])
+        for ra in r2_answers:
+            rm = json.loads(ra["meta"] or "{}")
+            ch = rm.get("choice")
+            if isinstance(ch, int) and 0 <= ch < len(vote_counts):
+                vote_counts[ch] += 1
+        shared_events = rows(
+            "SELECT payload FROM events WHERE room=? AND kind='r2_clue' ORDER BY id ASC",
+            code,
+        )
+        all_shared_for_case = [
+            json.loads(ev["payload"])
+            for ev in shared_events
+            if json.loads(ev["payload"]).get("r2_idx") == r2_idx
+        ]
+        my_clue_idx = (int(player["id"][:6], 16) % len(cur_case["clues"])) if player else 0
+        team_shared = (
+            [s for s in all_shared_for_case if s.get("team") == player["team"]]
+            if player else all_shared_for_case
+        )
+        round2_data = {
+            "casePos": r2_idx,
+            "totalCases": len(r2_cases),
+            "case": {
+                "index": cur_case["index"],
+                "id": cur_case["id"],
+                "title": cur_case["title"],
+                "topic": cur_case["topic"],
+                "prompt": cur_case["prompt"],
+                "options": cur_case["options"],
+                "duration": cur_case.get("duration", 45),
+                "cluesCount": len(cur_case["clues"]),
+                "correct": cur_case["correct"] if show_r2_key else None,
+                "insight": cur_case["insight"] if show_r2_key else None,
+                "allClues": cur_case["clues"] if show_r2_key else None,
+            },
+            "myClueIdx": my_clue_idx,
+            "myClueText": cur_case["clues"][my_clue_idx],
+            "sharedClues": team_shared[-12:],
+            "sharedCount": len({(s.get("team"), s.get("clue_idx")) for s in all_shared_for_case}),
+            "optionVotes": vote_counts if show_r2_key else None,
+        }
+
     me = None
     if player:
         my_answers = rows("SELECT * FROM answers WHERE room=? AND player_id=? ORDER BY q_idx ASC", code, player["id"])
         my_ans_map = {a["q_idx"]: a for a in my_answers}
         total_my_score = sum(a["total_pts"] for a in my_answers)
-        cur_ans = my_ans_map.get(q_idx)
+        cur_ans = my_ans_map.get(score_slot)
         cur_formatted = None
         if cur_ans:
             m = json.loads(cur_ans["meta"] or "{}")
@@ -803,6 +898,7 @@ def build_snapshot(code: str, cfg: dict[str, Any], view: str = "play", player: d
                 "mistakes": m.get("mistakes", 0),
                 "correct": m.get("correct", 0),
                 "total": m.get("total", 0),
+                "choice": m.get("choice"),
                 "clean": m.get("clean", False),
             }
         me = {
@@ -815,6 +911,17 @@ def build_snapshot(code: str, cfg: dict[str, Any], view: str = "play", player: d
             "answeredCount": len(my_answers),
             "currentAnswer": cur_formatted,
         }
+
+    # Live Shoutout Highlights for LED Ticker
+    recent_feed = []
+    for ev in rows("SELECT kind, payload, created_at FROM events WHERE room=? AND kind IN ('answer','r2_clue','r2_answer') ORDER BY id DESC LIMIT 6", code):
+        p = json.loads(ev["payload"])
+        if ev["kind"] == "answer" and p.get("clean"):
+            recent_feed.append(f"★ {p.get('name')} ({p.get('state')}) nailed a Clean Sweep!")
+        elif ev["kind"] == "r2_clue":
+            recent_feed.append(f"🔍 {p.get('name')} shared Clue #{int(p.get('clue_idx',0))+1}!")
+        elif ev["kind"] == "r2_answer" and p.get("clean"):
+            recent_feed.append(f"🕵️ {p.get('name')} solved Case #{int(p.get('r2_idx',0))+1}!")
 
     analytics_data = None
     if view in ("analytics", "host"):
@@ -881,6 +988,9 @@ def build_snapshot(code: str, cfg: dict[str, Any], view: str = "play", player: d
         ],
         "teams": standings,
         "leaderboard": ranked,
+        "mvpList": mvp_list,
+        "recentFeed": recent_feed,
+        "round2": round2_data,
         "reveal": reveal_data,
         "me": me,
         "recentStickers": list(LIVE_STICKERS[code])[-8:],
@@ -944,7 +1054,7 @@ def transition_to_reveal(code: str, cfg: dict[str, Any], now: float) -> dict[str
     _, current_ranked = current_team_standings(code, cfg)
     cfg["prev_team_ranks"] = {str(item["teamIndex"]): item["rank"] for item in current_ranked}
 
-    q_idx = cfg["q_idx"]
+    q_idx = active_q_slot(cfg)
     prog_map = LIVE_PROGRESS.get(code, {}).get(q_idx, {})
     existing_ans = {a["player_id"] for a in rows("SELECT player_id FROM answers WHERE room=? AND q_idx=?", code, q_idx)}
 
@@ -963,13 +1073,13 @@ def transition_to_reveal(code: str, cfg: dict[str, Any], now: float) -> dict[str
                 )
 
         compute_and_lock_team_scores(code, q_idx)
-        cfg["phase"] = "reveal"
+        cfg["phase"] = "r2_reveal" if cfg.get("round") == 2 else "reveal"
         cfg["paused"] = False
         cfg["started_at"] = now
         cfg["phase_end"] = (now + cfg["reveal_duration"]) if cfg["auto_advance"] else 0
         cfg["last_burst_id"] = cfg.get("last_burst_id", 0) + 1
         save_room(code, cfg)
-        log_event(code, "reveal", {"q_idx": q_idx})
+        log_event(code, "r2_reveal" if cfg.get("round") == 2 else "reveal", {"q_idx": q_idx})
         DB.execute("COMMIT")
     except Exception:
         DB.execute("ROLLBACK")
@@ -983,18 +1093,32 @@ def advance_step(code: str, cfg: dict[str, Any], now: float) -> dict[str, Any]:
     q_idx = cfg["q_idx"]
     qs = room_questions(cfg)
     total_q = len(qs)
+    r2_cases = round2_cases_list(cfg)
+    r2_idx = int(cfg.get("r2_idx", 0))
 
     if rnd == 0:
-        cfg.update(
-            round=1,
-            phase="countdown",
-            q_idx=0,
-            paused=False,
-            started_at=now,
-            phase_end=now + 3.0,
-            paused_left=0,
-        )
-        log_event(code, "countdown", {"round": 1})
+        if cfg.get("start_round") == 2:
+            cfg.update(
+                round=2,
+                phase="briefing",
+                r2_idx=0,
+                paused=False,
+                started_at=now,
+                phase_end=0,
+                paused_left=0,
+            )
+            log_event(code, "round_transition", {"round": 2, "title": "The Suryapur Mystery"})
+        else:
+            cfg.update(
+                round=1,
+                phase="countdown",
+                q_idx=0,
+                paused=False,
+                started_at=now,
+                phase_end=now + 3.0,
+                paused_left=0,
+            )
+            log_event(code, "countdown", {"round": 1})
     elif rnd == 1 and phase == "countdown":
         dur = effective_q_duration(cfg, 0)
         cfg.update(
@@ -1023,11 +1147,12 @@ def advance_step(code: str, cfg: dict[str, Any], now: float) -> dict[str, Any]:
             )
             log_event(code, "question", {"q_idx": cfg["q_idx"], "duration": dur})
         else:
+            # Hold indefinitely on Round 1 Podium until Moderator decides whether/when to launch Round 2
             cfg.update(
                 phase="podium",
                 paused=False,
                 started_at=now,
-                phase_end=(now + cfg["podium_duration"]) if cfg["auto_advance"] else 0,
+                phase_end=0,
                 paused_left=0,
                 last_burst_id=cfg.get("last_burst_id", 0) + 1,
             )
@@ -1036,14 +1161,112 @@ def advance_step(code: str, cfg: dict[str, Any], now: float) -> dict[str, Any]:
         cfg.update(
             round=2,
             phase="briefing",
+            r2_idx=0,
             paused=False,
             started_at=now,
             phase_end=0,
             paused_left=0,
         )
         log_event(code, "round_transition", {"round": 2, "title": "The Suryapur Mystery"})
+    elif rnd == 2 and phase == "briefing":
+        case_obj = r2_cases[0]
+        dur = int(case_obj.get("duration", 45))
+        cfg.update(
+            phase="investigate",
+            r2_idx=0,
+            q_duration=dur,
+            paused=False,
+            started_at=now,
+            phase_end=now + dur,
+            paused_left=0,
+        )
+        log_event(code, "r2_case", {"r2_idx": 0, "title": case_obj["title"]})
+    elif rnd == 2 and phase == "investigate":
+        return transition_to_reveal(code, cfg, now)
+    elif rnd == 2 and phase == "r2_reveal":
+        if r2_idx + 1 < len(r2_cases):
+            nxt = r2_idx + 1
+            case_obj = r2_cases[nxt]
+            dur = int(case_obj.get("duration", 45))
+            cfg.update(
+                r2_idx=nxt,
+                phase="investigate",
+                q_duration=dur,
+                paused=False,
+                started_at=now,
+                phase_end=now + dur,
+                paused_left=0,
+            )
+            log_event(code, "r2_case", {"r2_idx": nxt, "title": case_obj["title"]})
+        else:
+            cfg.update(
+                phase="finale",
+                paused=False,
+                started_at=now,
+                phase_end=0,
+                paused_left=0,
+                last_burst_id=cfg.get("last_burst_id", 0) + 1,
+            )
+            log_event(code, "finale", {"round": 2})
     save_room(code, cfg)
     return cfg
+
+
+async def schedule_bots_for_r2_case(code: str, r2_idx: int, dur: float) -> None:
+    bots = rows("SELECT id, team, name, state FROM players WHERE room=? AND is_bot=1", code)
+    if not bots:
+        return
+    cfg_now = load_room(code)
+    r2_cases = round2_cases_list(cfg_now)
+    case_obj = r2_cases[min(r2_idx, len(r2_cases) - 1)]
+    slot = 100 + r2_idx
+
+    async def bot_investigate(b: dict[str, Any], delay: float) -> None:
+        await asyncio.sleep(delay * 0.4)
+        try:
+            cfg = load_room(code)
+            if cfg["round"] == 2 and cfg["phase"] == "investigate" and cfg.get("r2_idx", 0) == r2_idx and not cfg["paused"]:
+                c_idx = int(b["id"][:6], 16) % len(case_obj["clues"])
+                log_event(code, "r2_clue", {
+                    "r2_idx": r2_idx, "clue_idx": c_idx, "text": case_obj["clues"][c_idx],
+                    "team": b["team"], "name": b["name"], "state": b["state"], "player_id": b["id"],
+                })
+                LIVE_PROGRESS[code][slot][b["id"]] = (1, 2)
+                await broadcast_room(code, {"kind": "r2_clue"})
+        except Exception:
+            return
+
+        await asyncio.sleep(max(0.4, delay * 0.6))
+        try:
+            cfg = load_room(code)
+            if cfg["round"] != 2 or cfg["phase"] != "investigate" or cfg.get("r2_idx", 0) != r2_idx or cfg["paused"]:
+                return
+            now = time.time()
+            if now > cfg["phase_end"]:
+                return
+            if rows("SELECT 1 FROM answers WHERE room=? AND player_id=? AND q_idx=?", code, b["id"], slot):
+                return
+            right = int(case_obj["correct"])
+            choice = right if random.random() < 0.78 else ((right + random.choice([1, 2])) % 3)
+            is_ok = (choice == right)
+            acc = 1000 if is_ok else 250
+            spd = round(300 * max(0.0, (cfg["phase_end"] - now) / max(1.0, float(dur)))) if is_ok else 0
+            stk = 150 if is_ok else 0
+            meta = {"choice": choice, "correct": 1 if is_ok else 0, "total": 1, "mistakes": 0 if is_ok else 1, "ratio": 1.0 if is_ok else 0.25, "clean": is_ok}
+            DB.execute(
+                "INSERT OR IGNORE INTO answers VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (code, b["id"], slot, json.dumps(meta), int(delay * 1000), acc, spd, stk, acc + spd + stk, now),
+            )
+            LIVE_PROGRESS[code][slot][b["id"]] = (2, 2)
+            await broadcast_room(code, {"kind": "r2_answer"})
+        except Exception:
+            pass
+
+    tasks = []
+    for i, b in enumerate(bots):
+        dly = min(max(2.0, dur * 0.55), 1.8 + i * 0.3 + random.uniform(0.1, 0.7))
+        tasks.append(asyncio.create_task(bot_investigate(b, dly)))
+    BOT_TASKS[code].extend(tasks)
 
 
 def build_bot_payload(code: str, q_meta: dict[str, Any]) -> tuple[Any, int]:
@@ -1181,12 +1404,13 @@ async def tick_loop() -> None:
                 cfg = advance_step(code, cfg, now)
                 changed = True
                 asyncio.create_task(schedule_bots_for_question(code, cfg["q_idx"], cfg["q_duration"]))
-            elif rnd == 1 and phase == "question":
+            elif (rnd == 1 and phase == "question") or (rnd == 2 and phase == "investigate"):
+                slot = active_q_slot(cfg)
                 players = rows("SELECT id, is_bot, last_seen FROM players WHERE room=?", code)
                 active_ids = {p["id"] for p in players if p["is_bot"] or (now - p["last_seen"]) < 60}
                 if not active_ids:
                     active_ids = {p["id"] for p in players}
-                ans_ids = {a["player_id"] for a in rows("SELECT player_id FROM answers WHERE room=? AND q_idx=?", code, cfg["q_idx"])}
+                ans_ids = {a["player_id"] for a in rows("SELECT player_id FROM answers WHERE room=? AND q_idx=?", code, slot)}
                 thresh = int(cfg.get("reveal_threshold", 100))
                 elapsed = now - cfg.get("started_at", now)
                 all_done = False
@@ -1204,9 +1428,11 @@ async def tick_loop() -> None:
                 changed = True
                 if cfg["phase"] == "question":
                     asyncio.create_task(schedule_bots_for_question(code, cfg["q_idx"], cfg["q_duration"]))
-            elif rnd == 1 and phase == "podium" and cfg.get("auto_advance") and end and now >= end:
+            elif rnd == 2 and phase == "r2_reveal" and cfg.get("auto_advance") and end and now >= end:
                 cfg = advance_step(code, cfg, now)
                 changed = True
+                if cfg["phase"] == "investigate":
+                    asyncio.create_task(schedule_bots_for_r2_case(code, cfg.get("r2_idx", 0), cfg["q_duration"]))
 
             if changed:
                 await broadcast_room(code, {"kind": "transition", "phase": cfg["phase"], "round": cfg["round"]})
@@ -1362,6 +1588,36 @@ async def api_host_plans_delete(req: web.Request) -> web.Response:
     return web.json_response({"ok": True})
 
 
+async def api_host_rooms(req: web.Request) -> web.Response:
+    require_host(req)
+    room_rows = rows("SELECT code, config, created_at, touched FROM rooms ORDER BY touched DESC LIMIT 20")
+    out = []
+    for r in room_rows:
+        code = r["code"]
+        cfg = json.loads(r["config"])
+        p_rows = rows("SELECT DISTINCT state FROM players WHERE room=?", code)
+        p_cnt = DB.execute("SELECT COUNT(*) FROM players WHERE room=?", (code,)).fetchone()[0]
+        top = rows(
+            "SELECT team, SUM(total_pts) AS pts FROM team_round_scores WHERE room=? GROUP BY team ORDER BY pts DESC LIMIT 1",
+            code,
+        )
+        top_team = CONTENT["teams"][top[0]["team"]]["name"] if top and top[0]["pts"] > 0 else None
+        out.append({
+            "code": code,
+            "round": cfg.get("round", 0),
+            "phase": cfg.get("phase", "lobby"),
+            "planId": cfg.get("plan_id", ""),
+            "gamesCount": len(room_questions(cfg)),
+            "r2Count": len(round2_cases_list(cfg)),
+            "playersCount": p_cnt,
+            "uniqueStates": len(p_rows),
+            "topTeam": top_team,
+            "createdAt": r["created_at"],
+            "touchedAt": r["touched"],
+        })
+    return web.json_response({"rooms": out})
+
+
 async def api_create(req: web.Request) -> web.Response:
     require_host(req)
     body = await req.json()
@@ -1378,6 +1634,12 @@ async def api_create(req: web.Request) -> web.Response:
     require(team_mode in ("mixed", "state_cluster"), "Team mode must be mixed or state_cluster.")
     reveal_thresh = int(body.get("revealThreshold", 100))
     require(reveal_thresh in (0, 85, 100), "Threshold must be 0, 85, or 100.")
+    start_round = int(body.get("startRound", 1))
+    require(start_round in (1, 2), "Start round must be 1 or 2.")
+    r2_cases_in = body.get("r2Cases") or [0, 6, 7]
+    max_c = max(0, len(CONTENT.get("cases", [])) - 1)
+    r2_cases = [max(0, min(max_c, int(c))) for c in (r2_cases_in if isinstance(r2_cases_in, list) else [0])][:6] or [0]
+
     playlist, plan_id = resolve_playlist(body.get("planId"), body.get("questions"))
     first_dur = uniform_dur if timing_mode == "uniform" else int(playlist[0].get("duration", 35))
     code = secrets.token_hex(3).upper()
@@ -1385,7 +1647,10 @@ async def api_create(req: web.Request) -> web.Response:
     cfg = {
         "round": 0,
         "phase": "lobby",
+        "start_round": start_round,
         "q_idx": 0,
+        "r2_idx": 0,
+        "r2_cases": r2_cases,
         "plan_id": plan_id,
         "timing_mode": timing_mode,
         "uniform_duration": uniform_dur,
@@ -1405,7 +1670,7 @@ async def api_create(req: web.Request) -> web.Response:
         "last_burst_id": 0,
     }
     DB.execute("INSERT INTO rooms VALUES(?,?,?,?)", (code, json.dumps(cfg), now, now))
-    log_event(code, "room_created", {"code": code, "plan_id": plan_id, "games": len(playlist), "timing_mode": timing_mode})
+    log_event(code, "room_created", {"code": code, "plan_id": plan_id, "games": len(playlist), "timing_mode": timing_mode, "start_round": start_round})
     return web.json_response({"code": code})
 
 
@@ -1517,26 +1782,134 @@ async def api_room(req: web.Request) -> web.Response:
         await broadcast_room(code, {"kind": "answer", "qIdx": q_idx, "team": player["team"]})
         return web.json_response({"ok": True})
 
+    if op == "r2_clue":
+        player = get_player(req, code)
+        if not player:
+            raise web.HTTPUnauthorized(text="Join the room first.")
+        require(cfg["round"] == 2 and cfg["phase"] == "investigate", "Case investigation is not active.")
+        r2_idx = int(cfg.get("r2_idx", 0))
+        r2_cases = round2_cases_list(cfg)
+        case_obj = r2_cases[min(r2_idx, len(r2_cases) - 1)]
+        clues = case_obj["clues"]
+        clue_idx = int(body.get("clueIdx", int(player["id"][:6], 16) % len(clues)))
+        clue_idx = max(0, min(len(clues) - 1, clue_idx))
+        slot = 100 + r2_idx
+        existing_shared = [
+            json.loads(ev["payload"])
+            for ev in rows("SELECT payload FROM events WHERE room=? AND kind='r2_clue'", code)
+        ]
+        already = any(
+            s.get("r2_idx") == r2_idx and s.get("team") == player["team"] and s.get("clue_idx") == clue_idx
+            for s in existing_shared
+        )
+        if not already:
+            log_event(code, "r2_clue", {
+                "r2_idx": r2_idx,
+                "clue_idx": clue_idx,
+                "text": clues[clue_idx],
+                "team": player["team"],
+                "name": player["name"],
+                "state": player["state"],
+                "player_id": player["id"],
+            })
+        cur_p = LIVE_PROGRESS[code][slot].get(player["id"], (0, 2))
+        if cur_p[0] < 1:
+            LIVE_PROGRESS[code][slot][player["id"]] = (1, 2)
+        await broadcast_room(code, {"kind": "r2_clue", "r2Idx": r2_idx, "team": player["team"]})
+        return web.json_response({"ok": True, "clueIdx": clue_idx, "text": clues[clue_idx]})
+
+    if op == "r2_answer":
+        player = get_player(req, code)
+        if not player:
+            raise web.HTTPUnauthorized(text="Join the room first.")
+        require(cfg["round"] == 2 and cfg["phase"] == "investigate", "Submissions are closed for this case.")
+        require(not cfg["paused"], "Session is currently paused by the Moderator.")
+        require(now <= cfg["phase_end"] + 0.8, "Time expired for this case.")
+        r2_idx = int(cfg.get("r2_idx", 0))
+        slot = 100 + r2_idx
+        require(not rows("SELECT 1 FROM answers WHERE room=? AND player_id=? AND q_idx=?", code, player["id"], slot), "Already submitted for this case.")
+        r2_cases = round2_cases_list(cfg)
+        case_obj = r2_cases[min(r2_idx, len(r2_cases) - 1)]
+        choice = int(body.get("choice", -1))
+        require(0 <= choice < len(case_obj["options"]), "Select a valid case option.")
+        clues_viewed = max(0, int(body.get("cluesViewed", 0)))
+        is_ok = (choice == int(case_obj["correct"]))
+        acc_pts = 1000 if is_ok else 250
+        elapsed_ms = max(250, int((now - cfg.get("started_at", now)) * 1000))
+        total_dur = max(1.0, float(cfg.get("q_duration", 45)))
+        rem = max(0.0, min(1.0, (cfg["phase_end"] - now) / total_dur))
+        speed_pts = round(300 * rem) if is_ok else 0
+        streak_pts = 150 if (is_ok and clues_viewed > 0) else 0
+        total_pts = acc_pts + speed_pts + streak_pts
+        meta = {
+            "choice": choice,
+            "correct": 1 if is_ok else 0,
+            "total": 1,
+            "mistakes": 0 if is_ok else 1,
+            "ratio": 1.0 if is_ok else 0.25,
+            "clean": is_ok,
+        }
+        DB.execute(
+            "INSERT OR IGNORE INTO answers VALUES(?,?,?,?,?,?,?,?,?,?)",
+            (code, player["id"], slot, json.dumps(meta), elapsed_ms, acc_pts, speed_pts, streak_pts, total_pts, now),
+        )
+        LIVE_PROGRESS[code][slot][player["id"]] = (2, 2)
+        log_event(code, "r2_answer", {"name": player["name"], "state": player["state"], "team": player["team"], "r2_idx": r2_idx, "clean": is_ok})
+        await broadcast_room(code, {"kind": "r2_answer", "r2Idx": r2_idx, "team": player["team"]})
+        return web.json_response({"ok": True})
+
     if op == "host":
         require_host(req)
         act = body.get("act")
         if act == "start":
             require(cfg["round"] == 0 or cfg["phase"] == "lobby", "Already started.")
             cfg = advance_step(code, cfg, now)
+        elif act == "start_round2":
+            if isinstance(body.get("r2Cases"), list) and body["r2Cases"]:
+                max_c = max(0, len(CONTENT.get("cases", [])) - 1)
+                cfg["r2_cases"] = [max(0, min(max_c, int(c))) for c in body["r2Cases"]][:6]
+            cfg.update(round=2, r2_idx=0, paused=False, started_at=now, paused_left=0)
+            if body.get("immediate"):
+                case_obj = round2_cases_list(cfg)[0]
+                dur = int(case_obj.get("duration", 45))
+                cfg.update(phase="investigate", q_duration=dur, phase_end=now + dur)
+                log_event(code, "r2_case", {"r2_idx": 0, "title": case_obj["title"]})
+                save_room(code, cfg)
+                asyncio.create_task(schedule_bots_for_r2_case(code, 0, dur))
+            else:
+                cfg.update(phase="briefing", phase_end=0)
+                log_event(code, "round_transition", {"round": 2, "title": "The Suryapur Mystery"})
+                save_room(code, cfg)
+        elif act == "set_r2_cases":
+            max_c = max(0, len(CONTENT.get("cases", [])) - 1)
+            raw_c = body.get("r2Cases") or [0]
+            cfg["r2_cases"] = [max(0, min(max_c, int(c))) for c in raw_c][:6] or [0]
+            save_room(code, cfg)
         elif act == "next":
             cfg = advance_step(code, cfg, now)
             if cfg["round"] == 1 and cfg["phase"] == "question":
                 asyncio.create_task(schedule_bots_for_question(code, cfg["q_idx"], cfg["q_duration"]))
+            elif cfg["round"] == 2 and cfg["phase"] == "investigate":
+                asyncio.create_task(schedule_bots_for_r2_case(code, cfg.get("r2_idx", 0), cfg["q_duration"]))
         elif act == "back":
-            if cfg["round"] == 2:
-                cfg.update(round=1, phase="podium", paused=True, paused_left=cfg["podium_duration"], phase_end=0)
+            if cfg["round"] == 2 and cfg["phase"] == "finale":
+                cfg.update(phase="r2_reveal", paused=True, paused_left=cfg["reveal_duration"], phase_end=0)
+            elif cfg["round"] == 2 and cfg["phase"] in ("investigate", "r2_reveal") and cfg.get("r2_idx", 0) > 0:
+                prev_i = cfg["r2_idx"] - 1
+                dur = int(round2_cases_list(cfg)[prev_i].get("duration", 45))
+                cfg.update(r2_idx=prev_i, phase="investigate", q_duration=dur, paused=False, started_at=now, phase_end=now + dur)
+            elif cfg["round"] == 2:
+                cfg.update(round=1, phase="podium", paused=False, phase_end=0)
             elif cfg["round"] == 1 and cfg["q_idx"] > 0:
                 cfg.update(q_idx=cfg["q_idx"] - 1, phase="question", paused=False, started_at=now, phase_end=now + cfg["q_duration"])
             else:
                 cfg.update(round=0, phase="lobby", q_idx=0, paused=False, phase_end=0)
             save_room(code, cfg)
         elif act == "reveal":
-            require(cfg["round"] == 1 and cfg["phase"] == "question", "Only active missions can be revealed early.")
+            require(
+                (cfg["round"] == 1 and cfg["phase"] == "question") or (cfg["round"] == 2 and cfg["phase"] == "investigate"),
+                "Only active missions or cases can be revealed early.",
+            )
             cfg = transition_to_reveal(code, cfg, now)
         elif act == "pause":
             if not cfg["paused"] and cfg["phase_end"]:
@@ -1609,6 +1982,8 @@ async def api_room(req: web.Request) -> web.Response:
             log_event(code, "simulate_bots", {"count": count})
             if cfg["round"] == 1 and cfg["phase"] == "question":
                 asyncio.create_task(schedule_bots_for_question(code, cfg["q_idx"], cfg["q_duration"]))
+            elif cfg["round"] == 2 and cfg["phase"] == "investigate":
+                asyncio.create_task(schedule_bots_for_r2_case(code, cfg.get("r2_idx", 0), cfg["q_duration"]))
         elif act == "reset":
             require(body.get("confirm", "").upper() == code, "Type the exact room code to confirm reset.")
             for task in BOT_TASKS.pop(code, []):
@@ -1693,7 +2068,15 @@ def export_report(code: str, cfg: dict[str, Any], fmt: str) -> web.Response:
             }
             for t in snap["leaderboard"]
         ],
+        "TopDelegatesMVP": snap.get("mvpList", []),
         "MissionTelemetry": snap["analytics"]["questions"] if snap["analytics"] else [],
+        "Round2Investigations": [
+            {
+                "case": c["title"],
+                "responses": len(rows("SELECT 1 FROM answers WHERE room=? AND q_idx=?", code, 100 + idx)),
+            }
+            for idx, c in enumerate(round2_cases_list(cfg))
+        ],
         "StateCoverage": [{"state": k, "participants": v} for k, v in sorted(snap["analytics"]["statesMap"].items())],
     }
 
@@ -1798,6 +2181,7 @@ def create_app() -> web.Application:
     app.router.add_get("/api/info", api_info)
     app.router.add_post("/api/create", api_create)
     app.router.add_get("/api/host/library", api_host_library)
+    app.router.add_get("/api/host/rooms", api_host_rooms)
     app.router.add_post("/api/host/library", api_host_library)
     app.router.add_post("/api/host/library/reset", api_host_library_reset)
     app.router.add_delete("/api/host/library/{gid}", api_host_library_delete)
