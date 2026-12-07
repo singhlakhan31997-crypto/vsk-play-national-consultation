@@ -203,7 +203,13 @@ def main() -> None:
             m_page.mouse.up()
             m_page.screenshot(path=str(EVIDENCE / "dyn_play_catcher.png"))
             led_page.screenshot(path=str(EVIDENCE / "dyn_led_catcher.png"))
-            print("Played Mission 1: DPDP Packet Catcher")
+
+            # Verify Pause -> Auto-Resume on Mobile without reload!
+            host_page.click("[data-host-act='pause']")
+            m_page.wait_for_function("() => document.body.innerText.includes('Session Paused')", timeout=6000)
+            host_page.click("[data-host-act='resume']")
+            m_page.wait_for_selector("#arcade-catcher-cv", timeout=6000)
+            print("Played Mission 1 & verified Pause -> Auto-Resume on Mobile!")
 
             # Moderator clicks Reveal Now -> tests reveal & transition to Runner!
             host_page.click("[data-host-act='reveal']")

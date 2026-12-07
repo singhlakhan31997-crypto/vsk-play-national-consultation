@@ -28,6 +28,7 @@ const state = {
   lastBurstId: 0,
   lastCountdownTick: null,
   lastPhase: '',
+  lastPaused: false,
   lastQ: -1,
 };
 
@@ -105,11 +106,13 @@ function updateLiveTimers() {
 
 function handleStateUpdate(snap) {
   const prevPhase = state.lastPhase;
+  const prevPaused = Boolean(state.lastPaused);
   const prevQ = state.lastQ;
   const prevBurst = state.lastBurstId;
 
   state.snap = snap;
   state.lastPhase = snap.config.phase;
+  state.lastPaused = Boolean(snap.config.paused);
   state.lastQ = snap.config.q_idx;
 
   if (prevQ !== snap.config.q_idx || (prevPhase !== 'question' && snap.config.phase === 'question')) {
@@ -125,7 +128,7 @@ function handleStateUpdate(snap) {
       : initMiniGameState(snap.question);
     state.lastCountdownTick = null;
   }
-  if (snap.config.phase !== 'question') {
+  if (snap.config.phase !== 'question' || snap.config.paused) {
     state.local.cleanupArcade?.();
     state.local.cleanupArcade = null;
   }
@@ -147,6 +150,7 @@ function handleStateUpdate(snap) {
     snap.config.round === 1 &&
     snap.config.phase === 'question' &&
     !snap.config.paused &&
+    !prevPaused &&
     snap.me &&
     !snap.me.currentAnswer &&
     prevPhase === 'question' &&
@@ -394,6 +398,14 @@ function connectRoomClient() {
     },
   });
   state.client.connect();
+  if (!state._visHooked) {
+    state._visHooked = true;
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && state.client && roomCode) {
+        state.client.fetchState().catch(() => {});
+      }
+    });
+  }
 }
 
 appEl.addEventListener('click', async (ev) => {

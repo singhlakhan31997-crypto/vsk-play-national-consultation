@@ -1325,6 +1325,8 @@ async def schedule_bots_for_question(code: str, q_idx: int, q_duration: float) -
             now = time.time()
             if now > cfg["phase_end"]:
                 return
+            if rows("SELECT 1 FROM answers WHERE room=? AND player_id=? AND q_idx=?", code, bot_id, q_idx):
+                return
             payload, mistakes = build_bot_payload(code, q_meta)
             record_answer(code, cfg, bot_id, q_idx, payload, mistakes, now)
             await broadcast_room(code, {"kind": "answer"})
@@ -1922,6 +1924,10 @@ async def api_room(req: web.Request) -> web.Response:
                 left = cfg.get("paused_left") or cfg["q_duration"]
                 cfg["phase_end"] = now + left
                 save_room(code, cfg)
+                if cfg["round"] == 1 and cfg["phase"] == "question":
+                    asyncio.create_task(schedule_bots_for_question(code, cfg["q_idx"], left))
+                elif cfg["round"] == 2 and cfg["phase"] == "investigate":
+                    asyncio.create_task(schedule_bots_for_r2_case(code, cfg.get("r2_idx", 0), left))
         elif act == "extend":
             if cfg["paused"]:
                 cfg["paused_left"] = cfg.get("paused_left", 0) + 15

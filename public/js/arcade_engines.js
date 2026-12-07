@@ -167,21 +167,23 @@ function bindCatcherGame(root, q, mg, ctx, teamMeta) {
   const mascotSprite = new Image();
   mascotSprite.src = teamMeta?.idle || '/assets/mascots/aivi_idle.webp';
 
-  const queue = shuffleArr(q.items.map((it, idx) => ({ ...it, idx })));
-  const totalItems = queue.length;
+  mg._doneIds = mg._doneIds || [];
+  const doneSet = new Set(mg._doneIds);
+  const queue = shuffleArr(q.items.map((it, idx) => ({ ...it, idx })).filter((it) => !doneSet.has(it.idx)));
+  const totalItems = q.items.length;
   const activeDrops = [];
   const pops = [];
 
   let playerX = W / 2;
   let targetX = W / 2;
   let holdDir = 0;
-  let resolved = 0;
-  let caughtGood = 0;
-  let dodgedBad = 0;
-  let mistakes = 0;
-  let combo = 1;
+  let resolved = mg.resolved || 0;
+  let caughtGood = mg.caughtGood || 0;
+  let dodgedBad = mg.dodgedBad || 0;
+  let mistakes = mg.mistakes || 0;
+  let combo = mg.combo || 1;
   let spawnTimer = 0.7;
-  let hintLeft = 2.0;
+  let hintLeft = resolved > 0 ? 0 : 2.0;
   let ended = false;
   let rafId = 0;
   let lastTs = performance.now();
@@ -293,6 +295,7 @@ function bindCatcherGame(root, q, mg, ctx, teamMeta) {
       if (hitBasket) {
         activeDrops.splice(i, 1);
         resolved++;
+        mg._doneIds.push(d.idx);
         if (d.target === 'GOOD') {
           caughtGood++;
           combo = Math.min(5, combo + 1);
@@ -316,6 +319,7 @@ function bindCatcherGame(root, q, mg, ctx, teamMeta) {
       } else if (d.y - d.h / 2 > H - 10) {
         activeDrops.splice(i, 1);
         resolved++;
+        mg._doneIds.push(d.idx);
         if (d.target === 'BAD') {
           dodgedBad++;
           pops.push({ x: d.x, y: H - 24, text: `Blocked ✓`, color: '#4057D6', life: 0.8 });
@@ -456,16 +460,17 @@ function bindRunnerGame(root, q, mg, ctx, teamMeta) {
   mascotSprite.src = teamMeta?.celebrate || '/assets/mascots/attu_celebrate.webp';
 
   const waves = q.waves || [];
-  let waveIdx = 0;
+  mg._choices = mg._choices || [];
+  const choices = mg._choices;
+  let waveIdx = Math.max(mg.waveIdx || 0, choices.length);
   let lane = 1;
   let runnerX = W / 2;
   let gateY = 8;
-  let gateSpeed = 58; // comfortable ~4.2s per checkpoint
+  let gateSpeed = 58 + waveIdx * 6; // comfortable ~4.2s per checkpoint
   let stripeOffset = 0;
   let pauseAfterHit = 0;
-  let mistakes = 0;
-  let correctCount = 0;
-  const choices = [];
+  let mistakes = mg.mistakes || 0;
+  let correctCount = mg.correctCount || 0;
   let ended = false;
   let rafId = 0;
   let lastTs = performance.now();
@@ -502,7 +507,7 @@ function bindRunnerGame(root, q, mg, ctx, teamMeta) {
   };
 
   let boostActive = false;
-  let hintLeft = 2.0;
+  let hintLeft = waveIdx > 0 ? 0 : 2.0;
   const boostBtn = root.querySelector('#runner-boost');
   if (boostBtn) {
     boostBtn.onclick = () => { if (!pauseAfterHit && !ended) boostActive = true; };
@@ -682,12 +687,13 @@ function bindWhackGame(root, q, mg, ctx) {
   const items = q.items || [];
   const threatsTotal = Math.max(1, items.filter((x) => x.target === 'THREAT').length);
   const slots = Array.from({ length: 6 }, () => ({ active: null, expiresAt: 0, spawnedAt: 0 }));
-  const bustedIds = new Set();
-  const pendingIndices = shuffleArr(items.map((_, i) => i));
+  mg._busted = mg._busted || [];
+  const bustedIds = new Set(mg._busted);
+  const pendingIndices = shuffleArr(items.map((_, i) => i).filter((i) => !bustedIds.has(i)));
 
-  let blocked = 0;
-  let mistakes = 0;
-  let combo = 1;
+  let blocked = bustedIds.size;
+  let mistakes = mg.mistakes || 0;
+  let combo = mg.combo || 1;
   let closed = false;
 
   const updateHud = () => {
@@ -764,6 +770,7 @@ function bindWhackGame(root, q, mg, ctx) {
       if (item.target === 'THREAT') {
         if (!bustedIds.has(item.idx)) {
           bustedIds.add(item.idx);
+          mg._busted.push(item.idx);
           blocked = bustedIds.size;
         }
         combo = Math.min(5, combo + 1);

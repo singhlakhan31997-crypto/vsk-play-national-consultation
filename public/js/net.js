@@ -72,6 +72,7 @@ export class SessionClient {
     this.ws.onopen = () => {
       this.retryMs = 600;
       this.onStatus?.(true);
+      this.fetchState().catch(() => {});
       clearInterval(this.pingTimer);
       this.pingTimer = setInterval(() => {
         if (this.ws?.readyState === WebSocket.OPEN) {
