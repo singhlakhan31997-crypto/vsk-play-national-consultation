@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: vsk-play-challenge
+    name: vskplay
     runtime: docker
     plan: free
     region: singapore

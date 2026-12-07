@@ -1742,6 +1742,23 @@ async def index(req: web.Request) -> web.Response:
     return web.FileResponse(BASE / "public" / "index.html")
 
 
+async def short_redirect(req: web.Request) -> web.Response:
+    parts = [p for p in req.path.strip("/").split("/") if p]
+    mode = parts[0].lower() if parts else ""
+    code = parts[1].upper() if len(parts) > 1 else ""
+    if mode == "host":
+        loc = f"/?view=host&room={code}" if code else "/?view=host"
+    elif mode == "led":
+        loc = f"/?view=led&room={code}" if code else "/?view=led"
+    elif mode in ("stats", "analytics"):
+        loc = f"/?view=analytics&room={code}" if code else "/?view=analytics"
+    elif mode in ("play", "join") and code:
+        loc = f"/?room={code}"
+    else:
+        loc = "/"
+    raise web.HTTPFound(loc)
+
+
 async def healthz(req: web.Request) -> web.Response:
     DB.execute("SELECT 1").fetchone()
     return web.json_response({"status": "ok", "service": "vsk-play"})
@@ -1769,6 +1786,14 @@ def create_app() -> web.Application:
 
     app.router.add_get("/", index)
     app.router.add_get("/healthz", healthz)
+    app.router.add_get("/host", short_redirect)
+    app.router.add_get("/host/{code}", short_redirect)
+    app.router.add_get("/led", short_redirect)
+    app.router.add_get("/led/{code}", short_redirect)
+    app.router.add_get("/play/{code}", short_redirect)
+    app.router.add_get("/join/{code}", short_redirect)
+    app.router.add_get("/analytics/{code}", short_redirect)
+    app.router.add_get("/stats/{code}", short_redirect)
     app.router.add_get("/data/content.json", content_handler)
     app.router.add_get("/api/info", api_info)
     app.router.add_post("/api/create", api_create)
