@@ -723,7 +723,13 @@ export function bindHost(root, ctx) {
   root.querySelector('#host-team-mode')?.addEventListener('change', (ev) => { h.teamMode = ev.target.value; });
   root.querySelector('#host-threshold')?.addEventListener('change', (ev) => { h.threshold = ev.target.value; });
 
-  root.querySelector('#host-unlock-btn')?.addEventListener('click', () => syncLibraryFromServer(false));
+  root.querySelector('#host-unlock-btn')?.addEventListener('click', async () => {
+    await syncLibraryFromServer(false);
+    const urlRoom = new URLSearchParams(location.search).get('room');
+    if (h.loaded && urlRoom && !ctx.snap && ctx.connectHostRoom) {
+      await ctx.connectHostRoom(getKey());
+    }
+  });
 
   root.querySelectorAll('[data-host-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {

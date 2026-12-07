@@ -280,6 +280,18 @@ const actions = {
     }
   },
 
+  async connectHostRoom(hostKey) {
+    try {
+      sessionStorage.setItem('vsk-host-key', hostKey);
+      state.hostKey = hostKey;
+      state.client?.destroy();
+      connectRoomClient();
+      await state.client.fetchState();
+    } catch (err) {
+      toast(err.message);
+    }
+  },
+
   async hostAction(act, extra = {}) {
     try {
       await state.client.post('host', { act, ...extra });
@@ -329,6 +341,19 @@ function render() {
   }
 
   if (!state.snap) {
+    if (view === 'host' && !state.hostKey) {
+      appEl.innerHTML = renderHostDesk({
+        content: state.content,
+        hostKey: '',
+        lanInfo: state.lanInfo,
+        soundEnabled: sfx.enabled,
+        local: state.local,
+      });
+      const codeInput = document.getElementById('host-recover-code');
+      if (codeInput) codeInput.value = roomCode;
+      bindHost(appEl, { ...actions, local: state.local, content: state.content, hostKey: '' });
+      return;
+    }
     appEl.innerHTML = `
       <main class="console-wrap" style="text-align:center;padding-top:60px">
         <div class="card" style="max-width:460px;margin:0 auto">
