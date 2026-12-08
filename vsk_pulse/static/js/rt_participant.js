@@ -153,12 +153,12 @@ export function renderRtParticipant({ code, snap, entities, connected, timeLeft,
           <textarea class="textarea" id="rt-c-input" rows="3" maxlength="600" placeholder="Share one clear suggestion (avoid personal/student IDs)…" ${activeQ.status !== 'active' ? 'disabled' : ''}>${escapeHtml(local.draftText || '')}</textarea>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
             <div style="display:flex;gap:6px;align-items:center">
-              <button type="button" class="btn btn-sm ${local.recording ? 'btn-crimson' : 'btn-ghost'}" id="rt-voice-btn" ${activeQ.status !== 'active' ? 'disabled' : ''}>
-                ${local.recording ? '⏹ Stop Voice' : '🎙 Voice'}
+              <button type="button" class="btn btn-sm ${local.recording === true ? 'btn-crimson' : 'btn-ghost'}" id="rt-voice-btn" ${(activeQ.status !== 'active' || local.recording === 'transcribing') ? 'disabled' : ''}>
+                ${local.recording === 'transcribing' ? '⏳ Processing…' : local.recording === true ? '⏹ Stop Voice' : '🎙 Voice Input'}
               </button>
               <select class="select" id="rt-voice-lang" style="width:auto;padding:5px 10px;font-size:12px">
-                <option value="en-IN" ${local.voiceLang === 'en-IN' ? 'selected' : ''}>English</option>
-                <option value="hi-IN" ${local.voiceLang === 'hi-IN' ? 'selected' : ''}>हिन्दी</option>
+                <option value="en-IN" ${local.voiceLang !== 'hi-IN' ? 'selected' : ''}>English (IN)</option>
+                <option value="hi-IN" ${local.voiceLang === 'hi-IN' ? 'selected' : ''}>हिन्दी / Hinglish</option>
               </select>
             </div>
             <button type="submit" class="btn btn-sun" id="rt-submit-btn" ${activeQ.status !== 'active' ? 'disabled' : ''}>Submit Pointer →</button>

@@ -1,4 +1,4 @@
-/** VSK Roundtable Client: REST + WebSocket + Offline Draft/Queue + Voice-to-Text */
+/** VSK Roundtable Client: REST + WebSocket + Offline Draft/Queue + Zero-Cost Hybrid Voice-to-Text */
 import { toast } from './api.js';
 
 export class RtClient {
@@ -83,56 +83,145 @@ export class RtClient {
   }
 }
 
-/** Browser SpeechRecognition wrapper (Hindi / English / Mixed) — never auto-submits */
-export function createVoiceController({ lang = 'en-IN', onText, onState }) {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) {
-    return {
-      supported: false,
-      start: () => toast('Voice input not supported in this browser. Please type your pointer.'),
-      stop: () => {},
-    };
-  }
-  let rec = null;
+/** Normalize common VSK / NEP speech recognition mishearings without inventing content. */
+function normalizeVskSpeech(raw) {
+  return String(raw || '')
+    .replace(/\bvidhya samiksha\b/gi, 'Vidya Samiksha')
+    .replace(/\b(aapar|appar|apar)\b/gi, 'APAAR')
+    .replace(/\b(you dice|u dice|udise plus|udice)\b/gi, 'UDISE+')
+    .replace(/\b(squaf|skaf|sqaaf)\b/gi, 'SQAAF')
+    .replace(/\bdiksha\b/gi, 'DIKSHA')
+    .replace(/\bdpdp\b/gi, 'DPDP')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Zero-Cost 200–300 User Scalable Voice-to-Text Controller:
+ * 1) Primary: Browser Web SpeechRecognition (100% free, zero API credits, unlimited concurrent speakers,
+ *    best-confidence selection + VSK domain term normalization, Hindi + English support).
+ * 2) Fallback: Noise-suppressed MediaRecorder -> free-tier Whisper only when Web SpeechRecognition is unsupported.
+ */
+export function createVoiceController({ code, getPid, lang = 'auto', onText, onState }) {
   let active = false;
-  return {
-    supported: true,
-    start(nextLang) {
-      if (active) return;
-      try {
-        rec = new SR();
-        rec.lang = nextLang || lang;
-        rec.interimResults = true;
-        rec.continuous = true;
-        let finalBuf = '';
-        rec.onstart = () => { active = true; onState?.(true); };
-        rec.onresult = (e) => {
-          let interim = '';
-          for (let i = e.resultIndex; i < e.results.length; i += 1) {
-            const tr = e.results[i][0].transcript;
-            if (e.results[i].isFinal) finalBuf += (finalBuf ? ' ' : '') + tr.trim();
-            else interim += tr;
-          }
-          onText?.((finalBuf + (interim ? ' ' + interim : '')).trim());
-        };
-        rec.onerror = (e) => {
+  let mediaRec = null;
+  let mediaStream = null;
+  let chunks = [];
+  let speechRec = null;
+  let mode = 'speech';
+
+  async function startWhisperFallback(curLang) {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined' || !code) {
+      toast('Voice input unavailable in this browser. Please type your pointer.');
+      onState?.(false);
+      return;
+    }
+    try {
+      mode = 'whisper';
+      mediaStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+      });
+      const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '';
+      mediaRec = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
+      chunks = [];
+      mediaRec.ondataavailable = (ev) => { if (ev.data?.size > 0) chunks.push(ev.data); };
+      mediaRec.onstop = async () => {
+        mediaStream?.getTracks().forEach((t) => t.stop());
+        mediaStream = null;
+        const blob = new Blob(chunks, { type: mediaRec.mimeType || 'audio/webm' });
+        chunks = [];
+        onState?.('transcribing');
+        try {
+          const ext = (blob.type || '').includes('mp4') ? 'm4a' : 'webm';
+          const fd = new FormData();
+          fd.append('lang', curLang);
+          fd.append('file', blob, `voice.${ext}`);
+          const headers = {};
+          const pid = getPid?.();
+          if (pid) headers['X-Participant'] = pid;
+          const res = await fetch(`/api/rt/sessions/${encodeURIComponent(code)}/transcribe`, {
+            method: 'POST', headers, body: fd,
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+          if (data.text) onText?.(normalizeVskSpeech(data.text));
+          else toast('No clear speech detected — please try closer to mic or type.');
+        } catch (err) {
+          toast(`Voice unavailable (${err.message}). Please type your pointer.`);
+        } finally {
           active = false;
           onState?.(false);
-          const msg = e.error === 'not-allowed'
-            ? 'Microphone permission denied. You can continue typing your suggestion.'
-            : `Voice capture stopped (${e.error || 'unavailable'}).`;
-          toast(msg);
-        };
-        rec.onend = () => { active = false; onState?.(false); };
-        rec.start();
-      } catch {
-        active = false;
-        onState?.(false);
-        toast('Could not start microphone. Please type your pointer.');
+        }
+      };
+      mediaRec.start(250);
+      active = true;
+      onState?.(true);
+    } catch (err) {
+      active = false;
+      onState?.(false);
+      toast(err?.name === 'NotAllowedError'
+        ? 'Microphone permission denied. Please type your pointer.'
+        : 'Voice capture unavailable. Please type your pointer.');
+    }
+  }
+
+  return {
+    async start(nextLang) {
+      if (active) return;
+      const curLang = nextLang || lang;
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SR) {
+        try {
+          mode = 'speech';
+          speechRec = new SR();
+          // 'hi-IN' handles Hindi + Hinglish words; 'en-IN' handles Indian English; 'auto' defaults to en-IN
+          speechRec.lang = curLang === 'hi-IN' ? 'hi-IN' : 'en-IN';
+          speechRec.interimResults = true;
+          speechRec.continuous = true;
+          speechRec.maxAlternatives = 3;
+          let finalBuf = '';
+          speechRec.onstart = () => { active = true; onState?.(true); };
+          speechRec.onresult = (e) => {
+            let interim = '';
+            for (let i = e.resultIndex; i < e.results.length; i += 1) {
+              // Pick highest-confidence alternative
+              let bestAlt = e.results[i][0];
+              for (let k = 1; k < e.results[i].length; k += 1) {
+                if ((e.results[i][k].confidence || 0) > (bestAlt.confidence || 0)) bestAlt = e.results[i][k];
+              }
+              const tr = bestAlt.transcript || '';
+              if (e.results[i].isFinal) finalBuf += (finalBuf ? ' ' : '') + tr.trim();
+              else interim += tr;
+            }
+            onText?.(normalizeVskSpeech(finalBuf + (interim ? ' ' + interim : '')));
+          };
+          speechRec.onerror = (e) => {
+            active = false;
+            onState?.(false);
+            if (e.error === 'not-allowed') {
+              toast('Microphone permission denied. You can continue typing your pointer.');
+            } else if (e.error !== 'no-speech' && e.error !== 'aborted') {
+              toast(`Voice paused (${e.error}). Please edit or continue typing.`);
+            }
+          };
+          speechRec.onend = () => { active = false; onState?.(false); };
+          speechRec.start();
+          return;
+        } catch {
+          // Fall back cleanly if browser SR fails to start
+        }
       }
+      await startWhisperFallback(curLang);
     },
     stop() {
-      try { rec?.stop(); } catch {}
+      if (mode === 'whisper' && mediaRec && mediaRec.state !== 'inactive') {
+        active = false;
+        mediaRec.stop();
+        return;
+      }
+      try { speechRec?.stop(); } catch {}
       active = false;
       onState?.(false);
     },

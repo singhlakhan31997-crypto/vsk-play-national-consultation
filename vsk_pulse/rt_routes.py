@@ -3,13 +3,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import secrets
 import time
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from aiohttp import WSMsgType, web
+from aiohttp import ClientSession, FormData, WSMsgType, web
 
 from rt_ai import build_rt_presentation_slides, synthesize_rt_group, synthesize_rt_question
 from rt_exports import (
@@ -990,6 +991,67 @@ def register_rt_routes(app: web.Application, helpers: dict[str, Any]) -> None:
         return web.json_response({"ok": True})
 
     # ------------------------------------------------------------------
+    # Crowd-Noise-Resistant Voice-to-Text (Groq Whisper large-v3-turbo)
+    # ------------------------------------------------------------------
+    async def api_rt_transcribe(req: web.Request) -> web.Response:
+        check_rate_limit(f"rt_stt:{req.remote}", 60)
+        code = req.match_info["code"].upper()
+        get_rt_session(code)
+        pid = req.headers.get("X-Participant", "")
+        if pid:
+            p = db_one("SELECT id FROM rt_participants WHERE id=? AND session_code=?", pid, code)
+            require(p is not None, "Invalid participant session.", 401)
+        else:
+            require_moderator(req)
+
+        groq_key = (os.getenv("GROQ_API_KEY") or "").strip()
+        require(bool(groq_key), "Cloud Whisper transcription unavailable; using browser speech fallback.", 503)
+
+        reader = await req.multipart()
+        audio_bytes = b""
+        filename = "voice.webm"
+        content_type = "audio/webm"
+        lang = "auto"
+        async for part in reader:
+            if part.name == "file":
+                filename = part.filename or "voice.webm"
+                content_type = part.headers.get("Content-Type", "audio/webm")
+                audio_bytes = await part.read(decode=False)
+            elif part.name == "lang":
+                lang = (await part.text()).strip().lower()
+
+        require(100 <= len(audio_bytes) <= 3_500_000, "Audio clip empty or too large (max 3.5 MB).")
+        whisper_model = os.getenv("VSK_WHISPER_MODEL", "whisper-large-v3-turbo").strip()
+
+        fd = FormData()
+        fd.add_field("model", whisper_model)
+        fd.add_field("response_format", "json")
+        fd.add_field("temperature", "0")
+        fd.add_field(
+            "prompt",
+            "Vidya Samiksha Kendra VSK RVSK APAAR UDISE+ SQAAF DIKSHA DPDP Act NCERT SCERT KVS NVS CBSE NIOS",
+        )
+        if lang.startswith("hi"):
+            fd.add_field("language", "hi")
+        elif lang.startswith("en"):
+            fd.add_field("language", "en")
+        fd.add_field("file", audio_bytes, filename=filename, content_type=content_type)
+
+        async with ClientSession() as http:
+            async with http.post(
+                "https://api.groq.com/openai/v1/audio/transcriptions",
+                headers={"Authorization": f"Bearer {groq_key}", "User-Agent": "VSK-Pulse/1.0"},
+                data=fd,
+                timeout=30,
+            ) as resp:
+                raw_txt = await resp.text()
+                if resp.status != 200:
+                    fail(f"Transcription service error ({resp.status}).", 502)
+                data = json.loads(raw_txt)
+        text = sanitize_text(str(data.get("text") or "").strip(), 600)
+        return web.json_response({"ok": True, "text": text, "provider": f"groq:{whisper_model}"})
+
+    # ------------------------------------------------------------------
     # VSK Pulse Larger-Group Question Bridge
     # ------------------------------------------------------------------
     async def api_rt_launch_pulse(req: web.Request) -> web.Response:
@@ -1109,6 +1171,7 @@ def register_rt_routes(app: web.Application, helpers: dict[str, Any]) -> None:
     app.router.add_put("/api/rt/sessions/{code}/groups/{gnum}/presentation", api_rt_pres_update)
     app.router.add_post("/api/rt/sessions/{code}/groups/{gnum}/presentation/approve", api_rt_pres_approve)
     app.router.add_post("/api/rt/sessions/{code}/groups/{gnum}/launch-pulse", api_rt_launch_pulse)
+    app.router.add_post("/api/rt/sessions/{code}/transcribe", api_rt_transcribe)
     app.router.add_get("/api/rt/sessions/{code}/groups/{gnum}/export/{fmt}", api_rt_group_export)
     app.router.add_get("/api/rt/sessions/{code}/export/{fmt}", api_rt_session_export)
     app.router.add_get("/ws/rt/{code}", ws_rt_handler)

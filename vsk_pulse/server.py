@@ -1352,7 +1352,7 @@ def _create_pulse_session_from_rt(title: str, qs: list[dict[str, Any]], is_sim: 
 
 
 def create_app() -> web.Application:
-    app = web.Application(middlewares=[security_middleware], client_max_size=524288)
+    app = web.Application(middlewares=[security_middleware], client_max_size=4 * 1024 * 1024)
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)
 

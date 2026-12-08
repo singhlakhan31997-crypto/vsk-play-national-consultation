@@ -22,7 +22,7 @@ export async function initRoundtableApp(appEl, route, codeParam) {
       joinName: '',
       draftText: code ? localStorage.getItem(`vsk-rt-draft:${code}`) || '' : '',
       recording: false,
-      voiceLang: 'en-IN',
+      voiceLang: 'auto',
       filterEntity: 'all',
       filterScope: 'all',
       leadTab: 'pointers',
@@ -159,6 +159,8 @@ export async function initRoundtableApp(appEl, route, codeParam) {
     appEl.querySelector('#rt-voice-btn')?.addEventListener('click', () => {
       if (!voiceCtrl) {
         voiceCtrl = createVoiceController({
+          code,
+          getPid: () => state.participantId,
           lang: state.local.voiceLang,
           onText: (txt) => {
             state.local.draftText = txt;
