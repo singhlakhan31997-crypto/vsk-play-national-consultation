@@ -1163,9 +1163,9 @@ a { color: inherit; }
   border: 2px solid var(--indigo);
   box-shadow: 0 4px 0 var(--indigo);
 }
-.rt-table-card svg { width: 100%; display: block; height: auto; }
-.screen-main .rt-table-card svg { max-height: 215px; }
-.screen-main .rt-spotlight-table .rt-table-card svg { max-height: 460px; }
+.rt-table-card svg { width: 100%; display: block; height: auto; flex: 1; }
+.screen-main .rt-table-card svg { max-height: clamp(195px, 32vh, 400px); }
+.screen-main .rt-spotlight-table .rt-table-card svg { max-height: clamp(320px, 60vh, 620px); }
 .screen-main .rt-vsk-mascot { width: 42px; height: 42px; }
 .screen-main .rt-vsk-mascot img { width: 34px; height: 34px; }
 .screen-main .rt-vsk-seats { padding: 7px 10px; gap: 4px; }

@@ -52,7 +52,7 @@ export function renderRtScreen({ snap, connected, timeLeft }) {
           </div>
         </div>
 
-        <div class="rt-grid-6" style="flex:1;align-content:center">
+        <div class="rt-grid-6" style="flex:1;align-content:stretch">
           ${groups.map((g) => renderRoundtableRing(g, { stateCounts, size: 'sm', showQuestion: true })).join('')}
         </div>
       </div>

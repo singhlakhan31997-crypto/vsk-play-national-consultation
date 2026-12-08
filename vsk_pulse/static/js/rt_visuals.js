@@ -117,13 +117,13 @@ export function renderRoundtableRing(group, { stateCounts = {}, highlightEntity 
         <circle cx="210" cy="178" r="80" fill="none" stroke="#fff8ed" stroke-width="2"/>
         ${papers}
         <circle cx="210" cy="178" r="55" fill="#fffdf7" stroke="${color}" stroke-width="2"/>
-        <rect x="175" y="137" width="70" height="16" rx="8" fill="${color}"/>
-        <text x="210" y="149" text-anchor="middle" font-size="10" font-weight="800" fill="#19263d">GROUP 0${gn}</text>
+        <rect x="175" y="135" width="70" height="16" rx="8" fill="${color}"/>
+        <text x="210" y="147" text-anchor="middle" font-size="10" font-weight="800" fill="#19263d">GROUP 0${gn}</text>
         ${titleLines.map((l, j) => `
-          <text x="210" y="${titleLines.length === 1 ? 174 : 166 + j * 14}" text-anchor="middle" font-size="13" font-weight="800" fill="#19263d">${escapeHtml(l)}</text>
+          <text x="210" y="${titleLines.length === 1 ? 171 : 164 + j * 14}" text-anchor="middle" font-size="13" font-weight="800" fill="#19263d">${escapeHtml(l)}</text>
         `).join('')}
-        <text x="210" y="207" text-anchor="middle" font-size="26" font-weight="800" fill="#19263d">${totalJoined}</text>
-        <text x="210" y="220" text-anchor="middle" font-size="10" fill="#657087">${showQuestion ? `${group.contributionCount || 0} Ideas` : 'Joined'}</text>
+        <text x="210" y="203" text-anchor="middle" font-size="24" font-weight="800" fill="#19263d">${totalJoined}</text>
+        <text x="210" y="218" text-anchor="middle" font-size="10" font-weight="700" fill="#657087">${showQuestion ? `${group.contributionCount || 0} Ideas` : 'Joined'}</text>
         ${labels}
       </svg>
       ${showQuestion ? `
