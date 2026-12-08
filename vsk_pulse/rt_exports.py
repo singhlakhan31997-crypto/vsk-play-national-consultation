@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import html
 import io
 import json
 from typing import Any
@@ -91,7 +92,7 @@ def build_rt_pptx(group: dict[str, Any], slides: list[dict[str, Any]], event_tit
         btf.word_wrap = True
         for bi, btxt in enumerate(bullets[:7]):
             bp = btf.paragraphs[0] if bi == 0 else btf.add_paragraph()
-            bp.text = f"•  {btxt}"
+            bp.text = f"•  {html.unescape(btxt)}"
             bp.font.size = Pt(16 if len(bullets) <= 5 else 14)
             bp.font.color.rgb = WHITE if idx == 0 else NAVY
             bp.space_after = Pt(10)
