@@ -30,6 +30,7 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
 from ai_engine import synthesize_responses
+from rt_routes import register_rt_routes
 
 BASE = Path(__file__).resolve().parent
 load_dotenv(BASE / ".env")
@@ -693,6 +694,9 @@ async def api_resolve_code(req: web.Request) -> web.Response:
     row = db_one("SELECT code, module_type FROM sessions WHERE code=?", code)
     if row:
         return web.json_response({"found": True, "module": row["module_type"], "url": f"/pulse/join/{code}"})
+    rt_row = db_one("SELECT code FROM rt_sessions WHERE code=?", code)
+    if rt_row:
+        return web.json_response({"found": True, "module": "roundtable", "url": f"/rt/join/{code}"})
     # Also check standalone VSK Arcade instance without touching its codebase
     import urllib.request
     host = req.headers.get("Host", "127.0.0.1:8090")
@@ -764,16 +768,19 @@ async def api_create_session(req: web.Request) -> web.Response:
     return web.json_response({"code": code, "session": build_session_snapshot(code, view="studio")})
 
 
+def make_qr_svg(url: str) -> bytes:
+    img = qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage, box_size=8, border=2)
+    buf = io.BytesIO()
+    img.save(buf)
+    return buf.getvalue()
+
+
 async def api_session_qr(req: web.Request) -> web.Response:
     code = req.match_info["code"].upper()
     get_session(code)
     proto = req.headers.get("X-Forwarded-Proto", req.scheme)
     host = req.headers.get("Host", f"127.0.0.1:{PORT}")
-    join_url = f"{proto}://{host}/pulse/join/{code}"
-    img = qrcode.make(join_url, image_factory=qrcode.image.svg.SvgPathImage, box_size=8, border=2)
-    buf = io.BytesIO()
-    img.save(buf)
-    return web.Response(body=buf.getvalue(), content_type="image/svg+xml")
+    return web.Response(body=make_qr_svg(f"{proto}://{host}/pulse/join/{code}"), content_type="image/svg+xml")
 
 
 async def api_session_state(req: web.Request) -> web.Response:
@@ -1319,10 +1326,29 @@ async def spa_index(req: web.Request) -> web.Response:
 
 async def on_startup(app: web.Application) -> None:
     app["ticker"] = asyncio.create_task(timer_tick_loop())
+    if "rt_timer_tick" in app:
+        app["rt_ticker"] = asyncio.create_task(app["rt_timer_tick"]())
 
 
 async def on_cleanup(app: web.Application) -> None:
     app["ticker"].cancel()
+    if "rt_ticker" in app:
+        app["rt_ticker"].cancel()
+
+
+def _create_pulse_session_from_rt(title: str, qs: list[dict[str, Any]], is_sim: bool = False) -> str:
+    code = secrets.token_hex(3).upper()
+    now = time.time()
+    settings = {"requireName": False, "profanityFilter": True, "allowEdit": True}
+    state = {"active_q_id": "", "paused": False, "paused_left": 0, "timer_end": 0, "results_visible": True, "screen_mode": "lobby"}
+    DB.execute(
+        "INSERT INTO sessions (code, event_id, module_type, title, state_json, settings_json, is_simulation, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
+        (code, "evt-guwahati-2026", "pulse", title, json.dumps(state), json.dumps(settings), 1 if is_sim else 0, now, now),
+    )
+    for idx, q in enumerate(qs):
+        insert_question(code, q["qType"], q["prompt"], q.get("description", ""), q.get("config", {}), order_idx=idx)
+    DB.commit()
+    return code
 
 
 def create_app() -> web.Application:
@@ -1362,6 +1388,23 @@ def create_app() -> web.Application:
     app.router.add_post("/api/pulse/admin/purge", api_admin_purge)
     app.router.add_post("/api/pulse/sim/run", api_sim_run)
     app.router.add_get("/ws/{code}", ws_handler)
+
+    register_rt_routes(app, {
+        "DB": DB,
+        "db_one": db_one,
+        "db_rows": db_rows,
+        "fail": fail,
+        "require": require,
+        "require_moderator": require_moderator,
+        "is_moderator": is_moderator,
+        "sanitize_text": sanitize_text,
+        "make_qr_svg": make_qr_svg,
+        "check_rate_limit": check_rate_limit,
+        "gen_code": lambda: secrets.token_hex(3).upper(),
+        "serve_index": spa_index,
+        "audit_log": audit_log,
+        "create_pulse_session": _create_pulse_session_from_rt,
+    })
 
     app.router.add_static("/static", STATIC_DIR)
     return app

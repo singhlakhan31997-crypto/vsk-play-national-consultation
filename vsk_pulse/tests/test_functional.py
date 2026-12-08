@@ -90,7 +90,7 @@ def main() -> None:
             body_txt = land_page.inner_text("body")
             assert "Guwahati, Assam" in body_txt
             assert "VSK Arcade" in body_txt and "VSK Pulse" in body_txt and "VSK Roundtable" in body_txt
-            assert "Upcoming" in body_txt
+            assert "VSK Roundtable" in body_txt and "Join Roundtable" in body_txt
             land_page.screenshot(path=str(EVIDENCE / "01_landing_page.png"))
 
             # 2. Moderator Studio: Login & Create Session

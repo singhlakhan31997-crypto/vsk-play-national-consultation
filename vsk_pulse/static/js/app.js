@@ -4,6 +4,7 @@ import { renderStudio, bindStudio } from './studio.js';
 import { renderParticipant, bindParticipant } from './participant.js';
 import { renderScreen, postRenderScreen } from './screen.js';
 import { renderSimLab, bindSimLab } from './sim.js';
+import { initRoundtableApp } from './rt_app.js';
 
 const appEl = document.getElementById('app');
 
@@ -15,10 +16,16 @@ function parseRoute() {
     const code = (parts[2] || '').toUpperCase();
     return { route: sub, code };
   }
+  if (parts[0] === 'rt') {
+    const sub = parts[1] || 'join';
+    const code = (parts[2] || '').toUpperCase();
+    return { route: `rt_${sub}`, sub, code };
+  }
   return { route: 'landing', code: '' };
 }
 
-const { route, code } = parseRoute();
+const parsedRoute = parseRoute();
+const { route, code } = parsedRoute;
 
 const state = {
   meta: null,
@@ -305,6 +312,10 @@ function render() {
 }
 
 (async () => {
+  if (route.startsWith('rt_')) {
+    await initRoundtableApp(appEl, parsedRoute.sub, code);
+    return;
+  }
   const res = await fetch('/api/meta');
   state.meta = await res.json();
 

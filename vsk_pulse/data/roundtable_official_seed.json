@@ -1,0 +1,546 @@
+{
+  "sourceDocument": "Revised Agenda - Minute to Minute - National Consultation 3.0(1).docx",
+  "eventTitle": "National Workshop on Strengthening Data-Driven School Education Governance through Vidya Samiksha Kendra (VSK) at Guwahati",
+  "schedule": {
+    "day1Date": "2026-12-18",
+    "workingGroupActivity": "11:30 AM to 01:00 PM",
+    "knowledgeSharingPresentations": "02:00 PM to 03:15 PM",
+    "defaultDiscussionRoundSec": 300,
+    "defaultPresentationSlotSec": 600
+  },
+  "totalStatesUts": 36,
+  "groups": [
+    {
+      "groupNumber": 1,
+      "code": "G01",
+      "key": "attendance",
+      "name": "Attendance",
+      "mascot": "attu",
+      "color": "#FFBE45",
+      "leadEntity": "Gujarat",
+      "leadType": "state",
+      "autonomousBody": "KVS",
+      "statesUts": [
+        "Haryana",
+        "Andaman & Nicobar Islands",
+        "Delhi",
+        "Tripura",
+        "Jharkhand",
+        "Gujarat"
+      ],
+      "interventions": [
+        {
+          "text": "Gujarat- CHILD TRACKING SYSTEM",
+          "incomplete": false,
+          "flagNote": ""
+        },
+        {
+          "text": "Bihar- Teacher’s salary based on attendance",
+          "incomplete": false,
+          "flagNote": ""
+        }
+      ],
+      "theme": "From Monitoring Attendance to Predicting Student Risk",
+      "challengeStatement": "How can VSK move from attendance reporting to proactive student support and dropout prevention?",
+      "questions": [
+        {
+          "id": "g1_q1",
+          "order": 1,
+          "prompt": "Which attendance indicators matter most?",
+          "subquestions": [
+            "Daily attendance?",
+            "Chronic absenteeism?",
+            "Seasonal dropouts?",
+            "Teacher attendance?"
+          ]
+        },
+        {
+          "id": "g1_q2",
+          "order": 2,
+          "prompt": "How can attendance data be used as an early warning mechanism?",
+          "subquestions": []
+        },
+        {
+          "id": "g1_q3",
+          "order": 3,
+          "prompt": "Which students should be automatically flagged for intervention?",
+          "subquestions": []
+        },
+        {
+          "id": "g1_q4",
+          "order": 4,
+          "prompt": "Can RVSK create a National Attendance Risk Index?",
+          "subquestions": []
+        },
+        {
+          "id": "g1_q5",
+          "order": 5,
+          "prompt": "What interventions have produced measurable improvements?",
+          "subquestions": []
+        },
+        {
+          "id": "g1_q6",
+          "order": 6,
+          "prompt": "Shifting / jumping analysis (Govt to Pvt schools and its vice-versa)",
+          "subquestions": []
+        }
+      ],
+      "largerGroupQuestions": [
+        "Should attendance become the primary indicator for identifying at-risk students nationally?"
+      ],
+      "expectedOutputs": [
+        "Top 10 National Attendance KPIs",
+        "Attendance Intervention Framework",
+        "Attendance Risk Prediction Model"
+      ]
+    },
+    {
+      "groupNumber": 2,
+      "code": "G02",
+      "key": "administration",
+      "name": "Administration",
+      "mascot": "admi",
+      "color": "#B5A3E8",
+      "leadEntity": "Rajasthan",
+      "leadType": "state",
+      "autonomousBody": "NCTE",
+      "statesUts": [
+        "Punjab",
+        "Tamil Nadu",
+        "Bihar",
+        "Arunachal Pradesh",
+        "West Bengal",
+        "Rajasthan"
+      ],
+      "interventions": [
+        {
+          "text": "Assam- Vacancies through VSK",
+          "incomplete": false,
+          "flagNote": ""
+        },
+        {
+          "text": "Karnataka*-",
+          "incomplete": true,
+          "flagNote": "Incomplete entry in source document — flagged for moderator review."
+        },
+        {
+          "text": "Rajasthan- Shala Darpan",
+          "incomplete": false,
+          "flagNote": ""
+        },
+        {
+          "text": "A&N- Consistent Attendance",
+          "incomplete": false,
+          "flagNote": ""
+        }
+      ],
+      "theme": "Building the Command Centre for Educational Governance",
+      "challengeStatement": "How can VSK become the primary decision-support system for administrators at every level?",
+      "questions": [
+        {
+          "id": "g2_q1",
+          "order": 1,
+          "prompt": "What decisions are taken daily, weekly and monthly by:",
+          "subquestions": [
+            "Headmasters",
+            "BEOs",
+            "DEOs",
+            "State officials"
+          ]
+        },
+        {
+          "id": "g2_q2",
+          "order": 2,
+          "prompt": "Which processes are still manual?",
+          "subquestions": []
+        },
+        {
+          "id": "g2_q3",
+          "order": 3,
+          "prompt": "Which administrative bottlenecks can data help solve?",
+          "subquestions": []
+        },
+        {
+          "id": "g2_q4",
+          "order": 4,
+          "prompt": "What should every District Collector see on a dashboard?",
+          "subquestions": []
+        },
+        {
+          "id": "g2_q5",
+          "order": 5,
+          "prompt": "How can VSK reduce reporting burden?",
+          "subquestions": []
+        },
+        {
+          "id": "g2_q6",
+          "order": 6,
+          "prompt": "Dependencies on UDISE+",
+          "subquestions": []
+        },
+        {
+          "id": "g2_q7",
+          "order": 7,
+          "prompt": "Overlapping areas of state, UT and central schemes.",
+          "subquestions": []
+        }
+      ],
+      "largerGroupQuestions": [
+        "Should all departmental review meetings be driven through VSK dashboards?"
+      ],
+      "expectedOutputs": [
+        "Common Administrative Dashboard",
+        "Top Governance Indicators",
+        "Decision Support Framework"
+      ]
+    },
+    {
+      "groupNumber": 3,
+      "code": "G03",
+      "key": "accreditation",
+      "name": "Accreditation",
+      "mascot": "accu",
+      "color": "#F47C68",
+      "leadEntity": "Assam",
+      "leadType": "state",
+      "autonomousBody": "NVS",
+      "statesUts": [
+        "Assam",
+        "Andhra Pradesh",
+        "Karnataka",
+        "Uttar Pradesh",
+        "Mizoram",
+        "Ladakh"
+      ],
+      "interventions": [
+        {
+          "text": "Assam- Gunotsav",
+          "incomplete": false,
+          "flagNote": ""
+        },
+        {
+          "text": "KVS- NVS",
+          "incomplete": false,
+          "flagNote": ""
+        }
+      ],
+      "theme": "Implementing School Accreditation Across States",
+      "challengeStatement": "How can states effectively implement school accreditation through the SQAAF framework and School Standards Authority, considering diverse state contexts and infrastructure challenges?",
+      "questions": [
+        {
+          "id": "g3_q1",
+          "order": 1,
+          "prompt": "1. How are states implementing the SQAAF framework for school accreditation?",
+          "subquestions": []
+        },
+        {
+          "id": "g3_q2",
+          "order": 2,
+          "prompt": "2. What roles and mechanisms are established through the School Standards Authority at the state level?",
+          "subquestions": []
+        },
+        {
+          "id": "g3_q3",
+          "order": 3,
+          "prompt": "3. How are states adapting accreditation processes to their specific geographical, infrastructural and educational contexts?",
+          "subquestions": []
+        },
+        {
+          "id": "g3_q4",
+          "order": 4,
+          "prompt": "4. How can states address challenges such as low internet connectivity in the North Eastern region while ensuring effective accreditation?",
+          "subquestions": []
+        },
+        {
+          "id": "g3_q5",
+          "order": 5,
+          "prompt": "5. How can VSK support state-level monitoring, assessment and accreditation processes?",
+          "subquestions": []
+        },
+        {
+          "id": "g3_q6",
+          "order": 6,
+          "prompt": "6. What institutional mechanisms are needed to ensure effective implementation, monitoring and continuous improvement of accreditation?",
+          "subquestions": []
+        }
+      ],
+      "largerGroupQuestions": [
+        "Should states adopt flexible, context-specific approaches to school accreditation while following a common SQAAF framework?"
+      ],
+      "expectedOutputs": [
+        "State-wise School Accreditation Implementation Roadmap",
+        "SQAAF Implementation and Monitoring Framework",
+        "Strengthening of State School Standards Authorities",
+        "State-Level Accreditation Support Mechanism through VSK"
+      ]
+    },
+    {
+      "groupNumber": 4,
+      "code": "G04",
+      "key": "adaptive_learning",
+      "name": "Adaptive Learning",
+      "mascot": "adap",
+      "color": "#75C7E8",
+      "leadEntity": "Himachal Pradesh",
+      "leadType": "state",
+      "autonomousBody": "NIOS",
+      "statesUts": [
+        "Chandigarh",
+        "Meghalaya",
+        "Himachal Pradesh",
+        "Jammu & Kashmir",
+        "Goa",
+        "Sikkim"
+      ],
+      "interventions": [
+        {
+          "text": "Himachal Pradesh- Abhyas Himachal 2.0",
+          "incomplete": false,
+          "flagNote": ""
+        }
+      ],
+      "theme": "Personalised Learning at Scale",
+      "challengeStatement": "How can VSK ensure every child receives targeted learning support?",
+      "questions": [
+        {
+          "id": "g4_q1",
+          "order": 1,
+          "prompt": "Which indicators best identify learning gaps? How do we connect DIKSHA usage to learning outcomes?",
+          "subquestions": []
+        },
+        {
+          "id": "g4_q2",
+          "order": 2,
+          "prompt": "How can teachers use VSK insights in classrooms?",
+          "subquestions": []
+        },
+        {
+          "id": "g4_q3",
+          "order": 3,
+          "prompt": "What interventions should be triggered automatically?",
+          "subquestions": []
+        },
+        {
+          "id": "g4_q4",
+          "order": 4,
+          "prompt": "How can actual learning improvement be distinguished from platform usage?\nHow can equal learning opportunities be ensured from students with limited digital access?",
+          "subquestions": []
+        }
+      ],
+      "largerGroupQuestions": [
+        "How can adaptive learning complement classroom teaching rather than replace it?"
+      ],
+      "expectedOutputs": [
+        "Develop common understanding of Adaptive Learning, its KPIs and relevance to VSKs.",
+        "Identification of Implementation Gap",
+        "Cross state learning",
+        "adaptive Learning Framework",
+        "Student Learning Profile Model",
+        "Learning Intervention Framework"
+      ]
+    },
+    {
+      "groupNumber": 5,
+      "code": "G05",
+      "key": "assessment",
+      "name": "Assessment",
+      "mascot": "assi",
+      "color": "#91D5AC",
+      "leadEntity": "Maharashtra",
+      "leadType": "state",
+      "autonomousBody": "CBSE",
+      "statesUts": [
+        "Kerala",
+        "Uttarakhand",
+        "Dadra & Nagar Haveli & Daman & Diu",
+        "Nagaland",
+        "Odisha",
+        "Maharashtra"
+      ],
+      "interventions": [
+        {
+          "text": "MP- Olympiad",
+          "incomplete": false,
+          "flagNote": ""
+        },
+        {
+          "text": "A&N- Campus+ Pahal",
+          "incomplete": false,
+          "flagNote": ""
+        }
+      ],
+      "theme": "From Scores to Learning Improvement",
+      "challengeStatement": "How can assessment data be converted into educational action?",
+      "questions": [
+        {
+          "id": "g5_q1",
+          "order": 1,
+          "prompt": "What types of Assessments ( Summative, Formative, PATs, PRS etc.) are being conducted across the states/UTs and what is their frequency ?",
+          "subquestions": []
+        },
+        {
+          "id": "g5_q2",
+          "order": 2,
+          "prompt": "Are the assessments aligned with the NCF and NIPUN BHARAT learning outcomes ?",
+          "subquestions": []
+        },
+        {
+          "id": "g5_q3",
+          "order": 3,
+          "prompt": "Are the assessments ( grade/subject wise) being conducted digitized, and which platforms are being used ?",
+          "subquestions": []
+        },
+        {
+          "id": "g5_q4",
+          "order": 4,
+          "prompt": "Which assessment data is readily available to feed into RVSK via an API?",
+          "subquestions": []
+        },
+        {
+          "id": "g5_q5",
+          "order": 5,
+          "prompt": "What are the key challenges for integrating assessment data with RVSK?",
+          "subquestions": []
+        },
+        {
+          "id": "g5_q6",
+          "order": 6,
+          "prompt": "What should District and State officials see from assessment data?",
+          "subquestions": []
+        },
+        {
+          "id": "g5_q7",
+          "order": 7,
+          "prompt": "How can assessment data help teachers?",
+          "subquestions": []
+        }
+      ],
+      "largerGroupQuestions": [
+        "Are we collecting too much assessment data and generating too little action?"
+      ],
+      "expectedOutputs": [
+        "National Assessment Dashboard covering grade/subject wise data",
+        "Identification of learning Gaps",
+        "Learning Outcome Framework using standardized benchmarks and competency-based indicators",
+        "Evidence-Based Policy Formulation"
+      ]
+    },
+    {
+      "groupNumber": 6,
+      "code": "G06",
+      "key": "artificial_intelligence",
+      "name": "Artificial Intelligence",
+      "mascot": "aivi",
+      "color": "#D5E77C",
+      "leadEntity": "NCERT",
+      "leadType": "institution",
+      "autonomousBody": "NCERT",
+      "statesUts": [
+        "Puducherry",
+        "Lakshadweep",
+        "Telangana",
+        "Madhya Pradesh",
+        "Manipur",
+        "Chhattisgarh"
+      ],
+      "interventions": [
+        {
+          "text": "Gujarat-Vachan Samiksha",
+          "incomplete": false,
+          "flagNote": ""
+        }
+      ],
+      "theme": "AI for Educational Governance and Learning",
+      "challengeStatement": "What should be India's AI roadmap for VSKs and RVSK?",
+      "questions": [
+        {
+          "id": "g6_q1",
+          "order": 1,
+          "prompt": "Which AI use cases should be prioritised nationally?",
+          "subquestions": []
+        },
+        {
+          "id": "g6_q2",
+          "order": 2,
+          "prompt": "How can AI support:",
+          "subquestions": [
+            "Students",
+            "Teachers",
+            "Headmasters",
+            "Administrators",
+            "Policymakers"
+          ]
+        },
+        {
+          "id": "g6_q3",
+          "order": 3,
+          "prompt": "Which decisions should remain human-led?",
+          "subquestions": []
+        },
+        {
+          "id": "g6_q4",
+          "order": 4,
+          "prompt": "How should AI be governed in school education?",
+          "subquestions": []
+        },
+        {
+          "id": "g6_q5",
+          "order": 5,
+          "prompt": "What data readiness is required for AI adoption?",
+          "subquestions": []
+        }
+      ],
+      "largerGroupQuestions": [
+        "Should every State VSK have an AI Copilot within the next three years?",
+        "\"Should AI become a mandatory decision-support layer across all State VSKs before foundational data quality and governance standards are achieved?\"",
+        "\"In educational governance, which decisions should AI influence, and which decisions should remain exclusively human?\"",
+        "\"Should India pursue a centralized National AI platform for school education or allow States to build their own AI ecosystems?\"",
+        "\"Will AI reduce educational inequity across India, or risk widening the digital divide between States and schools?\"",
+        "\"Should AI recommendations be allowed to influence school funding, teacher deployment, and student interventions?\"",
+        "\"What should be the boundary between AI-assisted decision-making and human authority in India's school education system?\""
+      ],
+      "expectedOutputs": [
+        "National AI Roadmap",
+        "Priority AI Use Cases",
+        "AI Governance & Ethics Framework"
+      ]
+    }
+  ],
+  "nationalPrioritySessions": [
+    {
+      "session": "APAAR for Students & Teachers: Building India's Digital Education Identity Ecosystem",
+      "keyDiscussionAreas": "Student APAAR adoption, Teacher APAAR, learner lifecycle records, teacher professional profiles, integration with VSKs and RVSK, portability of academic and professional records\n\nStatus of state readiness on Teacher’s APAAR",
+      "expectedOutcome": "Recommendations on APAAR adoption, integration priorities, and support required from MoE/NCERT",
+      "incomplete": false,
+      "flagNote": ""
+    },
+    {
+      "session": "DPDP Act & Educational Data Governance",
+      "keyDiscussionAreas": "Student and teacher data privacy, consent management, data sharing across States and ABs, cybersecurity, AI governance, compliance requirements for VSKs and RVSK\n\nRole play on DPDP act",
+      "expectedOutcome": "Education Data Governance Framework and DPDP-compliant operating principles",
+      "incomplete": false,
+      "flagNote": ""
+    },
+    {
+      "session": "VSK Portal: Driving Decisions from School to Ministry",
+      "keyDiscussionAreas": "Usage of VSK Portal at School, Block, District, State and National levels; dashboard adoption; review mechanisms; reducing reporting burden; use of insights for intervention and governance",
+      "expectedOutcome": "Best practices and recommendations to improve utilization and institutionalization of VSKs",
+      "incomplete": false,
+      "flagNote": ""
+    },
+    {
+      "session": "Session of KVS",
+      "keyDiscussionAreas": "",
+      "expectedOutcome": "",
+      "incomplete": true,
+      "flagNote": "No discussion areas/outcomes listed in source table."
+    },
+    {
+      "session": "Session of NIOS",
+      "keyDiscussionAreas": "",
+      "expectedOutcome": "",
+      "incomplete": true,
+      "flagNote": "No discussion areas/outcomes listed in source table."
+    }
+  ]
+}

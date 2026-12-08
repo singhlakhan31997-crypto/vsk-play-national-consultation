@@ -103,11 +103,14 @@ export function renderLanding(meta) {
               <div class="module-icon" aria-hidden="true">
                 <img src="/static/assets/icons/mod_roundtable.webp" alt="VSK Roundtable" style="width:80px;height:80px;object-fit:contain">
               </div>
-              <span class="badge badge-amber">Upcoming · Phase 3</span>
+              <span class="badge badge-live"><span class="dot-live"></span> Active</span>
             </div>
             <h3>VSK Roundtable</h3>
-            <p>Collaborative 6A working group discussions across 36 States/UTs with AI consolidation and presentation synthesis.</p>
-            <button type="button" class="btn btn-ghost" disabled title="Scheduled for Phase 3">Coming in Phase 3</button>
+            <p>Collaborative 6A working group discussions across 36 States/UTs with live contributions, AI-powered recommendations and presentation synthesis.</p>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <a class="btn btn-sun" href="/rt/desk">Moderator Desk</a>
+              <a class="btn btn-ghost" href="/rt/join">Join Roundtable</a>
+            </div>
           </article>
         </div>
       </section>
