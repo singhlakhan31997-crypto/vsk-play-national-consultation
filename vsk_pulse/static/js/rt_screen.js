@@ -1,6 +1,6 @@
 /** VSK Roundtable 16:9 Visual Auditorium Display (7 Modes with Circular Seating) */
 import { escapeHtml } from './api.js';
-import { renderRoundtableRing, shortEntity } from './rt_visuals.js';
+import { renderRoundtableRing, shortEntity, groupColors } from './rt_visuals.js';
 
 export function renderRtScreen({ snap, connected, timeLeft }) {
   if (!snap) {
@@ -97,11 +97,13 @@ export function renderRtScreen({ snap, connected, timeLeft }) {
           <span class="badge badge-cobalt num">${snap.stats?.totalContributions || 0} Total Pointers Analysed</span>
         </div>
         <div class="rt-grid-6">
-          ${groups.map((g) => `
-            <div style="background:#FFFFFF;border:2px solid var(--ink);border-radius:18px;padding:14px 16px;box-shadow:0 4px 0 var(--ink);display:grid;gap:8px">
+          ${groups.map((g) => {
+            const pal = groupColors(g.groupNumber);
+            return `
+            <div style="background:linear-gradient(180deg,${pal.bg} 0%,#FFFFFF 35%);border:2.5px solid var(--ink);border-radius:18px;padding:14px 16px;box-shadow:0 4px 0 var(--ink);display:grid;gap:8px">
               <div style="display:flex;justify-content:space-between;align-items:center">
                 <div style="display:flex;align-items:center;gap:8px">
-                  <img src="/static/assets/mascots/${escapeHtml(g.mascot)}_celebrate.webp" alt="" style="width:36px;height:36px;object-fit:contain">
+                  <img src="/static/assets/mascots/${escapeHtml(g.mascot)}_celebrate.webp" alt="" style="width:40px;height:40px;object-fit:contain">
                   <strong>G${String(g.groupNumber).padStart(2, '0')} · ${escapeHtml(g.name)}</strong>
                 </div>
                 <span class="badge ${g.aiStatus === 'done' ? 'badge-live' : g.aiStatus === 'failed' ? 'badge-amber' : 'badge-cobalt'}">AI: ${escapeHtml(g.aiStatus)}</span>
@@ -109,7 +111,7 @@ export function renderRtScreen({ snap, connected, timeLeft }) {
               <div style="font-size:12px;color:var(--ink-soft)">Lead: <b>${escapeHtml(g.leadEntity)}</b> · <b class="num">${g.participantCount}</b> officials · <b class="num">${g.contributionCount}</b> ideas</div>
               <span class="badge ${g.presStatus === 'approved' ? 'badge-live' : 'badge-amber'}">Presentation: ${escapeHtml(g.presStatus)}</span>
             </div>
-          `).join('')}
+          `; }).join('')}
         </div>
       </div>
     `;
@@ -139,24 +141,25 @@ export function renderRtScreen({ snap, connected, timeLeft }) {
     const slides = pres?.slides || [];
     const si = Math.min(Math.max(0, Number(st.slideIdx || 0)), Math.max(0, slides.length - 1));
     const sl = slides[si] || { title: `${g.name} Presentation`, subtitle: g.theme, bullets: ['Awaiting moderator launch of approved deck.'] };
+    const pal = groupColors(g.groupNumber);
 
     body = `
       <div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:12px">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-          <div style="display:flex;gap:8px;align-items:center">
-            <img src="/static/assets/mascots/${escapeHtml(g.mascot)}_celebrate.webp" alt="" style="width:40px;height:40px;object-fit:contain">
-            <span class="badge badge-cobalt">GROUP ${String(g.groupNumber).padStart(2, '0')} · ${escapeHtml(g.name.toUpperCase())} · LEAD: ${escapeHtml(g.leadEntity.toUpperCase())}</span>
+          <div style="display:flex;gap:10px;align-items:center">
+            <img src="/static/assets/mascots/${escapeHtml(g.mascot)}_celebrate.webp" alt="" style="width:44px;height:44px;object-fit:contain">
+            <span class="badge" style="background:${pal.pill};color:${pal.ink};border-color:var(--ink)">GROUP ${String(g.groupNumber).padStart(2, '0')} · ${escapeHtml(g.name.toUpperCase())} · LEAD: ${escapeHtml(g.leadEntity.toUpperCase())}</span>
           </div>
           <span class="badge badge-amber num" style="font-size:13px">Slide ${si + 1} of ${Math.max(1, slides.length)}</span>
         </div>
 
-        <div style="flex:1;background:#FFFFFF;border:2.5px solid var(--ink);border-radius:22px;padding:26px 34px;box-shadow:0 5px 0 var(--ink);display:flex;flex-direction:column;justify-content:center;gap:12px">
+        <div style="flex:1;background:linear-gradient(180deg,${pal.bg} 0%,#FFFFFF 22%);border:2.5px solid var(--ink);border-radius:22px;padding:24px 32px;box-shadow:0 5px 0 var(--ink);display:flex;flex-direction:column;justify-content:center;gap:12px">
           <h1 style="font-family:var(--font-display);font-size:clamp(24px,2.8vw,38px);margin:0;color:var(--navy)">${escapeHtml(sl.title)}</h1>
           ${sl.subtitle ? `<div style="font-size:17px;font-weight:700;color:var(--indigo)">${escapeHtml(sl.subtitle)}</div>` : ''}
           <div style="display:grid;gap:8px;margin-top:6px">
             ${(sl.bullets || []).map((b, bi) => `
-              <div style="display:flex;gap:12px;align-items:flex-start;background:#F8FAFF;border:1.5px solid #DFE6F8;border-radius:12px;padding:10px 14px;font-size:clamp(15px,1.5vw,19px);font-weight:600;line-height:1.35">
-                <span class="badge badge-cobalt num" style="flex-shrink:0">0${bi + 1}</span>
+              <div style="display:flex;gap:12px;align-items:flex-start;background:#FFFFFF;border:1.5px solid #DFE6F8;border-radius:12px;padding:10px 14px;font-size:clamp(15px,1.5vw,19px);font-weight:600;line-height:1.35">
+                <span class="badge num" style="flex-shrink:0;background:${pal.bg};color:${pal.ink};border-color:${pal.border}">0${bi + 1}</span>
                 <span>${escapeHtml(b)}</span>
               </div>
             `).join('')}

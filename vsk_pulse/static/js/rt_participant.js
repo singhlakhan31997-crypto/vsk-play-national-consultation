@@ -1,6 +1,6 @@
 /** VSK Roundtable Simplified Mobile Participant & Dual-Role Lead Team Workspace */
 import { escapeHtml } from './api.js';
-import { renderRoundtableRing, shortEntity } from './rt_visuals.js';
+import { renderRoundtableRing, groupColors } from './rt_visuals.js';
 
 export function renderRtParticipant({ code, snap, entities, connected, timeLeft, local }) {
   // 1. No session code -> clean PIN entry
@@ -97,32 +97,27 @@ export function renderRtParticipant({ code, snap, entities, connected, timeLeft,
   const isLead = Boolean(me.leadAuthorized);
   const activePulse = snap.state?.activePulseCode;
   const ann = snap.state?.announcement;
-
-  const seatedChips = [
-    ...(grp.statesUts || []),
-    ...(!grp.statesUts.includes(grp.autonomousBody) ? [grp.autonomousBody] : []),
-  ].map((ent) => {
-    const cnt = Number(stateCounts[ent] || 0);
-    const isMe = ent.toLowerCase() === me.entityName.toLowerCase();
-    return `<span class="badge ${isMe ? 'badge-amber' : cnt > 0 ? 'badge-live' : 'badge-muted'}" style="font-size:11px">${isMe ? 'You · ' : ''}${escapeHtml(shortEntity(ent))}${cnt > 0 ? ` (${cnt})` : ''}</span>`;
-  }).join('');
+  const pal = groupColors(grp.groupNumber);
 
   const sectionA = `
-    <section class="card" style="display:grid;gap:14px">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-        <div style="display:flex;gap:10px;align-items:center;min-width:0">
-          <img src="/static/assets/mascots/${escapeHtml(grp.mascot)}_idle.webp" alt="" style="width:44px;height:44px;object-fit:contain;flex-shrink:0">
+    <section class="card" style="display:grid;gap:14px;padding:0;overflow:hidden;border:2.5px solid var(--ink);box-shadow:0 5px 0 var(--ink)">
+      <div style="background:linear-gradient(135deg,${pal.bg} 0%,#FFFFFF 115%);border-bottom:2px solid var(--line);padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <div style="display:flex;gap:12px;align-items:center;min-width:0">
+          <div style="width:52px;height:52px;border-radius:15px;background:#FFFFFF;border:2px solid var(--ink);box-shadow:0 2px 0 var(--ink);display:grid;place-items:center;flex-shrink:0">
+            <img src="/static/assets/mascots/${escapeHtml(grp.mascot)}_${activeQ?.status === 'active' ? 'celebrate' : 'idle'}.webp" alt="" style="width:42px;height:42px;object-fit:contain">
+          </div>
           <div style="min-width:0">
-            <span class="badge badge-cobalt">Group ${String(grp.groupNumber).padStart(2, '0')} · ${escapeHtml(grp.name)}</span>
-            <div style="font-size:12px;color:var(--ink-soft);font-weight:700;margin-top:2px">${escapeHtml(me.entityName)} · ${grp.participantCount} seated · ${grp.contributionCount} ideas</div>
+            <span class="badge" style="background:${pal.pill};color:${pal.ink};border-color:var(--ink)">Group ${String(grp.groupNumber).padStart(2, '0')} · ${escapeHtml(grp.name)}</span>
+            <div style="font-size:12px;color:var(--ink-soft);font-weight:700;margin-top:3px">${escapeHtml(me.entityName)} · ${grp.participantCount} seated · ${grp.contributionCount} ideas</div>
           </div>
         </div>
         ${activeQ ? `
-          <span class="badge ${activeQ.status === 'active' ? 'badge-live' : 'badge-amber'} num" id="rt-p-timer" style="font-size:14px;padding:6px 12px">
+          <span class="badge ${activeQ.status === 'active' ? 'badge-live' : 'badge-amber'} num" id="rt-p-timer" style="font-size:14px;padding:7px 13px">
             ${snap.state?.paused ? '⏸ Paused' : activeQ.status === 'active' ? `⏱ ${Math.ceil(Math.max(0, timeLeft))}s` : activeQ.status.toUpperCase()}
           </span>
         ` : `<span class="badge badge-muted">Waiting</span>`}
       </div>
+      <div style="padding:0 16px 16px;display:grid;gap:14px">
 
       ${ann ? `<div style="background:#FFF8E6;border:2px solid var(--marigold);border-radius:12px;padding:10px 12px;font-size:13px;font-weight:700">📢 ${escapeHtml(ann)}</div>` : ''}
 
@@ -202,6 +197,7 @@ export function renderRtParticipant({ code, snap, entities, connected, timeLeft,
             `).join('')}
           </div>
         `}
+      </div>
       </div>
     </section>
   `;
