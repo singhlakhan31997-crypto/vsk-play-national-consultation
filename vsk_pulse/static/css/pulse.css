@@ -211,6 +211,13 @@ a { color: inherit; }
 
 /* Landing Page */
 .container { max-width: 1180px; margin: 0 auto; padding: 28px 24px 64px; }
+.card {
+  background: var(--surface);
+  border: 2.5px solid var(--ink);
+  border-radius: 22px;
+  box-shadow: 0 4px 0 var(--ink);
+  padding: 20px;
+}
 
 .hero-section {
   position: relative;

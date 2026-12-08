@@ -1,6 +1,6 @@
 /** VSK Roundtable Simplified Stage-Based Moderator Desk */
 import { escapeHtml } from './api.js';
-import { renderRoundtableRing } from './rt_visuals.js';
+import { renderRoundtableRing, groupColors } from './rt_visuals.js';
 
 const STAGES = [
   { id: 'setup', label: '1. Setup' },
@@ -199,20 +199,25 @@ export function renderRtDesk({ modKey, sessions, code, snap, connected, timeLeft
           </div>
         </section>
         <div class="rt-grid-6">
-          ${groups.map((g) => `
-            <article class="card" style="display:grid;gap:8px;padding:16px">
-              <div style="display:flex;justify-content:space-between;align-items:center">
-                <strong>G${String(g.groupNumber).padStart(2, '0')} · ${escapeHtml(g.name)}</strong>
+          ${groups.map((g) => {
+            const pal = groupColors(g.groupNumber);
+            return `
+            <article class="card" style="display:grid;gap:10px;padding:16px;background:linear-gradient(180deg,${pal.bg} 0%,#FFFFFF 38%)">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <img src="/static/assets/mascots/${escapeHtml(g.mascot)}_idle.webp" alt="" style="width:34px;height:34px;object-fit:contain">
+                  <strong>G${String(g.groupNumber).padStart(2, '0')} · ${escapeHtml(g.name)}</strong>
+                </div>
                 <span class="badge ${g.aiStatus === 'done' ? 'badge-live' : g.aiStatus === 'failed' ? 'badge-amber' : 'badge-cobalt'}">AI: ${escapeHtml(g.aiStatus)}</span>
               </div>
-              <div style="font-size:12px;color:var(--ink-soft)">Lead: ${escapeHtml(g.leadEntity)} · <b class="num">${g.contributionCount}</b> pointers · Deck: <b>${escapeHtml(g.presStatus)}</b></div>
+              <div style="font-size:12px;color:var(--ink-soft)">Lead: <b>${escapeHtml(g.leadEntity)}</b> · <b class="num">${g.contributionCount}</b> pointers · Deck: <b>${escapeHtml(g.presStatus)}</b></div>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <button type="button" class="btn btn-ghost btn-sm" data-rt-ai-run="${g.groupNumber}">Run AI</button>
                 <a class="btn btn-ghost btn-sm" href="/api/rt/sessions/${escapeHtml(snap.code)}/groups/${g.groupNumber}/export/pptx">PPTX</a>
                 <button type="button" class="btn btn-emerald btn-sm" data-rt-mod-approve="${g.groupNumber}" ${g.presStatus === 'approved' ? 'disabled' : ''}>${g.presStatus === 'approved' ? '✓ Approved' : 'Approve Deck'}</button>
               </div>
             </article>
-          `).join('')}
+          `; }).join('')}
         </div>
       </div>
     `;
@@ -224,7 +229,7 @@ export function renderRtDesk({ modKey, sessions, code, snap, connected, timeLeft
           <section class="card" style="background:#131B33;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
             <div>
               <span class="badge badge-amber">LIVE ON AUDITORIUM SCREEN</span>
-              <h3 style="margin:4px 0 0">Group ${String(presGn).padStart(2, '0')} · Slide ${(st.slideIdx || 0) + 1}</h3>
+              <h3 style="margin:4px 0 0;color:#fff">Group ${String(presGn).padStart(2, '0')} · Slide ${(st.slideIdx || 0) + 1}</h3>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" data-rt-pres-nav="prev">← Prev Slide</button>
@@ -233,21 +238,31 @@ export function renderRtDesk({ modKey, sessions, code, snap, connected, timeLeft
               <button type="button" class="btn btn-crimson btn-sm" data-rt-ctrl="exit_presentation">Return to Queue</button>
             </div>
           </section>
-        ` : ''}
+        ` : `
+          <div class="card" style="padding:12px 16px;background:#F8FAFF;font-size:13px;color:var(--ink-soft)">
+            <b>Stage 5 Guide:</b> Click <b>▶ Present on Screen</b> to project a group's deck on the Auditorium Screen. After presenting, click <b>Whole-Hall Vote (Pulse)</b> to ask the entire auditorium that group's official "Question for Larger Groups" from the agenda.
+          </div>
+        `}
         <div class="rt-grid-6">
-          ${groups.map((g) => `
-            <article class="card" style="display:grid;gap:8px;padding:16px">
-              <div style="display:flex;justify-content:space-between;align-items:center">
-                <strong>G${String(g.groupNumber).padStart(2, '0')} · ${escapeHtml(g.name)}</strong>
+          ${groups.map((g) => {
+            const pal = groupColors(g.groupNumber);
+            const lqText = (g.largerGroupQuestions || [])[0] || '';
+            return `
+            <article class="card" style="display:grid;gap:10px;padding:16px;background:linear-gradient(180deg,${pal.bg} 0%,#FFFFFF 38%)">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <img src="/static/assets/mascots/${escapeHtml(g.mascot)}_celebrate.webp" alt="" style="width:34px;height:34px;object-fit:contain">
+                  <strong>G${String(g.groupNumber).padStart(2, '0')} · ${escapeHtml(g.name)}</strong>
+                </div>
                 <span class="badge ${g.presStatus === 'approved' ? 'badge-live' : 'badge-amber'}">${escapeHtml(g.presStatus)}</span>
               </div>
-              <div style="font-size:12px;color:var(--ink-soft)">Lead: ${escapeHtml(g.leadEntity)} · <b class="num">${g.contributionCount}</b> ideas · ${(g.largerGroupQuestions || []).length} Pulse Q(s)</div>
+              <div style="font-size:12px;color:var(--ink-soft)">Lead: <b>${escapeHtml(g.leadEntity)}</b> · <b class="num">${g.contributionCount}</b> ideas · ${(g.largerGroupQuestions || []).length} Auditorium Q(s)</div>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <button type="button" class="btn btn-sun btn-sm" data-rt-launch-pres="${g.groupNumber}">▶ Present on Screen</button>
-                <button type="button" class="btn btn-emerald btn-sm" data-rt-launch-pulse="${g.groupNumber}">✦ Larger Poll (Pulse)</button>
+                <button type="button" class="btn btn-emerald btn-sm" data-rt-launch-pulse="${g.groupNumber}" title="Launch Whole-Hall VSK Pulse Poll: ${escapeHtml(lqText)}">✦ Whole-Hall Vote (Pulse)</button>
               </div>
             </article>
-          `).join('')}
+          `; }).join('')}
         </div>
       </div>
     `;

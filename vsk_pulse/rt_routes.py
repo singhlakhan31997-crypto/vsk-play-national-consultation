@@ -284,7 +284,7 @@ def register_rt_routes(app: web.Application, helpers: dict[str, Any]) -> None:
         elif view == "screen":
             pres_gn = int(st.get("presentingGroup") or 0)
             if pres_gn:
-                pr = db_one("SELECT * FROM rt_presentations WHERE session_code=? AND group_number=? AND status IN ('approved','published')", code, pres_gn)
+                pr = db_one("SELECT * FROM rt_presentations WHERE session_code=? AND group_number=? AND status IN ('draft','approved','published')", code, pres_gn)
                 if pr:
                     presentations_out[pres_gn] = {
                         "groupNumber": pres_gn, "status": pr["status"], "version": pr["version"],
@@ -698,6 +698,21 @@ def register_rt_routes(app: web.Application, helpers: dict[str, Any]) -> None:
 
         elif act == "launch_presentation":
             gn = int(body.get("groupNumber") or 1)
+            # Ensure a real presentation deck exists even if Moderator launches before running Consolidation
+            ex_pr = db_one("SELECT id FROM rt_presentations WHERE session_code=? AND group_number=?", code, gn)
+            if not ex_pr:
+                grp_obj = next((g for g in get_rt_groups(code) if g["groupNumber"] == gn), None)
+                if grp_obj:
+                    all_c = [dict(r) for r in db_rows("SELECT * FROM rt_contributions WHERE session_code=? AND group_number=? ORDER BY created_at ASC", code, gn)]
+                    _, g_rep = synthesize_rt_group(grp_obj, [], all_c)
+                    slides = build_rt_presentation_slides(grp_obj, g_rep, all_c)
+                    DB.execute(
+                        "INSERT INTO rt_presentations (id, session_code, group_number, slides_json, status, version, updated_at) VALUES (?,?,?,?,'published',1,?)",
+                        ("rtp_" + secrets.token_hex(5), code, gn, json.dumps(slides), now),
+                    )
+                    DB.execute("UPDATE rt_groups SET pres_status='approved' WHERE session_code=? AND group_number=?", (code, gn))
+            else:
+                DB.execute("UPDATE rt_presentations SET status='published', updated_at=? WHERE session_code=? AND group_number=? AND status='draft'", (now, code, gn))
             DB.execute("UPDATE rt_sessions SET stage='presentation' WHERE code=?", (code,))
             st["presentingGroup"] = gn
             st["slideIdx"] = 0

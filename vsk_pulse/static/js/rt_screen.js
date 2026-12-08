@@ -140,8 +140,10 @@ export function renderRtScreen({ snap, connected, timeLeft }) {
     const pres = (snap.presentations || {})[gn];
     const slides = pres?.slides || [];
     const si = Math.min(Math.max(0, Number(st.slideIdx || 0)), Math.max(0, slides.length - 1));
-    const sl = slides[si] || { title: `${g.name} Presentation`, subtitle: g.theme, bullets: ['Awaiting moderator launch of approved deck.'] };
+    const sl = slides[si] || { title: `${g.name} Presentation`, subtitle: g.theme, bullets: ['Awaiting presentation slides.'] };
     const pal = groupColors(g.groupNumber);
+    const totalSlides = Math.max(1, slides.length);
+    const pct = Math.round(((si + 1) / totalSlides) * 100);
 
     body = `
       <div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:12px">
@@ -150,16 +152,19 @@ export function renderRtScreen({ snap, connected, timeLeft }) {
             <img src="/static/assets/mascots/${escapeHtml(g.mascot)}_celebrate.webp" alt="" style="width:44px;height:44px;object-fit:contain">
             <span class="badge" style="background:${pal.pill};color:${pal.ink};border-color:var(--ink)">GROUP ${String(g.groupNumber).padStart(2, '0')} · ${escapeHtml(g.name.toUpperCase())} · LEAD: ${escapeHtml(g.leadEntity.toUpperCase())}</span>
           </div>
-          <span class="badge badge-amber num" style="font-size:13px">Slide ${si + 1} of ${Math.max(1, slides.length)}</span>
+          <span class="badge badge-amber num" style="font-size:13px">Slide ${si + 1} of ${totalSlides}</span>
         </div>
 
-        <div style="flex:1;background:linear-gradient(180deg,${pal.bg} 0%,#FFFFFF 22%);border:2.5px solid var(--ink);border-radius:22px;padding:24px 32px;box-shadow:0 5px 0 var(--ink);display:flex;flex-direction:column;justify-content:center;gap:12px">
-          <h1 style="font-family:var(--font-display);font-size:clamp(24px,2.8vw,38px);margin:0;color:var(--navy)">${escapeHtml(sl.title)}</h1>
-          ${sl.subtitle ? `<div style="font-size:17px;font-weight:700;color:var(--indigo)">${escapeHtml(sl.subtitle)}</div>` : ''}
-          <div style="display:grid;gap:8px;margin-top:6px">
+        <div style="flex:1;background:#FFFFFF;border:2.5px solid var(--ink);border-radius:22px;overflow:hidden;box-shadow:0 5px 0 var(--ink);display:flex;flex-direction:column">
+          <div style="height:6px;background:#EEF2FF"><div style="height:100%;width:${pct}%;background:${pal.border};transition:width 0.3s ease"></div></div>
+          <div style="background:linear-gradient(135deg,${pal.bg} 0%,#FFFFFF 110%);border-bottom:2px solid var(--line);padding:20px 30px">
+            <h1 style="font-family:var(--font-display);font-size:clamp(24px,2.7vw,36px);margin:0;color:var(--navy)">${escapeHtml(sl.title)}</h1>
+            ${sl.subtitle ? `<div style="font-size:16px;font-weight:700;color:var(--indigo);margin-top:4px">${escapeHtml(sl.subtitle)}</div>` : ''}
+          </div>
+          <div style="flex:1;padding:20px 30px;display:flex;flex-direction:column;justify-content:center;gap:10px">
             ${(sl.bullets || []).map((b, bi) => `
-              <div style="display:flex;gap:12px;align-items:flex-start;background:#FFFFFF;border:1.5px solid #DFE6F8;border-radius:12px;padding:10px 14px;font-size:clamp(15px,1.5vw,19px);font-weight:600;line-height:1.35">
-                <span class="badge num" style="flex-shrink:0;background:${pal.bg};color:${pal.ink};border-color:${pal.border}">0${bi + 1}</span>
+              <div style="display:flex;gap:12px;align-items:center;background:#F8FAFF;border:1.5px solid #DFE6F8;border-radius:14px;padding:11px 16px;font-size:clamp(15px,1.45vw,19px);font-weight:600;line-height:1.35">
+                <span class="badge num" style="flex-shrink:0;background:${pal.pill};color:${pal.ink};border-color:var(--ink)">0${bi + 1}</span>
                 <span>${escapeHtml(b)}</span>
               </div>
             `).join('')}
@@ -168,7 +173,7 @@ export function renderRtScreen({ snap, connected, timeLeft }) {
 
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--ink-soft)">
           <span>States at Table: ${(g.statesUts || []).map(shortEntity).join(' · ')}</span>
-          <span class="num">${g.participantCount} Officials · ${g.contributionCount} Real Contributions</span>
+          <span class="num">${g.participantCount} Officials · ${g.contributionCount} Contributions</span>
         </div>
       </div>
     `;
