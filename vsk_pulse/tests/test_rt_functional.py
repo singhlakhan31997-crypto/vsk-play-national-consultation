@@ -180,8 +180,11 @@ def main() -> None:
             desk.screenshot(path=str(EVIDENCE / "rt_06_desk_consolidation.png"))
 
             # Lead approves summary & presentation deck
+            lead.click("[data-rt-lead-tab='summary']")
             lead.wait_for_selector("#rt-approve-summary-btn", timeout=6000)
             lead.click("#rt-approve-summary-btn")
+            lead.click("[data-rt-lead-tab='deck']")
+            lead.wait_for_selector("#rt-approve-pres-btn", timeout=6000)
             lead.click("#rt-approve-pres-btn")
 
             # Optimistic version conflict test on slide update

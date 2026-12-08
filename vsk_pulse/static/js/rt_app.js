@@ -1,5 +1,5 @@
 /** VSK Roundtable SPA Controller */
-import { escapeHtml, toast } from './api.js';
+import { toast } from './api.js';
 import { RtClient, createVoiceController } from './rt_api.js';
 import { renderRtParticipant } from './rt_participant.js';
 import { renderRtDesk } from './rt_desk.js';
@@ -25,8 +25,11 @@ export async function initRoundtableApp(appEl, route, codeParam) {
       voiceLang: 'en-IN',
       filterEntity: 'all',
       filterScope: 'all',
+      leadTab: 'pointers',
+      editingContribId: null,
+      editingContribText: '',
+      editingSlideIdx: null,
       pendingQueue: code ? JSON.parse(localStorage.getItem(`vsk-rt-queue:${code}`) || '[]') : [],
-      editingSlide: null,
     },
   };
 
@@ -141,7 +144,6 @@ export async function initRoundtableApp(appEl, route, codeParam) {
       }
     });
 
-    // Participant / Lead Contribution Submit
     const cInput = appEl.querySelector('#rt-c-input');
     if (cInput) {
       cInput.addEventListener('input', () => {
@@ -201,16 +203,25 @@ export async function initRoundtableApp(appEl, route, codeParam) {
       }
     });
 
-    appEl.querySelectorAll('[data-rt-edit]').forEach((b) => b.addEventListener('click', async () => {
-      const next = prompt('Edit your pointer:', b.dataset.rtText || '');
-      if (next && next.trim().length >= 3) {
-        try {
-          await state.client.req('PUT', `/api/rt/sessions/${code}/contributions/${b.dataset.rtEdit}`, { text: next.trim() });
-          toast('Pointer updated');
-        } catch (err) { toast(err.message); }
-      }
+    // Inline Edit / Withdraw
+    appEl.querySelectorAll('[data-rt-edit]').forEach((b) => b.addEventListener('click', () => {
+      state.local.editingContribId = b.dataset.rtEdit;
+      state.local.editingContribText = b.dataset.rtText || '';
+      render();
     }));
-
+    appEl.querySelector('#rt-edit-cancel')?.addEventListener('click', () => {
+      state.local.editingContribId = null;
+      render();
+    });
+    appEl.querySelectorAll('[data-rt-edit-save]').forEach((b) => b.addEventListener('click', async () => {
+      const txt = (appEl.querySelector('#rt-edit-inline-inp')?.value || '').trim();
+      if (txt.length < 3) { toast('Enter at least 3 characters.'); return; }
+      try {
+        await state.client.req('PUT', `/api/rt/sessions/${code}/contributions/${b.dataset.rtEditSave}`, { text: txt });
+        state.local.editingContribId = null;
+        toast('Pointer updated!');
+      } catch (err) { toast(err.message); }
+    }));
     appEl.querySelectorAll('[data-rt-withdraw]').forEach((b) => b.addEventListener('click', async () => {
       try {
         await state.client.req('PUT', `/api/rt/sessions/${code}/contributions/${b.dataset.rtWithdraw}`, { withdraw: true });
@@ -218,7 +229,12 @@ export async function initRoundtableApp(appEl, route, codeParam) {
       } catch (err) { toast(err.message); }
     }));
 
-    // Lead Team Controls
+    // Lead Team Workspace Tabs & Controls
+    appEl.querySelectorAll('[data-rt-lead-tab]').forEach((b) => b.addEventListener('click', () => {
+      state.local.leadTab = b.dataset.rtLeadTab;
+      state.local.editingSlideIdx = null;
+      render();
+    }));
     appEl.querySelector('#rt-lead-filter-entity')?.addEventListener('change', (e) => { state.local.filterEntity = e.target.value; render(); });
     appEl.querySelector('#rt-lead-filter-scope')?.addEventListener('change', (e) => { state.local.filterScope = e.target.value; render(); });
     appEl.querySelectorAll('[data-rt-pin]').forEach((b) => b.addEventListener('click', async () => {
@@ -235,21 +251,34 @@ export async function initRoundtableApp(appEl, route, codeParam) {
       await state.client.req('POST', `/api/rt/sessions/${code}/groups/${gn}/presentation/approve`, {});
       toast('Presentation deck approved!');
     });
+
+    // Inline Slide Editor Form
     appEl.querySelectorAll('[data-rt-edit-slide]').forEach((b) => b.addEventListener('click', () => {
+      state.local.editingSlideIdx = Number(b.dataset.rtEditSlide);
+      render();
+    }));
+    appEl.querySelector('#rt-slide-cancel')?.addEventListener('click', () => {
+      state.local.editingSlideIdx = null;
+      render();
+    });
+    appEl.querySelector('#rt-slide-editor-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
       const gn = state.snap?.myGroup?.groupNumber;
       const pres = (state.snap?.presentations || {})[gn];
-      const idx = Number(b.dataset.rtEditSlide);
-      const sl = pres?.slides?.[idx];
-      if (!sl) return;
-      const newTitle = prompt('Slide Title:', sl.title);
-      if (newTitle === null) return;
-      const newBullets = prompt('Bullets (separate lines with ||):', (sl.bullets || []).join(' || '));
-      if (newBullets === null) return;
-      const updated = pres.slides.map((s, i) => i === idx ? { ...s, title: newTitle.trim(), bullets: newBullets.split('||').map((x) => x.trim()).filter(Boolean) } : s);
-      state.client.req('PUT', `/api/rt/sessions/${code}/groups/${gn}/presentation`, { slides: updated, version: pres.version })
-        .then(() => toast('Slide saved!'))
-        .catch((err) => toast(err.message));
-    }));
+      const idx = state.local.editingSlideIdx;
+      if (!pres || idx === null) return;
+      const title = appEl.querySelector('#rt-sl-title').value.trim();
+      const subtitle = appEl.querySelector('#rt-sl-sub').value.trim();
+      const bullets = appEl.querySelector('#rt-sl-bullets').value.split('\n').map((x) => x.trim()).filter(Boolean);
+      const updated = pres.slides.map((s, i) => i === idx ? { ...s, title, subtitle, bullets } : s);
+      try {
+        await state.client.req('PUT', `/api/rt/sessions/${code}/groups/${gn}/presentation`, { slides: updated, version: pres.version });
+        state.local.editingSlideIdx = null;
+        toast('Slide saved!');
+        render();
+      } catch (err) { toast(err.message); }
+    });
+
     appEl.querySelector('#rt-remote-prev')?.addEventListener('click', () => state.client.req('POST', `/api/rt/sessions/${code}/pres-remote`, { dir: 'prev' }));
     appEl.querySelector('#rt-remote-next')?.addEventListener('click', () => state.client.req('POST', `/api/rt/sessions/${code}/pres-remote`, { dir: 'next' }));
 
@@ -287,7 +316,9 @@ export async function initRoundtableApp(appEl, route, codeParam) {
       render();
     }));
     appEl.querySelectorAll('[data-rt-ctrl]').forEach((b) => b.addEventListener('click', async () => {
-      const res = await state.client.req('POST', `/api/rt/sessions/${code}/control`, { act: b.dataset.rtCtrl, seconds: Number(b.dataset.rtSec || 0) });
+      const body = { act: b.dataset.rtCtrl, seconds: Number(b.dataset.rtSec || 0) };
+      if (b.dataset.rtMode) body.mode = b.dataset.rtMode;
+      const res = await state.client.req('POST', `/api/rt/sessions/${code}/control`, body);
       state.snap = res.snapshot;
       render();
     }));
@@ -337,7 +368,6 @@ export async function initRoundtableApp(appEl, route, codeParam) {
   }
 
   function render() {
-    // Preserve draft typing if user is actively typing
     const activeId = document.activeElement?.id;
     const tl = getTimeLeft();
     if (route === 'desk') {
@@ -354,9 +384,9 @@ export async function initRoundtableApp(appEl, route, codeParam) {
       });
     }
     bindEvents();
-    if (activeId === 'rt-c-input') {
-      const el = document.getElementById('rt-c-input');
-      if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+    if (activeId && ['rt-c-input', 'rt-edit-inline-inp', 'rt-sl-title', 'rt-sl-sub', 'rt-sl-bullets'].includes(activeId)) {
+      const el = document.getElementById(activeId);
+      if (el) el.focus();
     }
   }
 
@@ -378,7 +408,10 @@ export async function initRoundtableApp(appEl, route, codeParam) {
     };
     state.client.onState = (snap) => {
       state.snap = snap;
-      if (document.activeElement?.id !== 'rt-c-input') render();
+      const activeId = document.activeElement?.id;
+      if (!['rt-c-input', 'rt-edit-inline-inp', 'rt-sl-title', 'rt-sl-sub', 'rt-sl-bullets'].includes(activeId)) {
+        render();
+      }
     };
     try {
       const res = await state.client.req('GET', `/api/rt/sessions/${code}/state?view=${view}`);
@@ -392,7 +425,6 @@ export async function initRoundtableApp(appEl, route, codeParam) {
     }
   }
 
-  // Bootstrap
   const seedData = await new RtClient('').req('GET', '/api/rt/seed').catch(() => ({}));
   state.seed = seedData.seed || null;
   state.entities = seedData.entities || [];

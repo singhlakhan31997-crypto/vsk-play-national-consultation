@@ -171,6 +171,9 @@ def register_rt_routes(app: web.Application, helpers: dict[str, Any]) -> None:
             r["entity_name"]: r["cnt"]
             for r in db_rows("SELECT entity_name, COUNT(*) AS cnt FROM rt_participants WHERE session_code=? GROUP BY entity_name", code)
         }
+        contrib_by_grp_ent: dict[int, dict[str, int]] = defaultdict(dict)
+        for r in db_rows("SELECT group_number, entity_name, COUNT(*) AS cnt FROM rt_contributions WHERE session_code=? AND status='accepted' GROUP BY group_number, entity_name", code):
+            contrib_by_grp_ent[r["group_number"]][r["entity_name"]] = r["cnt"]
 
         groups_public = []
         for g in groups:
@@ -200,6 +203,7 @@ def register_rt_routes(app: web.Application, helpers: dict[str, Any]) -> None:
                 "aiStatus": g["aiStatus"],
                 "participantCount": p_counts.get(gn, 0),
                 "contributionCount": c_counts.get(gn, 0),
+                "stateContribs": contrib_by_grp_ent.get(gn, {}),
                 "primaryCoordinatorId": g["primaryCoordinatorId"],
                 "backupCoordinatorId": g["backupCoordinatorId"],
             }

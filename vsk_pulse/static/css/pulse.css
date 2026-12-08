@@ -3,6 +3,7 @@
    Refined VSK PLAY x Mentimeter Presentation Design System
    ========================================================================== */
 :root {
+  --navy: #131B33;
   --ink: #243047;
   --ink-soft: #52627E;
   --ink-mut: #7A89A6;
@@ -857,12 +858,213 @@ a { color: inherit; }
   font-weight: 700;
 }
 
+/* ==========================================================================
+   VSK Roundtable Visual Ring, Seating & Simplified Stage Styles
+   ========================================================================== */
+.rt-ring-card {
+  background: #FFFFFF;
+  border: 2.5px solid var(--ink);
+  border-radius: 20px;
+  padding: 12px 14px;
+  box-shadow: 0 4px 0 var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rt-ring-card.is-active {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F7FAFF 100%);
+  border-color: var(--indigo);
+  box-shadow: 0 5px 0 var(--indigo);
+}
+.rt-ring-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.rt-arena {
+  position: relative;
+  width: 100%;
+  height: 205px;
+  margin: 0 auto;
+}
+.rt-ring-sm .rt-arena { height: 175px; }
+.rt-ring-lg .rt-arena { height: 390px; max-width: 560px; }
+
+.rt-table-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 112px;
+  height: 112px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #FFFFFF 0%, #EDF2FF 75%);
+  border: 3px dashed color-mix(in srgb, var(--grp-accent, #4057D6) 75%, #131B33);
+}
+.rt-ring-sm .rt-table-ring { width: 92px; height: 92px; }
+.rt-ring-lg .rt-table-ring { width: 220px; height: 220px; border-width: 4px; }
+
+.rt-table-core {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 78px;
+  height: 78px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 2.5px solid var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 4px;
+  z-index: 2;
+}
+.rt-ring-sm .rt-table-core { width: 64px; height: 64px; }
+.rt-ring-lg .rt-table-core { width: 146px; height: 146px; padding: 10px; }
+.rt-table-core img { width: 42px; height: 42px; object-fit: contain; }
+.rt-ring-sm .rt-table-core img { width: 34px; height: 34px; }
+.rt-ring-lg .rt-table-core img { width: 74px; height: 74px; }
+.rt-table-core strong { font-size: 13px; color: var(--navy); line-height: 1.1; }
+.rt-table-core small { font-size: 10px; font-weight: 800; color: var(--ink-soft); }
+
+.rt-seat {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  z-index: 3;
+  transition: transform 0.2s ease;
+}
+.rt-seat-avatar {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: #F1F5F9;
+  border: 2px dashed #94A3B8;
+}
+.rt-ring-lg .rt-seat-avatar { width: 44px; height: 44px; }
+.rt-seat.joined .rt-seat-avatar {
+  background: var(--seat-color, #4057D6);
+  border: 2px solid var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
+}
+.rt-seat.is-me .rt-seat-avatar {
+  outline: 3px solid var(--marigold);
+  outline-offset: 2px;
+}
+.rt-person-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+.rt-person-head {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--ink);
+}
+.rt-person-body {
+  width: 12px;
+  height: 7px;
+  border-radius: 6px 6px 2px 2px;
+  background: var(--ink);
+}
+.rt-ring-lg .rt-person-head { width: 10px; height: 10px; }
+.rt-ring-lg .rt-person-body { width: 18px; height: 10px; }
+.rt-empty-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #94A3B8;
+}
+.rt-seat-badge {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--navy);
+  color: #FFFFFF;
+  font-size: 10px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid #FFFFFF;
+}
+.rt-seat-label {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid #DFE6F8;
+  border-radius: 999px;
+  padding: 1px 6px;
+  white-space: nowrap;
+  max-width: 84px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rt-ring-lg .rt-seat-label { font-size: 12px; padding: 2px 9px; max-width: 124px; }
+.rt-seat.joined .rt-seat-label { color: var(--ink); border-color: var(--ink); }
+.rt-seat-ideas { font-size: 9px; font-weight: 800; color: var(--indigo); }
+.rt-ring-q {
+  background: #F8FAFF;
+  border: 1.5px solid #DFE6F8;
+  border-radius: 12px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.rt-grid-6 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.kpi-box {
+  background: #FFFFFF;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  padding: 9px 14px;
+  box-shadow: 0 3px 0 var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.kpi-box small { font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--ink-mut); letter-spacing: 0.04em; }
+.kpi-box strong { font-family: var(--font-display); font-size: 20px; color: var(--navy); line-height: 1.1; }
+.screen-main .rt-ring-card { padding: 8px 10px; gap: 4px; }
+.screen-main .rt-ring-sm .rt-arena { height: clamp(128px, 18vh, 175px); }
+.screen-main .rt-ring-sm .rt-table-ring { width: 72px; height: 72px; }
+.screen-main .rt-ring-sm .rt-table-core { width: 52px; height: 52px; }
+.screen-main .rt-ring-sm .rt-table-core img { width: 28px; height: 28px; }
+.screen-main .rt-ring-sm .rt-seat-avatar { width: 24px; height: 24px; }
+.screen-main .rt-ring-q { padding: 5px 8px; font-size: 11px; line-height: 1.25; }
+.rt-lead-grid { display: grid; grid-template-columns: minmax(320px, 0.95fr) minmax(360px, 1.05fr); gap: 18px; align-items: start; }
+.rt-tabs { display: flex; gap: 6px; background: #EEF2FF; padding: 4px; border-radius: 14px; border: 1.5px solid #D3DCFF; flex-wrap: wrap; }
+.rt-tab-btn { flex: 1; padding: 8px 10px; border: none; background: transparent; border-radius: 10px; font-weight: 800; font-size: 13px; color: var(--ink-soft); cursor: pointer; font-family: var(--font-sans); white-space: nowrap; }
+.rt-tab-btn.active { background: #FFFFFF; color: var(--navy); box-shadow: 0 2px 6px rgba(19, 27, 51, 0.12); }
+
 @media (max-width: 1100px) {
   .studio-shell { grid-template-columns: 1fr; }
   .modules-grid { grid-template-columns: 1fr; }
   .hero-section { grid-template-columns: 1fr; padding: 28px 22px; }
   .screen-lobby { grid-template-columns: 1fr; }
   .preview-split { grid-template-columns: 1fr; }
+  .rt-grid-6 { grid-template-columns: repeat(2, 1fr); }
+  .rt-lead-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 720px) {
@@ -872,6 +1074,7 @@ a { color: inherit; }
   .yesno-arena { grid-template-columns: 1fr; }
   .olympic-podium { grid-template-columns: 1fr; }
   .response-wall.auditorium { grid-template-columns: 1fr; }
+  .rt-grid-6 { grid-template-columns: 1fr; }
   .screen-shell { padding: 12px; }
   .screen-main { padding: 18px; }
 }
