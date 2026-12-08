@@ -12,12 +12,14 @@ from typing import Any
 
 from aiohttp import ClientSession, FormData, WSMsgType, web
 
+from ppt_engine.adapter import build_rt_engine_payload, build_screen_slides_from_payload
 from rt_ai import build_rt_presentation_slides, synthesize_rt_group, synthesize_rt_question
 from rt_exports import (
     build_rt_consolidated_pdf,
     build_rt_csv,
     build_rt_pdf,
     build_rt_pptx,
+    build_rt_pptx_from_payload,
     build_rt_xlsx,
 )
 
@@ -704,8 +706,16 @@ def register_rt_routes(app: web.Application, helpers: dict[str, Any]) -> None:
                 grp_obj = next((g for g in get_rt_groups(code) if g["groupNumber"] == gn), None)
                 if grp_obj:
                     all_c = [dict(r) for r in db_rows("SELECT * FROM rt_contributions WHERE session_code=? AND group_number=? ORDER BY created_at ASC", code, gn)]
-                    _, g_rep = synthesize_rt_group(grp_obj, [], all_c)
-                    slides = build_rt_presentation_slides(grp_obj, g_rep, all_c)
+                    qs_list = get_rt_questions(code, gn)
+                    q_sums_map = {
+                        str(r["question_id"]): json.loads(r["report_json"])
+                        for r in db_rows("SELECT question_id, report_json FROM rt_summaries WHERE session_code=? AND group_number=? AND scope='question'", code, gn)
+                    }
+                    _, g_rep = synthesize_rt_group(grp_obj, list(q_sums_map.values()), all_c)
+                    off_row = db_one("SELECT COUNT(*) AS c FROM rt_participants WHERE session_code=? AND group_number=?", code, gn)
+                    off_cnt = int(off_row["c"]) if off_row else 0
+                    payload = build_rt_engine_payload(sess, grp_obj, qs_list, q_sums_map, g_rep, all_c, official_count=off_cnt, approved=True)
+                    slides = build_screen_slides_from_payload(payload)
                     DB.execute(
                         "INSERT INTO rt_presentations (id, session_code, group_number, slides_json, status, version, updated_at) VALUES (?,?,?,?,'published',1,?)",
                         ("rtp_" + secrets.token_hex(5), code, gn, json.dumps(slides), now),
@@ -916,8 +926,13 @@ def register_rt_routes(app: web.Application, helpers: dict[str, Any]) -> None:
                         ("rts_" + secrets.token_hex(5), code, gn, json.dumps(g_rep), time.time()),
                     )
 
-                # Build editable slide deck automatically!
-                slides = build_rt_presentation_slides(grp, g_rep, all_c)
+                # Build editable slide deck automatically matching the VSK Dynamic PPT Engine!
+                sess_row = get_rt_session(code)
+                q_sums_map = {str(s["questionId"]): s for s in q_summaries if s.get("questionId")}
+                off_row = db_one("SELECT COUNT(*) AS c FROM rt_participants WHERE session_code=? AND group_number=?", code, gn)
+                off_cnt = int(off_row["c"]) if off_row else 0
+                payload = build_rt_engine_payload(sess_row, grp, get_rt_questions(code, gn), q_sums_map, g_rep, all_c, official_count=off_cnt, approved=False)
+                slides = build_screen_slides_from_payload(payload)
                 ex_pr = db_one("SELECT id FROM rt_presentations WHERE session_code=? AND group_number=?", code, gn)
                 if ex_pr:
                     DB.execute("UPDATE rt_presentations SET slides_json=?, version=version+1, updated_at=? WHERE id=?", (json.dumps(slides), time.time(), ex_pr["id"]))
@@ -1105,13 +1120,33 @@ def register_rt_routes(app: web.Application, helpers: dict[str, Any]) -> None:
         sess = get_rt_session(code)
         grp = next((g for g in get_rt_groups(code) if g["groupNumber"] == gn), None)
         require(grp is not None, "Group not found.", 404)
-        pr = db_one("SELECT slides_json FROM rt_presentations WHERE session_code=? AND group_number=?", code, gn)
+        pr = db_one("SELECT slides_json, status FROM rt_presentations WHERE session_code=? AND group_number=?", code, gn)
         slides = json.loads(pr["slides_json"]) if pr else build_rt_presentation_slides(grp, {"expectedOutputCoverage": [{"output": eo, "status": "requires_further_discussion", "summary": "Pending AI consolidation."} for eo in grp["expectedOutputs"]]}, [])
         if fmt == "json":
             return web.json_response({"group": grp, "slides": slides})
-        if fmt == "pptx":
-            data = await asyncio.to_thread(build_rt_pptx, grp, slides, sess["event_name"])
-            return web.Response(body=data, content_type="application/vnd.openxmlformats-officedocument.presentationml.presentation", headers={"Content-Disposition": f'attachment; filename="VSK_RT_{code}_G{gn:02d}.pptx"'})
+        if fmt in ("pptx", "pptx_appendix"):
+            mode = "appendix" if (fmt == "pptx_appendix" or req.query.get("mode") == "appendix") else "stage"
+            questions = get_rt_questions(code, gn)
+            q_sums = {
+                str(r["question_id"]): json.loads(r["report_json"])
+                for r in db_rows("SELECT question_id, report_json FROM rt_summaries WHERE session_code=? AND group_number=? AND scope='question'", code, gn)
+            }
+            gs_row = db_one("SELECT report_json FROM rt_summaries WHERE session_code=? AND group_number=? AND scope='group'", code, gn)
+            g_sum = json.loads(gs_row["report_json"]) if gs_row else {
+                "expectedOutputCoverage": [{"output": eo, "status": "requires_further_discussion", "summary": "Pending AI consolidation."} for eo in grp["expectedOutputs"]]
+            }
+            contribs = [dict(r) for r in db_rows("SELECT * FROM rt_contributions WHERE session_code=? AND group_number=? ORDER BY created_at ASC", code, gn)]
+            off_row = db_one("SELECT COUNT(*) AS c FROM rt_participants WHERE session_code=? AND group_number=?", code, gn)
+            official_count = int(off_row["c"]) if off_row else 0
+            approved = bool(pr and pr["status"] in ("approved", "published"))
+            payload = build_rt_engine_payload(sess, grp, questions, q_sums, g_sum, contribs, official_count=official_count, approved=approved)
+            data = await asyncio.to_thread(build_rt_pptx_from_payload, payload, mode)
+            suffix = "_Appendix" if mode == "appendix" else ""
+            return web.Response(
+                body=data,
+                content_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                headers={"Content-Disposition": f'attachment; filename="VSK_RT_{code}_G{gn:02d}{suffix}.pptx"'},
+            )
         if fmt == "pdf":
             data = await asyncio.to_thread(build_rt_pdf, grp, slides, sess["event_name"])
             return web.Response(body=data, content_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="VSK_RT_{code}_G{gn:02d}.pdf"'})

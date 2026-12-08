@@ -8,6 +8,7 @@ import json
 from typing import Any
 
 from openpyxl import Workbook
+from ppt_engine.engine import build_bytes as _engine_build_bytes
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
@@ -15,6 +16,11 @@ from pptx.util import Inches, Pt
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+
+
+def build_rt_pptx_from_payload(payload: dict[str, Any], mode: str = "stage") -> bytes:
+    """Generate an editable 16:9 PowerPoint deck (.pptx) via the reference-based VSK Dynamic PPT Engine."""
+    return _engine_build_bytes(payload, mode=mode)
 
 
 def build_rt_pptx(group: dict[str, Any], slides: list[dict[str, Any]], event_title: str) -> bytes:

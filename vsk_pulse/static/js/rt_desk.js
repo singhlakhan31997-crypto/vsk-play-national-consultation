@@ -280,7 +280,7 @@ export function renderRtDesk({ modKey, sessions, code, snap, connected, timeLeft
           ${groups.map((g) => `
             <div style="background:#F8FAFF;border:1.5px solid #DFE6F8;border-radius:12px;padding:12px;display:grid;gap:8px">
               <strong>G${String(g.groupNumber).padStart(2, '0')} · ${escapeHtml(g.name)}</strong>
-              <div style="display:flex;gap:6px">
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <a class="btn btn-sun btn-sm" href="/api/rt/sessions/${escapeHtml(snap.code)}/groups/${g.groupNumber}/export/pptx">Editable PPTX</a>
                 <a class="btn btn-ghost btn-sm" href="/api/rt/sessions/${escapeHtml(snap.code)}/groups/${g.groupNumber}/export/pdf">PDF</a>
               </div>
