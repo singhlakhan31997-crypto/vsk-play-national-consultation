@@ -1,14 +1,28 @@
-/** VSK PLAY Rich Illustrated Roundtable Card & Circular Table Renderer */
+/** VSK Roundtable Overhead Conference Table SVG (ported from vsk-roundtable.html + wired to live state) */
 import { escapeHtml } from './api.js';
 
-// Subtle VSK PLAY pastel tints matching the 6 official D1 mascots
+const TABLE_COLORS = {
+  1: '#EAB547', // Attendance (Marigold)
+  2: '#A595DB', // Administration (Lavender)
+  3: '#E98C7E', // Accreditation (Terracotta)
+  4: '#75C0DE', // Adaptive Learning (Sky Blue)
+  5: '#79C9A4', // Assessment (Mint)
+  6: '#B5CF67', // Artificial Intelligence (Pistachio)
+};
+
 const GROUP_PALETTE = {
-  1: { bg: '#FFF7DF', border: '#F5B731', pill: '#FFBE45', ink: '#6B4600' }, // Attu Marigold
-  2: { bg: '#F4F1FF', border: '#9A84DC', pill: '#B5A3E8', ink: '#3B2876' }, // Admi Lavender
-  3: { bg: '#FFF0ED', border: '#E86A54', pill: '#F47C68', ink: '#6B1F14' }, // Accu Terracotta
-  4: { bg: '#ECF8FE', border: '#4FAEE0', pill: '#75C7E8', ink: '#0E4E6E' }, // Adap Sky
-  5: { bg: '#ECFBF2', border: '#54BA83', pill: '#91D5AC', ink: '#0E5231' }, // Assi Mint
-  6: { bg: '#F6FBE4', border: '#9EC239', pill: '#D5E77C', ink: '#3D5206' }, // Aivi Pistachio
+  1: { bg: '#FFF7DF', border: '#EAB547', pill: '#EAB547', ink: '#19263D' },
+  2: { bg: '#F4F1FF', border: '#A595DB', pill: '#A595DB', ink: '#19263D' },
+  3: { bg: '#FFF0ED', border: '#E98C7E', pill: '#E98C7E', ink: '#19263D' },
+  4: { bg: '#ECF8FE', border: '#75C0DE', pill: '#75C0DE', ink: '#19263D' },
+  5: { bg: '#ECFBF2', border: '#79C9A4', pill: '#79C9A4', ink: '#19263D' },
+  6: { bg: '#F6FBE4', border: '#B5CF67', pill: '#B5CF67', ink: '#19263D' },
+};
+
+const WRAP_MAP = {
+  'Andaman & Nicobar Islands': 'Andaman &|Nicobar Islands',
+  'Arunachal Pradesh': 'Arunachal|Pradesh',
+  'Dadra & Nagar Haveli & Daman & Diu': 'Dadra & Nagar Haveli|& Daman & Diu',
 };
 
 export function groupColors(gn) {
@@ -16,106 +30,102 @@ export function groupColors(gn) {
 }
 
 export function shortEntity(name) {
-  const MAP = {
-    'Andaman & Nicobar Islands': 'A&N Islands',
-    'Dadra & Nagar Haveli & Daman & Diu': 'DNH & DD',
-  };
-  return MAP[name] || name;
+  return name;
 }
 
-/**
- * Renders either:
- * - size='lg': Spacious circular Roundtable diagram (Spotlight / Preview) with D1 mascot in middle
- * - default ('sm'|'md'): Illustrated VSK Arcade Table Card with colored D1 mascot header + full non-truncated State seat pills
- */
-export function renderRoundtableRing(group, { stateCounts = {}, size = 'sm', highlightEntity = '', showQuestion = false } = {}) {
-  const gn = group.groupNumber;
-  const pal = groupColors(gn);
-  const states = group.statesUts || [];
+/** Order 7 seats with Lead State/Institution at top (index 0), 5 other States/UTs, and AB at index 6. */
+function orderedSeats(group) {
+  const lead = group.leadEntity;
   const ab = group.autonomousBody;
-  const seats = [...states];
-  if (ab && !seats.some((s) => s.toLowerCase() === ab.toLowerCase())) seats.push(ab);
-
-  const contribsMap = group.stateContribs || {};
-  const n = Math.max(1, seats.length);
-
-  if (size === 'lg') {
-    const seatsHtml = seats.map((ent, idx) => {
-      const angle = (-Math.PI / 2) + ((2 * Math.PI * idx) / n);
-      const left = (50 + 40 * Math.cos(angle)).toFixed(2);
-      const top = (50 + 40 * Math.sin(angle)).toFixed(2);
-      const joined = Number(stateCounts[ent] || 0);
-      const ideas = Number(contribsMap[ent] || 0);
-      const isLead = ent.toLowerCase() === (group.leadEntity || '').toLowerCase();
-      const active = joined > 0 || ideas > 0;
-      return `
-        <div class="rt-seat ${active ? 'joined' : 'empty'}"
-             style="left:${left}%;top:${top}%;--seat-color:${pal.pill}">
-          <span class="rt-seat-avatar" aria-hidden="true">
-            ${active ? `<span class="rt-person-figure"><span class="rt-person-head"></span><span class="rt-person-body"></span></span>` : `<span class="rt-empty-dot"></span>`}
-            ${joined > 0 ? `<span class="rt-seat-badge num">${joined}</span>` : ''}
-          </span>
-          <span class="rt-seat-label">${isLead ? '★ ' : ''}${escapeHtml(shortEntity(ent))}</span>
-        </div>
-      `;
-    }).join('');
-
-    return `
-      <div class="rt-ring-card rt-ring-lg" style="background:linear-gradient(180deg,${pal.bg} 0%,#FFFFFF 45%);border-color:var(--ink);--grp-accent:${pal.border}">
-        <div class="rt-ring-head">
-          <span class="badge" style="background:${pal.pill};color:${pal.ink};border-color:var(--ink)">Group ${String(gn).padStart(2, '0')} · ${escapeHtml(group.name)}</span>
-          <span class="badge badge-live num">${group.participantCount || 0} Seated · ${group.contributionCount || 0} Ideas</span>
-        </div>
-        <div class="rt-arena">
-          <div class="rt-table-ring" style="background:radial-gradient(circle,#FFFFFF 0%,${pal.bg} 85%);border-color:${pal.border}"></div>
-          <div class="rt-table-core">
-            <img src="/static/assets/mascots/${escapeHtml(group.mascot || 'attu')}_celebrate.webp" alt="">
-            <strong>${escapeHtml(group.name)}</strong>
-            <small>Lead: ${escapeHtml(group.leadEntity)}</small>
-          </div>
-          ${seatsHtml}
-        </div>
-      </div>
-    `;
+  const others = (group.statesUts || []).filter((s) => s.toLowerCase() !== lead.toLowerCase());
+  const seats = [lead, ...others];
+  if (ab && ab.toLowerCase() !== lead.toLowerCase() && !seats.some((s) => s.toLowerCase() === ab.toLowerCase())) {
+    seats.push(ab);
   }
+  return seats;
+}
 
-  // Illustrated VSK Arcade Table Card — Zero truncated names, warm colored header + big mascot!
-  const pillsHtml = seats.map((ent) => {
-    const joined = Number(stateCounts[ent] || 0);
-    const isLead = ent.toLowerCase() === (group.leadEntity || '').toLowerCase();
-    const isMe = highlightEntity && ent.toLowerCase() === highlightEntity.toLowerCase();
-    const isAB = ent === ab;
-    const active = joined > 0;
-    return `
-      <span class="rt-table-pill ${active ? 'active' : ''} ${isMe ? 'is-me' : ''} ${isLead ? 'is-lead' : ''}"
-            style="${active ? `border-color:${pal.border};background:#FFFFFF;` : ''}">
-        <span class="rt-pill-dot" style="background:${active ? pal.border : '#CBD5E1'}"></span>
-        <span>${isLead ? '★ ' : isAB ? '🏛 ' : ''}${escapeHtml(shortEntity(ent))}</span>
-        ${joined > 0 ? `<b class="num" style="color:${pal.ink};background:${pal.bg}">${joined}</b>` : ''}
-      </span>
-    `;
-  }).join('');
+/** Renders the exact overhead wooden conference table SVG from vsk-roundtable.html with live server counts. */
+export function renderRoundtableRing(group, { stateCounts = {}, highlightEntity = '', showQuestion = false } = {}) {
+  const gn = group.groupNumber;
+  const color = TABLE_COLORS[gn] || '#EAB547';
+  const title = group.name || '';
+  const seats = orderedSeats(group);
+  const counts = seats.map((s) => Number(stateCounts[s] || 0));
+  const totalJoined = Number(group.participantCount ?? counts.reduce((a, b) => a + b, 0));
+
+  const cx = 210;
+  const cy = 178;
+  const pos = [[210, 29], [350, 81], [350, 185], [315, 310], [105, 310], [70, 185], [70, 81]];
+
+  let chairs = '';
+  let labels = '';
+  let papers = '';
+
+  seats.forEach((rawState, i) => {
+    const p = pos[i % pos.length];
+    const [x, y] = p;
+    const angle = (i * 360) / Math.max(1, seats.length);
+    const a = (angle * Math.PI) / 180;
+    const display = WRAP_MAP[rawState] || rawState;
+    const lines = display.split('|');
+    const w = i === 0 ? 190 : 132;
+    const chairX = cx + 100 * Math.sin(a);
+    const chairY = cy - 100 * Math.cos(a);
+    const isMe = highlightEntity && rawState.toLowerCase() === highlightEntity.toLowerCase();
+
+    chairs += `
+      <g transform="translate(${cx} ${cy}) rotate(${angle})">
+        <rect x="-24" y="-118" width="48" height="39" rx="12" fill="#26334b"/>
+        <rect x="-20" y="-116" width="40" height="25" rx="9" fill="${color}"/>
+        <rect x="-16" y="-99" width="32" height="22" rx="6" fill="${color}"/>
+        <path d="M-23 -101 V-85 M23 -101 V-85" stroke="#26334b" stroke-width="5" stroke-linecap="round"/>
+      </g>`;
+
+    papers += `
+      <g transform="translate(${cx} ${cy}) rotate(${angle})">
+        <rect x="-10" y="-76" width="20" height="14" rx="2" fill="white" stroke="#a8b5c8"/>
+        <path d="M-7 -72 H7 M-7 -68 H7" stroke="#a8b5c8"/>
+        <circle cx="16" cy="-62" r="3" fill="#26334b"/>
+        <path d="M16 -62 Q22 -68 19 -74" fill="none" stroke="#26334b" stroke-width="1.8"/>
+      </g>`;
+
+    labels += `
+      <path d="M${chairX.toFixed(1)} ${chairY.toFixed(1)} L${x} ${y}" stroke="${color}" stroke-width="1.5" fill="none"/>
+      <g transform="translate(${x} ${y})">
+        <rect x="${-w / 2}" y="-23" width="${w}" height="46" rx="9"
+              fill="${i === 0 ? color : isMe ? '#fff8e6' : '#fff'}"
+              stroke="${isMe ? '#26334b' : color}" stroke-width="${isMe ? '2.5' : '1.5'}"/>
+        ${lines.map((l, j) => `
+          <text x="-8" y="${lines.length === 1 ? 4 : -4 + j * 13}" font-size="${l.length > 19 ? 10 : 12}"
+                font-weight="700" text-anchor="middle" fill="#19263d">${escapeHtml((i === 0 ? '★ ' : '') + l)}</text>
+        `).join('')}
+        <circle cx="${w / 2 - 13}" cy="0" r="10" fill="${counts[i] > 0 ? '#dff4e9' : '#eef0f5'}"/>
+        <text x="${w / 2 - 13}" y="4" text-anchor="middle" font-size="10" font-weight="800" fill="${counts[i] > 0 ? '#176d53' : '#657087'}">${counts[i]}</text>
+      </g>`;
+  });
+
+  const titleLines = title.length > 15 ? title.split(' ') : [title];
 
   return `
-    <article class="rt-vsk-table ${group.status === 'active' ? 'is-active' : ''}" style="--tbl-bg:${pal.bg};--tbl-border:${pal.border};--tbl-pill:${pal.pill};--tbl-ink:${pal.ink}">
-      <div class="rt-vsk-table-head">
-        <div class="rt-vsk-mascot">
-          <img src="/static/assets/mascots/${escapeHtml(group.mascot || 'attu')}_${group.status === 'active' ? 'celebrate' : 'idle'}.webp" alt="${escapeHtml(group.name)}">
-        </div>
-        <div style="min-width:0;flex:1">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-            <span class="rt-vsk-gnum num">GROUP ${String(gn).padStart(2, '0')}</span>
-            <span class="rt-vsk-stat num">${group.participantCount || 0} 👥 · ${group.contributionCount || 0} 💡</span>
-          </div>
-          <h4 class="rt-vsk-title">${escapeHtml(group.name)}</h4>
-          <div class="rt-vsk-sub">Lead: <b>${escapeHtml(group.leadEntity)}</b> · ${escapeHtml(group.autonomousBody)}</div>
-        </div>
-      </div>
-
-      <div class="rt-vsk-seats">
-        ${pillsHtml}
-      </div>
-
+    <article class="rt-table-card ${group.status === 'active' ? 'is-active' : ''}">
+      <svg viewBox="0 0 420 340" role="img" aria-label="${escapeHtml(title)} roundtable">
+        <ellipse cx="210" cy="185" rx="90" ry="87" fill="#e4e7ef"/>
+        ${chairs}
+        <circle cx="210" cy="184" r="85" fill="#b18b65"/>
+        <circle cx="210" cy="178" r="85" fill="#f2dec3" stroke="#c4a17b" stroke-width="1.5"/>
+        <circle cx="210" cy="178" r="80" fill="none" stroke="#fff8ed" stroke-width="2"/>
+        ${papers}
+        <circle cx="210" cy="178" r="55" fill="#fffdf7" stroke="${color}" stroke-width="2"/>
+        <rect x="175" y="137" width="70" height="16" rx="8" fill="${color}"/>
+        <text x="210" y="149" text-anchor="middle" font-size="10" font-weight="800" fill="#19263d">GROUP 0${gn}</text>
+        ${titleLines.map((l, j) => `
+          <text x="210" y="${titleLines.length === 1 ? 174 : 166 + j * 14}" text-anchor="middle" font-size="13" font-weight="800" fill="#19263d">${escapeHtml(l)}</text>
+        `).join('')}
+        <text x="210" y="207" text-anchor="middle" font-size="26" font-weight="800" fill="#19263d">${totalJoined}</text>
+        <text x="210" y="220" text-anchor="middle" font-size="10" fill="#657087">${showQuestion ? `${group.contributionCount || 0} Ideas` : 'Joined'}</text>
+        ${labels}
+      </svg>
       ${showQuestion ? `
         <div class="rt-vsk-q">
           <span class="num" style="color:var(--indigo);font-weight:800;margin-right:4px">Q${(group.currentQIndex || 0) + 1}:</span>

@@ -63,7 +63,7 @@ export function renderRtScreen({ snap, connected, timeLeft }) {
     const approvedSums = (snap.summaries || []).filter((s) => s.groupNumber === gn);
     body = `
       <div style="flex:1;display:grid;grid-template-columns:1.05fr 1fr;gap:24px;align-items:center">
-        <div>
+        <div class="rt-spotlight-table">
           ${renderRoundtableRing(g, { stateCounts, size: 'lg' })}
         </div>
         <div style="display:flex;flex-direction:column;gap:14px">

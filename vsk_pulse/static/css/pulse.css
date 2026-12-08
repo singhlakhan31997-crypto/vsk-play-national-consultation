@@ -1150,7 +1150,22 @@ a { color: inherit; }
 }
 .kpi-box small { font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--ink-mut); letter-spacing: 0.04em; }
 .kpi-box strong { font-family: var(--font-display); font-size: 20px; color: var(--navy); line-height: 1.1; }
-.screen-main .rt-vsk-table-head { padding: 8px 11px; }
+.rt-table-card {
+  background: #FFFFFF;
+  border: 1.5px solid #E1E5EF;
+  border-radius: 18px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 3px 10px rgba(19, 27, 51, 0.05);
+}
+.rt-table-card.is-active {
+  border: 2px solid var(--indigo);
+  box-shadow: 0 4px 0 var(--indigo);
+}
+.rt-table-card svg { width: 100%; display: block; height: auto; }
+.screen-main .rt-table-card svg { max-height: 215px; }
+.screen-main .rt-spotlight-table .rt-table-card svg { max-height: 460px; }
 .screen-main .rt-vsk-mascot { width: 42px; height: 42px; }
 .screen-main .rt-vsk-mascot img { width: 34px; height: 34px; }
 .screen-main .rt-vsk-seats { padding: 7px 10px; gap: 4px; }
