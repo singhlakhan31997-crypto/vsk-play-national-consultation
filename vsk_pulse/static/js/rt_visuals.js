@@ -1,11 +1,11 @@
-/** Shared Visual Roundtable Circular Seating Component (VSK PLAY Design Tokens) */
+/** Shared Uncluttered Visual Roundtable Component (Clean Geometric Ring + Legible Seats) */
 import { escapeHtml } from './api.js';
 
 const SHORT_ENTITY = {
   'Andaman & Nicobar Islands': 'A&N Islands',
   'Dadra & Nagar Haveli & Daman & Diu': 'DNH & DD',
   'Arunachal Pradesh': 'Arunachal',
-  'Himachal Pradesh': 'Himachal',
+  'Himachal Pradesh': 'Himachal Pr.',
   'Jammu & Kashmir': 'J&K',
   'Madhya Pradesh': 'Madhya Pr.',
   'Uttar Pradesh': 'Uttar Pr.',
@@ -17,74 +17,111 @@ export function shortEntity(name) {
 }
 
 /**
- * Renders a circular Roundtable conference diagram with the D1 mascot & theme
- * at the table center and States/UTs + Autonomous Body seated radially around it.
+ * Renders a crisp, clutter-free visual Roundtable:
+ * - size='lg' (Spotlight / Preview): Spacious radial ring with clear air between every State seat.
+ * - size='sm'|'md' (6-Table Auditorium Grid / Desk): Geometric circular table with glowing orbital
+ *   seat figures + clean non-overlapping 2-column State seat roster beside it.
  */
-export function renderRoundtableRing(group, { stateCounts = {}, size = 'md', highlightEntity = '', showQuestion = false } = {}) {
+export function renderRoundtableRing(group, { stateCounts = {}, size = 'sm', highlightEntity = '', showQuestion = false } = {}) {
   const gn = group.groupNumber;
   const states = group.statesUts || [];
   const ab = group.autonomousBody;
-  // Build seat list: all States/UTs plus Autonomous Body if distinct from NCERT lead
   const seats = [...states];
-  if (ab && !seats.some((s) => s.toLowerCase() === ab.toLowerCase())) {
-    seats.push(ab);
-  }
-  const n = Math.max(1, seats.length);
+  if (ab && !seats.some((s) => s.toLowerCase() === ab.toLowerCase())) seats.push(ab);
+
   const contribsMap = group.stateContribs || {};
+  const n = Math.max(1, seats.length);
 
-  // Geometry percentages inside square/wide container
-  const radiusX = size === 'lg' ? 40 : size === 'sm' ? 37 : 38.5;
-  const radiusY = size === 'lg' ? 39 : size === 'sm' ? 37 : 38.5;
-
-  const seatsHtml = seats.map((ent, idx) => {
-    const angle = (-Math.PI / 2) + ((2 * Math.PI * idx) / n);
-    const left = (50 + radiusX * Math.cos(angle)).toFixed(2);
-    const top = (50 + radiusY * Math.sin(angle)).toFixed(2);
-    const joined = Number(stateCounts[ent] || 0);
-    const ideas = Number(contribsMap[ent] || 0);
-    const isLead = ent.toLowerCase() === (group.leadEntity || '').toLowerCase();
-    const isMe = highlightEntity && ent.toLowerCase() === highlightEntity.toLowerCase();
-    const isAB = ent === ab;
-    const active = joined > 0 || ideas > 0;
+  if (size === 'lg') {
+    const seatsHtml = seats.map((ent, idx) => {
+      const angle = (-Math.PI / 2) + ((2 * Math.PI * idx) / n);
+      const left = (50 + 40 * Math.cos(angle)).toFixed(2);
+      const top = (50 + 40 * Math.sin(angle)).toFixed(2);
+      const joined = Number(stateCounts[ent] || 0);
+      const ideas = Number(contribsMap[ent] || 0);
+      const isLead = ent.toLowerCase() === (group.leadEntity || '').toLowerCase();
+      const active = joined > 0 || ideas > 0;
+      return `
+        <div class="rt-seat ${active ? 'joined' : 'empty'}"
+             style="left:${left}%;top:${top}%;--seat-color:${escapeHtml(group.color || '#4057D6')}">
+          <span class="rt-seat-avatar" aria-hidden="true">
+            ${active ? `<span class="rt-person-figure"><span class="rt-person-head"></span><span class="rt-person-body"></span></span>` : `<span class="rt-empty-dot"></span>`}
+            ${joined > 0 ? `<span class="rt-seat-badge num">${joined}</span>` : ''}
+          </span>
+          <span class="rt-seat-label">${isLead ? '★ ' : ''}${escapeHtml(shortEntity(ent))}</span>
+        </div>
+      `;
+    }).join('');
 
     return `
-      <div class="rt-seat ${active ? 'joined' : 'empty'} ${isMe ? 'is-me' : ''} ${isLead ? 'is-lead' : ''}"
-           style="left:${left}%;top:${top}%;--seat-color:${escapeHtml(group.color || '#4057D6')}"
-           title="${escapeHtml(ent)}: ${joined} official(s), ${ideas} pointer(s)">
-        <span class="rt-seat-avatar" aria-hidden="true">
-          ${active ? `
-            <span class="rt-person-figure">
-              <span class="rt-person-head"></span>
-              <span class="rt-person-body"></span>
-            </span>
-          ` : `<span class="rt-empty-dot"></span>`}
-          ${joined > 0 ? `<span class="rt-seat-badge num">${joined}</span>` : ''}
-        </span>
-        <span class="rt-seat-label">${isLead ? '★ ' : isAB ? '🏛 ' : ''}${escapeHtml(shortEntity(ent))}</span>
-        ${ideas > 0 && size !== 'sm' ? `<span class="rt-seat-ideas num">${ideas}💡</span>` : ''}
+      <div class="rt-ring-card rt-ring-lg ${group.status === 'active' ? 'is-active' : ''}" style="--grp-accent:${escapeHtml(group.color || '#4057D6')}">
+        <div class="rt-ring-head">
+          <span class="badge badge-cobalt">G${String(gn).padStart(2, '0')} · ${escapeHtml(group.name)}</span>
+          <span class="badge badge-live num">${group.participantCount || 0} Seated · ${group.contributionCount || 0} Ideas</span>
+        </div>
+        <div class="rt-arena">
+          <div class="rt-table-ring"></div>
+          <div class="rt-table-core">
+            <img src="/static/assets/mascots/${escapeHtml(group.mascot || 'attu')}_celebrate.webp" alt="">
+            <strong>${escapeHtml(group.name)}</strong>
+            <small>Lead: ${escapeHtml(shortEntity(group.leadEntity))}</small>
+          </div>
+          ${seatsHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  // Clean geometric Roundtable graphic (orbital character nodes around center table, ZERO overlapping text!)
+  const orbDots = seats.map((ent, idx) => {
+    const angle = (-Math.PI / 2) + ((2 * Math.PI * idx) / n);
+    const left = (50 + 39 * Math.cos(angle)).toFixed(1);
+    const top = (50 + 39 * Math.sin(angle)).toFixed(1);
+    const joined = Number(stateCounts[ent] || 0);
+    const active = joined > 0 || Number(contribsMap[ent] || 0) > 0;
+    const isMe = highlightEntity && ent.toLowerCase() === highlightEntity.toLowerCase();
+    return `
+      <span class="rt-mini-seat ${active ? 'joined' : ''} ${isMe ? 'is-me' : ''}"
+            style="left:${left}%;top:${top}%;--seat-color:${escapeHtml(group.color || '#4057D6')}"
+            title="${escapeHtml(ent)}: ${joined} seated">
+        ${active ? '<span class="rt-mini-head"></span>' : ''}
+      </span>
+    `;
+  }).join('');
+
+  const seatPills = seats.map((ent) => {
+    const joined = Number(stateCounts[ent] || 0);
+    const isLead = ent.toLowerCase() === (group.leadEntity || '').toLowerCase();
+    const isMe = highlightEntity && ent.toLowerCase() === highlightEntity.toLowerCase();
+    const active = joined > 0;
+    return `
+      <div class="rt-clean-seat ${active ? 'joined' : ''} ${isMe ? 'is-me' : ''}">
+        <span class="rt-clean-dot" style="background:${active ? escapeHtml(group.color || '#4057D6') : '#CBD5E1'}"></span>
+        <span class="rt-clean-name">${isLead ? '★ ' : ''}${escapeHtml(shortEntity(ent))}</span>
+        <span class="rt-clean-cnt num">${joined}</span>
       </div>
     `;
   }).join('');
 
   return `
-    <div class="rt-ring-card rt-ring-${size} ${group.status === 'active' ? 'is-active' : ''}" style="--grp-accent:${escapeHtml(group.color || '#4057D6')}">
+    <div class="rt-clean-card ${group.status === 'active' ? 'is-active' : ''}">
       <div class="rt-ring-head">
-        <div style="display:flex;align-items:center;gap:6px;min-width:0">
-          <span class="badge badge-cobalt">G${String(gn).padStart(2, '0')} · ${escapeHtml(group.name)}</span>
-          ${isFinite(gn) ? `<span class="badge badge-amber" style="font-size:10px">Lead: ${escapeHtml(shortEntity(group.leadEntity))}</span>` : ''}
-        </div>
-        <span class="badge ${group.status === 'active' ? 'badge-live' : group.status === 'approved' ? 'badge-live' : 'badge-muted'} num">
+        <span class="badge badge-cobalt">G${String(gn).padStart(2, '0')} · ${escapeHtml(group.name)}</span>
+        <span class="badge ${group.status === 'active' ? 'badge-live' : 'badge-muted'} num">
           ${group.participantCount || 0}👥 · ${group.contributionCount || 0}💡
         </span>
       </div>
 
-      <div class="rt-arena">
-        <div class="rt-table-ring"></div>
-        <div class="rt-table-core">
-          <img src="/static/assets/mascots/${escapeHtml(group.mascot || 'attu')}_${group.status === 'active' ? 'celebrate' : 'idle'}.webp" alt="${escapeHtml(group.name)}">
-          ${size === 'lg' ? `<strong>${escapeHtml(group.name)}</strong><small>${escapeHtml(group.autonomousBody)}</small>` : `<small class="num">Q${(group.currentQIndex || 0) + 1}/${group.totalEnabledQuestions || 0}</small>`}
+      <div class="rt-clean-body">
+        <div class="rt-mini-table" style="--grp-accent:${escapeHtml(group.color || '#4057D6')}">
+          <div class="rt-mini-core">
+            <img src="/static/assets/mascots/${escapeHtml(group.mascot || 'attu')}_${group.status === 'active' ? 'celebrate' : 'idle'}.webp" alt="">
+          </div>
+          ${orbDots}
         </div>
-        ${seatsHtml}
+        <div class="rt-clean-roster">
+          ${seatPills}
+        </div>
       </div>
 
       ${showQuestion ? `

@@ -114,7 +114,7 @@ export function renderRtParticipant({ code, snap, entities, connected, timeLeft,
           <img src="/static/assets/mascots/${escapeHtml(grp.mascot)}_idle.webp" alt="" style="width:44px;height:44px;object-fit:contain;flex-shrink:0">
           <div style="min-width:0">
             <span class="badge badge-cobalt">Group ${String(grp.groupNumber).padStart(2, '0')} · ${escapeHtml(grp.name)}</span>
-            <div style="font-size:12px;color:var(--ink-soft);font-weight:700;margin-top:2px">Seated as <b>${escapeHtml(me.entityName)}</b> · Lead: ${escapeHtml(grp.leadEntity)}</div>
+            <div style="font-size:12px;color:var(--ink-soft);font-weight:700;margin-top:2px">${escapeHtml(me.entityName)} · ${grp.participantCount} seated · ${grp.contributionCount} ideas</div>
           </div>
         </div>
         ${activeQ ? `
@@ -130,26 +130,22 @@ export function renderRtParticipant({ code, snap, entities, connected, timeLeft,
         <div style="background:#ECFDF5;border:2.5px solid var(--mint);border-radius:16px;padding:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
           <div>
             <strong style="color:#0D946C">Larger-Group Live Poll Open!</strong>
-            <div style="font-size:13px;color:var(--ink-soft)">No extra QR needed — tap below to vote in VSK Pulse.</div>
+            <div style="font-size:13px;color:var(--ink-soft)">Tap below to vote in VSK Pulse — no extra QR scan needed.</div>
           </div>
           <a class="btn btn-emerald btn-sm" href="/pulse/join/${escapeHtml(activePulse)}">Vote in Pulse →</a>
         </div>
       ` : ''}
 
       ${!activeQ ? `
-        <div style="padding:22px 16px;text-align:center;background:#F8FAFF;border-radius:16px;border:2px dashed #CBD5E1;display:grid;gap:10px">
+        <div style="padding:26px 18px;text-align:center;background:#F8FAFF;border-radius:16px;border:2px dashed #CBD5E1;display:grid;gap:8px">
           <strong style="font-family:var(--font-display);font-size:18px">
-            ${grp.status === 'completed' || snap.stage === 'consolidation' ? 'Discussion Round Completed — Reviewing Summary' : 'Seated in Roundtable Lobby'}
+            ${grp.status === 'completed' || snap.stage === 'consolidation' ? 'Discussion Completed — Reviewing Summary' : 'Seated in Working Group Lobby'}
           </strong>
           <p style="margin:0;color:var(--ink-soft);font-size:13px">${escapeHtml(grp.challengeStatement)}</p>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center">${seatedChips}</div>
         </div>
       ` : `
-        <div style="background:#F8FAFF;border:2px solid #DFE6F8;border-radius:16px;padding:14px 16px">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-            <span style="font-size:11px;font-weight:800;color:var(--indigo);letter-spacing:0.04em">QUESTION ${activeQ.orderIndex + 1} OF ${grp.totalEnabledQuestions}</span>
-            <span style="font-size:11px;font-weight:800;color:var(--ink-mut)" class="num">${grp.contributionCount} table ideas</span>
-          </div>
+        <div style="background:#F8FAFF;border:1.5px solid #DFE6F8;border-radius:16px;padding:14px 16px">
+          <div style="font-size:11px;font-weight:800;color:var(--indigo);margin-bottom:4px">QUESTION ${activeQ.orderIndex + 1} OF ${grp.totalEnabledQuestions}</div>
           <h3 style="margin:0;font-size:19px;line-height:1.3;color:var(--navy)">${escapeHtml(activeQ.prompt)}</h3>
           ${(activeQ.subquestions || []).length ? `
             <ul style="margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--ink-soft);display:grid;gap:3px">
@@ -159,7 +155,7 @@ export function renderRtParticipant({ code, snap, entities, connected, timeLeft,
         </div>
 
         <form id="rt-contrib-form" style="display:grid;gap:10px">
-          <textarea class="textarea" id="rt-c-input" rows="3" maxlength="600" placeholder="Share one clear suggestion or field insight (you can add multiple pointers)…" ${activeQ.status !== 'active' ? 'disabled' : ''}>${escapeHtml(local.draftText || '')}</textarea>
+          <textarea class="textarea" id="rt-c-input" rows="3" maxlength="600" placeholder="Share one clear suggestion (avoid personal/student IDs)…" ${activeQ.status !== 'active' ? 'disabled' : ''}>${escapeHtml(local.draftText || '')}</textarea>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
             <div style="display:flex;gap:6px;align-items:center">
               <button type="button" class="btn btn-sm ${local.recording ? 'btn-crimson' : 'btn-ghost'}" id="rt-voice-btn" ${activeQ.status !== 'active' ? 'disabled' : ''}>
@@ -172,17 +168,16 @@ export function renderRtParticipant({ code, snap, entities, connected, timeLeft,
             </div>
             <button type="submit" class="btn btn-sun" id="rt-submit-btn" ${activeQ.status !== 'active' ? 'disabled' : ''}>Submit Pointer →</button>
           </div>
-          <div style="font-size:11px;color:var(--ink-mut)">Privacy note: Do not submit Aadhaar, APAAR IDs, or identifiable student records.</div>
         </form>
       `}
 
-      ${pendingQueue.length ? `<div class="badge badge-amber">⏳ ${pendingQueue.length} pointer(s) queued offline — auto-syncing…</div>` : ''}
+      ${pendingQueue.length ? `<div class="badge badge-amber">⏳ ${pendingQueue.length} queued offline — syncing…</div>` : ''}
 
       <div>
         <div style="font-size:12px;font-weight:800;color:var(--ink-soft);text-transform:uppercase;margin-bottom:6px">
           My Submitted Pointers (${myContribs.length})
         </div>
-        ${myContribs.length === 0 ? `<p style="margin:0;font-size:13px;color:var(--ink-mut)">No pointers submitted for this question yet.</p>` : `
+        ${myContribs.length === 0 ? `<p style="margin:0;font-size:13px;color:var(--ink-mut)">No pointers submitted yet for this question.</p>` : `
           <div style="display:grid;gap:8px">
             ${myContribs.map((c, idx) => `
               <div style="background:#FFFFFF;border:1.5px solid #DFE6F8;border-radius:12px;padding:10px 12px;display:grid;gap:8px">
@@ -208,13 +203,6 @@ export function renderRtParticipant({ code, snap, entities, connected, timeLeft,
           </div>
         `}
       </div>
-
-      ${activeQ ? `
-        <div style="border-top:1.5px solid var(--line);padding-top:10px;display:flex;gap:5px;flex-wrap:wrap;align-items:center">
-          <span style="font-size:11px;font-weight:800;color:var(--ink-mut);margin-right:4px">AT TABLE:</span>
-          ${seatedChips}
-        </div>
-      ` : ''}
     </section>
   `;
 
@@ -386,7 +374,10 @@ export function renderRtParticipant({ code, snap, entities, connected, timeLeft,
         </div>
 
         <section class="card" style="display:grid;gap:12px">
-          ${renderRoundtableRing(grp, { stateCounts, size: 'sm', highlightEntity: me.entityName })}
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <strong style="font-size:15px;color:var(--navy)">Section B · Group Workspace</strong>
+            <span class="badge badge-live num">${grp.participantCount} Officials · ${gContribs.length} Ideas</span>
+          </div>
 
           <div class="rt-tabs">
             <button type="button" class="rt-tab-btn ${leadTab === 'pointers' ? 'active' : ''}" data-rt-lead-tab="pointers">💬 Group Inputs (${gContribs.length})</button>

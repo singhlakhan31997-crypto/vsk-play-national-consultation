@@ -16,12 +16,12 @@ export function renderRtScreen({ snap, connected, timeLeft }) {
 
   if (mode === 'joining') {
     body = `
-      <div style="flex:1;display:grid;grid-template-columns:1fr 270px;gap:20px;align-items:center">
-        <div style="display:grid;gap:12px">
+      <div style="flex:1;display:grid;grid-template-columns:1fr 224px;gap:16px;align-items:center">
+        <div style="display:grid;gap:10px">
           <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap">
             <div>
               <span class="badge badge-cobalt" style="margin-bottom:4px">6A WORKING GROUP ROUNDTABLE · COMMON QR JOINING</span>
-              <h1 style="font-family:var(--font-display);font-size:clamp(22px,2.4vw,32px);margin:0;line-height:1.12">${escapeHtml(snap.title)}</h1>
+              <h1 style="font-family:var(--font-display);font-size:clamp(22px,2.3vw,30px);margin:0;line-height:1.12">${escapeHtml(snap.title)}</h1>
             </div>
             <span class="badge badge-live num" style="font-size:14px">${snap.stats?.totalParticipants || 0} Officials Seated</span>
           </div>
@@ -30,11 +30,11 @@ export function renderRtScreen({ snap, connected, timeLeft }) {
           </div>
         </div>
 
-        <div class="screen-qr-card" style="padding:18px">
-          <img src="/api/rt/sessions/${escapeHtml(snap.code)}/qr" alt="Roundtable QR" style="width:188px;height:188px">
+        <div class="screen-qr-card" style="padding:14px">
+          <img src="/api/rt/sessions/${escapeHtml(snap.code)}/qr" alt="Roundtable QR" style="width:158px;height:158px">
           <div style="margin-top:8px;font-size:11px;font-weight:800;color:var(--ink-soft)">SESSION CODE</div>
-          <div class="num" style="font-family:var(--font-display);font-size:32px;font-weight:800;letter-spacing:0.12em;color:var(--navy)">${escapeHtml(snap.code)}</div>
-          <div style="font-size:11px;color:var(--ink-soft);margin-top:4px;word-break:break-all">${escapeHtml(joinUrl)}</div>
+          <div class="num" style="font-family:var(--font-display);font-size:28px;font-weight:800;letter-spacing:0.12em;color:var(--navy)">${escapeHtml(snap.code)}</div>
+          <div style="font-size:10px;color:var(--ink-soft);margin-top:4px;word-break:break-all">${escapeHtml(joinUrl)}</div>
         </div>
       </div>
     `;
