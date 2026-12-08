@@ -1,0 +1,336 @@
+import { PulseClient, toast } from './api.js';
+import { renderLanding, bindLanding } from './landing.js';
+import { renderStudio, bindStudio } from './studio.js';
+import { renderParticipant, bindParticipant } from './participant.js';
+import { renderScreen, postRenderScreen } from './screen.js';
+import { renderSimLab, bindSimLab } from './sim.js';
+
+const appEl = document.getElementById('app');
+
+function parseRoute() {
+  const parts = location.pathname.replace(/\/+$/, '').split('/').filter(Boolean);
+  if (parts.length === 0) return { route: 'landing', code: '' };
+  if (parts[0] === 'pulse') {
+    const sub = parts[1] || 'join';
+    const code = (parts[2] || '').toUpperCase();
+    return { route: sub, code };
+  }
+  return { route: 'landing', code: '' };
+}
+
+const { route, code } = parseRoute();
+
+const state = {
+  meta: null,
+  modKey: sessionStorage.getItem('vsk-pulse-mod-key') || '',
+  sessions: [],
+  snap: null,
+  client: null,
+  connected: false,
+  participantId: code ? localStorage.getItem(`vsk-pulse-pid:${code}`) || '' : '',
+  local: { editingQ: null, previewQ: null, editingQid: null, draft: null },
+  simState: { running: false, metrics: null },
+  lastQId: '',
+  lastSig: '',
+};
+
+function getTimeLeft() {
+  const st = state.snap?.state;
+  if (!st) return 0;
+  if (st.paused) return Number(st.paused_left || 0);
+  if (!st.timer_end) return 0;
+  const nowSec = state.client ? state.client.nowSec() : Date.now() / 1000;
+  return Math.max(0, Number(st.timer_end) - nowSec);
+}
+
+function updateLiveTimers() {
+  const st = state.snap?.state;
+  if (!st || st.paused || !st.timer_end) return;
+  const left = Math.ceil(getTimeLeft());
+  const studioT = document.getElementById('studio-timer');
+  if (studioT) studioT.textContent = `${left}s`;
+  const screenT = document.getElementById('screen-timer');
+  if (screenT) screenT.textContent = `${left}s`;
+  const partT = document.getElementById('p-timer-badge');
+  if (partT) partT.textContent = `⏱ ${left}s`;
+}
+
+function handleState(snap) {
+  const prevQId = state.lastQId;
+  state.snap = snap;
+  state.lastQId = snap.activeQuestion?.id || '';
+
+  if (route === 'join' && state.lastQId && prevQId !== state.lastQId) {
+    state.local.editingQid = null;
+    try {
+      const saved = localStorage.getItem(`vsk-pulse-draft:${code}:${state.lastQId}`);
+      state.local.draft = saved ? JSON.parse(saved) : null;
+    } catch {
+      state.local.draft = null;
+    }
+  }
+
+  // Avoid wiping participant input mid-typing if question & status did not change
+  const activeId = document.activeElement?.id;
+  if (route === 'join' && (activeId === 'p-word-input' || activeId === 'p-text-input') && prevQId === state.lastQId && snap.activeQuestion?.status === 'active') {
+    return;
+  }
+
+  // Avoid wiping moderator conclusion textarea while typing
+  if (route === 'studio' && activeId === 'ai-conclusion-edit' && prevQId === state.lastQId) {
+    return;
+  }
+
+  const sig = JSON.stringify({
+    st: snap.state,
+    q: snap.activeQuestion,
+    res: snap.results,
+    ai: snap.aiReport,
+    me: snap.me,
+    mr: snap.myResponse,
+    stats: snap.stats,
+    qc: snap.questions?.length || 0,
+  });
+  if (sig !== state.lastSig) {
+    state.lastSig = sig;
+    render();
+  }
+}
+
+async function modFetch(url, { method = 'GET', body } = {}) {
+  const res = await fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json', 'X-Moderator-Key': state.modKey },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+const ctx = {
+  get modKey() { return state.modKey; },
+  get snap() { return state.snap; },
+  get local() { return state.local; },
+  get simState() { return state.simState; },
+  rerender: () => render(),
+
+  async setModKey(k) {
+    state.modKey = k;
+    sessionStorage.setItem('vsk-pulse-mod-key', k);
+    if (route === 'studio' && !code) {
+      await ctx.loadSessions();
+    } else if (route === 'studio' && code) {
+      connectClient('studio');
+      await state.client.fetchState().catch((e) => {
+        toast(e.message);
+        state.modKey = '';
+        sessionStorage.removeItem('vsk-pulse-mod-key');
+      });
+    }
+    render();
+  },
+
+  async loadSessions() {
+    if (!state.modKey) return;
+    try {
+      const data = await modFetch('/api/pulse/sessions?sim=0');
+      state.sessions = data.sessions || [];
+      render();
+    } catch (err) {
+      toast(err.message);
+      if (err.message.toLowerCase().includes('moderator key')) {
+        state.modKey = '';
+        sessionStorage.removeItem('vsk-pulse-mod-key');
+        render();
+      }
+    }
+  },
+
+  async createSession(payload) {
+    try {
+      const data = await modFetch('/api/pulse/sessions', { method: 'POST', body: payload });
+      location.href = `/pulse/studio/${encodeURIComponent(data.code)}`;
+    } catch (err) {
+      toast(err.message);
+    }
+  },
+
+  async saveQuestion(q) {
+    try {
+      const data = q.id
+        ? await modFetch(`/api/pulse/sessions/${code}/questions/${q.id}`, { method: 'PUT', body: q })
+        : await modFetch(`/api/pulse/sessions/${code}/questions`, { method: 'POST', body: q });
+      handleState(data.snapshot);
+    } catch (err) {
+      toast(err.message);
+    }
+  },
+
+  async duplicateQuestion(qid) {
+    try {
+      const data = await modFetch(`/api/pulse/sessions/${code}/questions/${qid}/duplicate`, { method: 'POST', body: {} });
+      handleState(data.snapshot);
+    } catch (err) { toast(err.message); }
+  },
+
+  async deleteQuestion(qid) {
+    try {
+      const data = await modFetch(`/api/pulse/sessions/${code}/questions/${qid}`, { method: 'DELETE' });
+      handleState(data.snapshot);
+    } catch (err) { toast(err.message); }
+  },
+
+  async reorderQuestions(orderIds) {
+    try {
+      const data = await modFetch(`/api/pulse/sessions/${code}/questions/reorder`, { method: 'POST', body: { orderIds } });
+      handleState(data.snapshot);
+    } catch (err) { toast(err.message); }
+  },
+
+  async control(act, extra = {}) {
+    try {
+      const data = await modFetch(`/api/pulse/sessions/${code}/control`, { method: 'POST', body: { act, ...extra } });
+      handleState(data.snapshot);
+    } catch (err) { toast(err.message); }
+  },
+
+  async moderateResponse(rid, opts) {
+    try {
+      const data = await modFetch(`/api/pulse/sessions/${code}/responses/${rid}/moderate`, { method: 'POST', body: opts });
+      handleState(data.snapshot);
+    } catch (err) { toast(err.message); }
+  },
+
+  async aiGenerate(qid) {
+    try {
+      const data = await modFetch(`/api/pulse/sessions/${code}/questions/${qid}/ai/generate`, { method: 'POST', body: {} });
+      handleState(data.snapshot);
+      toast('AI Collective Synthesis draft ready for review.');
+    } catch (err) { toast(err.message); }
+  },
+
+  async aiUpdate(qid, payload) {
+    try {
+      const data = await modFetch(`/api/pulse/sessions/${code}/questions/${qid}/ai/update`, { method: 'PUT', body: payload });
+      handleState(data.snapshot);
+      toast('Saved edits to synthesis draft.');
+    } catch (err) { toast(err.message); }
+  },
+
+  async aiPublish(qid) {
+    try {
+      const data = await modFetch(`/api/pulse/sessions/${code}/questions/${qid}/ai/publish`, { method: 'POST', body: {} });
+      handleState(data.snapshot);
+      toast('Approved synthesis published to Auditorium Screen!');
+    } catch (err) { toast(err.message); }
+  },
+
+  async exportSession(fmt) {
+    try {
+      const res = await fetch(`/api/pulse/sessions/${code}/export?format=${fmt}`, { headers: { 'X-Moderator-Key': state.modKey } });
+      if (!res.ok) throw new Error(await res.text());
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `VSK-PULSE-${code}.${fmt}`;
+      a.click();
+    } catch (err) { toast(err.message); }
+  },
+
+  async join(payload) {
+    try {
+      const res = await state.client.api(`/api/pulse/sessions/${code}/join`, { method: 'POST', body: payload });
+      state.participantId = res.participantId;
+      state.client.participantId = res.participantId;
+      localStorage.setItem(`vsk-pulse-pid:${code}`, res.participantId);
+      state.client.destroy();
+      connectClient('participant');
+      await state.client.fetchState();
+    } catch (err) { toast(err.message); }
+  },
+
+  async submitResponse(questionId, payload) {
+    await state.client.api(`/api/pulse/sessions/${code}/respond`, {
+      method: 'POST',
+      body: { questionId, payload },
+    });
+    await state.client.fetchState();
+  },
+};
+
+function connectClient(view) {
+  state.client = new PulseClient({
+    code,
+    view,
+    participantId: state.participantId,
+    modKey: state.modKey,
+    onState: handleState,
+    onStatus: (ok) => {
+      state.connected = ok;
+      document.querySelectorAll('.dot-live').forEach((d) => d.classList.toggle('off', !ok));
+    },
+  });
+  state.client.connect();
+}
+
+function render() {
+  if (!state.meta) return;
+  const timeLeft = getTimeLeft();
+
+  if (route === 'landing') {
+    appEl.innerHTML = renderLanding(state.meta);
+    bindLanding(appEl);
+  } else if (route === 'studio') {
+    appEl.innerHTML = renderStudio({
+      code,
+      modKey: state.modKey,
+      sessions: state.sessions,
+      snap: state.snap,
+      meta: state.meta,
+      connected: state.connected,
+      timeLeft,
+      local: state.local,
+    });
+    bindStudio(appEl, ctx);
+  } else if (route === 'screen') {
+    appEl.innerHTML = renderScreen({ snap: state.snap, connected: state.connected, timeLeft });
+    postRenderScreen(appEl, state.snap);
+  } else if (route === 'sim') {
+    appEl.innerHTML = renderSimLab({ modKey: state.modKey, meta: state.meta, simState: state.simState });
+    bindSimLab(appEl, ctx);
+  } else {
+    appEl.innerHTML = renderParticipant({ code, snap: state.snap, meta: state.meta, connected: state.connected, local: state.local });
+    bindParticipant(appEl, ctx);
+  }
+}
+
+(async () => {
+  const res = await fetch('/api/meta');
+  state.meta = await res.json();
+
+  if (route === 'studio' && !code && state.modKey) {
+    await ctx.loadSessions();
+  } else if (route === 'studio' && code && state.modKey) {
+    connectClient('studio');
+    await state.client.fetchState().catch(() => {});
+  } else if (route === 'screen' && code) {
+    connectClient('screen');
+    await state.client.fetchState().catch(() => {});
+  } else if (route === 'join' && code) {
+    connectClient('participant');
+    if (state.participantId) {
+      await fetch(`/api/pulse/sessions/${code}/join`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ participantId: state.participantId }),
+      }).catch(() => {});
+    }
+    await state.client.fetchState().catch(() => {});
+  }
+
+  render();
+  setInterval(updateLiveTimers, 250);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && state.client && code) state.client.fetchState().catch(() => {});
+  });
+})();

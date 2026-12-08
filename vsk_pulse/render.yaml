@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: vsk-pulse-consultation
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: python server.py
+    healthCheckPath: /healthz
+    envVars:
+      - key: VSK_PULSE_BIND
+        value: 0.0.0.0
+      - key: VSK_PULSE_PORT
+        value: 10000
+      - key: VSK_MOD_KEY
+        generateValue: true
+      - key: VSK_AI_PROVIDER
+        value: local
+      - key: VSK_SIM_ENABLED
+        value: "0"
+      - key: VSK_RETENTION_DAYS
+        value: "30"
