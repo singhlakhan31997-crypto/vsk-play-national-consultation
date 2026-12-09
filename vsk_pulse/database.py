@@ -57,6 +57,8 @@ class Database:
                 min_size=1,
                 max_size=8,
                 kwargs={"autocommit": True, "row_factory": dict_row, "connect_timeout": 10},
+                # Neon can close idle SSL connections while the Render process is still running.
+                check=AsyncConnectionPool.check_connection,
                 open=False,
             )
             await self.pool.open(wait=True, timeout=20)
