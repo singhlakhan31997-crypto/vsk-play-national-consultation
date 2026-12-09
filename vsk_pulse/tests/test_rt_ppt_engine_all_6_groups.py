@@ -168,10 +168,24 @@ async def run_flow() -> dict:
                             assert resp.status == 200, await resp.text()
 
         # 5. Verify exact DB counts for Group 1 (33 officials & 115 contributions)
-        con = sqlite3.connect(str(DB_PATH))
-        g1_off_db = con.execute("SELECT COUNT(*) FROM rt_participants WHERE session_code=? AND group_number=1", (code,)).fetchone()[0]
-        g1_con_db = con.execute("SELECT COUNT(*) FROM rt_contributions WHERE session_code=? AND group_number=1", (code,)).fetchone()[0]
-        con.close()
+        test_url = os.environ.get("VSK_DATABASE_URL")
+        if test_url:
+            import psycopg
+
+            con = psycopg.connect(test_url, autocommit=True)
+            param = "%s"
+        else:
+            con = sqlite3.connect(str(DB_PATH))
+            param = "?"
+        try:
+            g1_off_db = con.execute(
+                f"SELECT COUNT(*) FROM rt_participants WHERE session_code={param} AND group_number=1", (code,)
+            ).fetchone()[0]
+            g1_con_db = con.execute(
+                f"SELECT COUNT(*) FROM rt_contributions WHERE session_code={param} AND group_number=1", (code,)
+            ).fetchone()[0]
+        finally:
+            con.close()
         assert g1_off_db == 33, f"Expected 33 officials in DB, got {g1_off_db}"
         assert g1_con_db == 115, f"Expected 115 contributions in DB, got {g1_con_db}"
         print(f"DB VERIFIED: Session {code} Group 1 -> {g1_off_db} officials, {g1_con_db} contributions")

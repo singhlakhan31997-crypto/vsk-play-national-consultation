@@ -10,10 +10,10 @@ import hmac
 import html
 import io
 import json
+import logging
 import os
 import re
 import secrets
-import sqlite3
 import time
 import unicodedata
 from collections import defaultdict, deque
@@ -30,6 +30,7 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
 from ai_engine import synthesize_responses
+from database import Database
 from rt_routes import register_rt_routes
 
 BASE = Path(__file__).resolve().parent
@@ -46,6 +47,7 @@ SIM_ENABLED = os.getenv("VSK_SIM_ENABLED", "1").strip() in ("1", "true", "True",
 RETENTION_DAYS = int(os.getenv("VSK_RETENTION_DAYS", "30"))
 
 STATIC_DIR = BASE / "static"
+LOGGER = logging.getLogger(__name__)
 
 STATES_UTS = [
     "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa",
@@ -66,37 +68,23 @@ RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
 WS_HUB: dict[str, dict[int, dict[str, Any]]] = defaultdict(dict)
 PENDING_BROADCAST: dict[str, asyncio.Task[Any]] = {}
 BROADCAST_DIRTY: set[str] = set()
+PULSE_DEADLINES: dict[str, float] = {}
 
 # ---------------------------------------------------------------------------
-# Database Setup (SQLite WAL)
+# Database access
 # ---------------------------------------------------------------------------
-DB = sqlite3.connect(str(DB_PATH), check_same_thread=False, timeout=15.0)
-DB.row_factory = sqlite3.Row
-DB.executescript((BASE / "schema.sql").read_text(encoding="utf-8"))
+DB = Database(DB_PATH, os.getenv("VSK_DATABASE_URL"))
+db_rows = DB.rows
+db_one = DB.one
 
 
-def db_rows(sql: str, *params: Any) -> list[dict[str, Any]]:
-    cur = DB.execute(sql, params)
-    return [dict(r) for r in cur.fetchall()]
+async def seed_default_event() -> None:
+    await DB.execute(
+        "INSERT INTO events (id, title, subtitle, location, status, created_at) VALUES (?,?,?,?,?,?) "
+        "ON CONFLICT (id) DO NOTHING",
+        ("evt-guwahati-2026", "VSK PLAY", "National Consultation 2026", "Guwahati, Assam", "active", time.time()),
+    )
 
-
-def db_one(sql: str, *params: Any) -> dict[str, Any] | None:
-    cur = DB.execute(sql, params)
-    r = cur.fetchone()
-    return dict(r) if r else None
-
-
-def seed_default_event() -> None:
-    now = time.time()
-    if not db_one("SELECT id FROM events WHERE id=?", "evt-guwahati-2026"):
-        DB.execute(
-            "INSERT INTO events (id, title, subtitle, location, status, created_at) VALUES (?,?,?,?,?,?)",
-            ("evt-guwahati-2026", "VSK PLAY", "National Consultation 2026", "Guwahati, Assam", "active", now),
-        )
-        DB.commit()
-
-
-seed_default_event()
 
 # ---------------------------------------------------------------------------
 # Security, Validation & Rate Limiting
@@ -138,12 +126,12 @@ def require_moderator(req: web.Request) -> None:
         raise web.HTTPForbidden(text="Valid Moderator Key required.")
 
 
-def audit_log(session_code: str, actor_role: str, actor_id: str, action: str, detail: dict[str, Any] | None = None) -> None:
-    DB.execute(
-        "INSERT INTO audit_logs (session_code, actor_role, actor_id, action, detail_json, created_at) VALUES (?,?,?,?,?,?)",
-        (session_code, actor_role, actor_id, action, json.dumps(detail or {}, ensure_ascii=False), time.time()),
-    )
-    DB.commit()
+async def audit_log(session_code: str, actor_role: str, actor_id: str, action: str, detail: dict[str, Any] | None = None) -> None:
+    async with DB.write():
+        await DB.execute(
+            "INSERT INTO audit_logs (session_code, actor_role, actor_id, action, detail_json, created_at) VALUES (?,?,?,?,?,?)",
+            (session_code, actor_role, actor_id, action, json.dumps(detail or {}, ensure_ascii=False), time.time()),
+        )
 
 
 def check_rate_limit(key: str, limit: int = 120, window_s: float = 60.0) -> None:
@@ -162,7 +150,18 @@ async def security_middleware(req: web.Request, handler: Any) -> web.Response:
         ip = req.remote or "local"
         if not req.headers.get("X-Sim-Client"):
             check_rate_limit(f"ip:{ip}", limit=240, window_s=60.0)
-    resp = await handler(req)
+    writes_room_data = (
+        req.method in {"POST", "PUT", "PATCH", "DELETE"}
+        and req.path.startswith("/api/")
+        and req.path != "/api/pulse/sim/run"
+        and not req.path.endswith("/transcribe")
+    )
+    if writes_room_data:
+        await req.read()
+        async with DB.write():
+            resp = await handler(req)
+    else:
+        resp = await handler(req)
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -190,8 +189,8 @@ def contains_profanity(text: str) -> bool:
     return bool(tokens & PROFANITY_WORDS)
 
 
-def get_session(code: str) -> dict[str, Any]:
-    row = db_one("SELECT * FROM sessions WHERE code=?", (code or "").upper())
+async def get_session(code: str) -> dict[str, Any]:
+    row = await db_one("SELECT * FROM sessions WHERE code=?", (code or "").upper())
     if not row:
         raise web.HTTPNotFound(text=f"Session '{code}' not found.")
     row["state"] = json.loads(row["state_json"])
@@ -199,12 +198,22 @@ def get_session(code: str) -> dict[str, Any]:
     return row
 
 
-def save_session_state(code: str, state: dict[str, Any]) -> None:
-    DB.execute(
+async def save_session_state(code: str, state: dict[str, Any]) -> None:
+    await DB.execute(
         "UPDATE sessions SET state_json=?, updated_at=? WHERE code=?",
         (json.dumps(state, ensure_ascii=False), time.time(), code),
     )
-    DB.commit()
+    await update_pulse_deadline(code, state)
+
+
+async def update_pulse_deadline(code: str, state: dict[str, Any]) -> None:
+    if DB.defer(lambda: update_pulse_deadline(code, state)):
+        return
+    deadline = float(state.get("timer_end") or 0)
+    if deadline and not state.get("paused"):
+        PULSE_DEADLINES[code] = deadline
+    else:
+        PULSE_DEADLINES.pop(code, None)
 
 
 def build_preset_questions() -> list[dict[str, Any]]:
@@ -285,25 +294,24 @@ def build_preset_questions() -> list[dict[str, Any]]:
     ]
 
 
-def insert_question(session_code: str, q_type: str, prompt: str, description: str, config: dict[str, Any], order_idx: int | None = None) -> dict[str, Any]:
+async def insert_question(session_code: str, q_type: str, prompt: str, description: str, config: dict[str, Any], order_idx: int | None = None) -> dict[str, Any]:
     if order_idx is None:
-        r = db_one("SELECT COALESCE(MAX(order_index), -1) AS mx FROM pulse_questions WHERE session_code=?", session_code)
+        r = await db_one("SELECT COALESCE(MAX(order_index), -1) AS mx FROM pulse_questions WHERE session_code=?", session_code)
         order_idx = int(r["mx"]) + 1 if r else 0
     qid = "q_" + secrets.token_hex(5)
     now = time.time()
-    DB.execute(
+    await DB.execute(
         "INSERT INTO pulse_questions (id, session_code, order_index, q_type, prompt, description, config_json, status, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
         (qid, session_code, order_idx, q_type, prompt, description, json.dumps(config, ensure_ascii=False), "draft", now),
     )
-    DB.commit()
-    return db_one("SELECT * FROM pulse_questions WHERE id=?", qid)  # type: ignore
+    return await db_one("SELECT * FROM pulse_questions WHERE id=?", qid)  # type: ignore
 
 
-def aggregate_question_results(q_row: dict[str, Any], include_hidden: bool = False) -> dict[str, Any]:
+async def aggregate_question_results(q_row: dict[str, Any], include_hidden: bool = False) -> dict[str, Any]:
     cfg = json.loads(q_row["config_json"])
     q_type = q_row["q_type"]
     qid = q_row["id"]
-    rows_all = db_rows(
+    rows_all = await db_rows(
         """
         SELECT r.*, p.display_name, p.state_ut, p.institution
         FROM pulse_responses r
@@ -468,13 +476,17 @@ def aggregate_question_results(q_row: dict[str, Any], include_hidden: bool = Fal
     return summary
 
 
-def build_session_snapshot(code: str, view: str = "participant", participant_id: str = "") -> dict[str, Any]:
-    sess = get_session(code)
+async def build_session_snapshot(
+    code: str, view: str = "participant", participant_id: str = "",
+    *, members: dict[str, dict[str, Any]] | None = None,
+    responses: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    sess = await get_session(code)
     state = sess["state"]
     settings = sess["settings"]
     now = time.time()
 
-    q_rows = db_rows("SELECT * FROM pulse_questions WHERE session_code=? ORDER BY order_index ASC", code)
+    q_rows = await db_rows("SELECT * FROM pulse_questions WHERE session_code=? ORDER BY order_index ASC", code)
     questions_out = []
     active_q_row = None
     for qr in q_rows:
@@ -490,16 +502,16 @@ def build_session_snapshot(code: str, view: str = "participant", participant_id:
         if qr["id"] == state.get("active_q_id"):
             active_q_row = qr
         if view == "studio":
-            q_item["responseCount"] = DB.execute(
-                "SELECT COUNT(*) FROM pulse_responses WHERE question_id=? AND is_hidden=0", (qr["id"],)
-            ).fetchone()[0]
+            q_item["responseCount"] = (await db_one(
+                "SELECT COUNT(*) AS total FROM pulse_responses WHERE question_id=? AND is_hidden=0", qr["id"]
+            ))["total"]
         questions_out.append(q_item)
 
-    p_count = DB.execute("SELECT COUNT(*) FROM participants WHERE session_code=?", (code,)).fetchone()[0]
+    p_count = (await db_one("SELECT COUNT(*) AS total FROM participants WHERE session_code=?", code))["total"]
     ws_count = len(WS_HUB.get(code, {}))
-    states_active = DB.execute(
-        "SELECT COUNT(DISTINCT state_ut) FROM participants WHERE session_code=? AND state_ut != ''", (code,)
-    ).fetchone()[0]
+    states_active = (await db_one(
+        "SELECT COUNT(DISTINCT state_ut) AS total FROM participants WHERE session_code=? AND state_ut != ''", code
+    ))["total"]
 
     # Auto-close check if timer elapsed and autoClose is set
     active_q_out = None
@@ -519,16 +531,16 @@ def build_session_snapshot(code: str, view: str = "participant", participant_id:
         }
         show_results = (view == "studio") or bool(state.get("results_visible", True))
         if show_results:
-            active_results = aggregate_question_results(active_q_row, include_hidden=(view == "studio"))
+            active_results = await aggregate_question_results(active_q_row, include_hidden=(view == "studio"))
 
         # Fetch AI report (studio gets draft or published; screen gets published only)
         if view == "studio":
-            ai_row = db_one(
+            ai_row = await db_one(
                 "SELECT * FROM pulse_ai_reports WHERE question_id=? ORDER BY created_at DESC LIMIT 1",
                 active_q_row["id"],
             )
         else:
-            ai_row = db_one(
+            ai_row = await db_one(
                 "SELECT * FROM pulse_ai_reports WHERE question_id=? AND status='published' ORDER BY published_at DESC LIMIT 1",
                 active_q_row["id"],
             )
@@ -544,7 +556,7 @@ def build_session_snapshot(code: str, view: str = "participant", participant_id:
             }
 
         if participant_id:
-            mr = db_one(
+            mr = responses.get(participant_id) if responses is not None else await db_one(
                 "SELECT id, payload_json, updated_at FROM pulse_responses WHERE question_id=? AND participant_id=?",
                 active_q_row["id"],
                 participant_id,
@@ -558,7 +570,7 @@ def build_session_snapshot(code: str, view: str = "participant", participant_id:
 
     me = None
     if participant_id:
-        p_row = db_one(
+        p_row = members.get(participant_id) if members is not None else await db_one(
             "SELECT id, display_name, state_ut, institution, role FROM participants WHERE id=? AND session_code=?",
             participant_id,
             code,
@@ -598,6 +610,8 @@ def build_session_snapshot(code: str, view: str = "participant", participant_id:
 
 async def broadcast_session(code: str) -> None:
     """Coalesced WebSocket broadcast so 200-1,000 rapid submissions don't serialize redundantly."""
+    if DB.defer(lambda: broadcast_session(code)):
+        return
     BROADCAST_DIRTY.add(code)
     if code in PENDING_BROADCAST and not PENDING_BROADCAST[code].done():
         return
@@ -609,28 +623,47 @@ async def broadcast_session(code: str) -> None:
             clients = list(WS_HUB.get(code, {}).values())
             if not clients:
                 continue
-            cache: dict[tuple[str, str], str] = {}
-            dead = []
-            for cl in clients:
-                ws = cl["ws"]
-                if ws.closed:
-                    dead.append(ws)
-                    continue
-                v = cl["view"]
-                pid = cl["participant_id"] if v == "participant" else ""
-                ck = (v, pid)
-                if ck not in cache:
+            with DB.snapshot_reads():
+                members = responses = None
+                if any(cl["view"] == "participant" and cl["participant_id"] for cl in clients):
                     try:
-                        snap = build_session_snapshot(code, view=v, participant_id=pid)
-                        cache[ck] = json.dumps({"type": "state", "data": snap}, ensure_ascii=False)
+                        current = await get_session(code)
                     except web.HTTPNotFound:
                         return
-                try:
-                    await ws.send_str(cache[ck])
-                except Exception:
-                    dead.append(ws)
-            for ws in dead:
-                WS_HUB[code].pop(id(ws), None)
+                    members = {
+                        row["id"]: row for row in await db_rows(
+                            "SELECT id, display_name, state_ut, institution, role FROM participants WHERE session_code=?", code
+                        )
+                    }
+                    qid = current["state"].get("active_q_id")
+                    responses = {
+                        row["participant_id"]: row for row in await db_rows(
+                            "SELECT participant_id, id, payload_json, updated_at FROM pulse_responses WHERE session_code=? AND question_id=?",
+                            code, qid,
+                        )
+                    } if qid else {}
+                cache: dict[tuple[str, str], str] = {}
+                dead = []
+                for cl in clients:
+                    ws = cl["ws"]
+                    if ws.closed:
+                        dead.append(ws)
+                        continue
+                    v = cl["view"]
+                    pid = cl["participant_id"] if v == "participant" else ""
+                    ck = (v, pid)
+                    if ck not in cache:
+                        try:
+                            snap = await build_session_snapshot(code, view=v, participant_id=pid, members=members, responses=responses)
+                            cache[ck] = json.dumps({"type": "state", "data": snap}, ensure_ascii=False)
+                        except web.HTTPNotFound:
+                            return
+                    try:
+                        await ws.send_str(cache[ck])
+                    except Exception:
+                        dead.append(ws)
+                for ws in dead:
+                    WS_HUB[code].pop(id(ws), None)
 
     PENDING_BROADCAST[code] = asyncio.create_task(_flush())
 
@@ -640,26 +673,33 @@ async def timer_tick_loop() -> None:
     while True:
         await asyncio.sleep(0.5)
         now = time.time()
-        try:
-            sess_rows = db_rows("SELECT code, state_json FROM sessions WHERE module_type='pulse'")
-            for sr in sess_rows:
-                st = json.loads(sr["state_json"])
-                if not st.get("paused") and st.get("timer_end") and now >= float(st["timer_end"]):
-                    qid = st.get("active_q_id")
-                    st["timer_end"] = 0
+        for code, deadline in tuple(PULSE_DEADLINES.items()):
+            if now < deadline:
+                continue
+            try:
+                async with DB.write():
+                    current = (await get_session(code))["state"]
+                    if current.get("paused") or not current.get("timer_end") or now < float(current["timer_end"]):
+                        await update_pulse_deadline(code, current)
+                        continue
+                    qid = current.get("active_q_id")
+                    current["timer_end"] = 0
                     if qid:
-                        DB.execute("UPDATE pulse_questions SET status='closed' WHERE id=? AND status='active'", (qid,))
-                    save_session_state(sr["code"], st)
-                    await broadcast_session(sr["code"])
-        except Exception:
-            pass
+                        await DB.execute("UPDATE pulse_questions SET status='closed' WHERE id=? AND status='active'", (qid,))
+                    await save_session_state(code, current)
+                    await broadcast_session(code)
+            except web.HTTPNotFound:
+                PULSE_DEADLINES.pop(code, None)
+            except Exception:
+                LOGGER.exception("Failed to advance Pulse timer")
 
 
 # ---------------------------------------------------------------------------
 # API Endpoints: Platform, Sessions, Questions, Responses, Moderation, AI, Export
 # ---------------------------------------------------------------------------
 async def api_healthz(req: web.Request) -> web.Response:
-    DB.execute("SELECT 1").fetchone()
+    if req.query.get("db") == "1":
+        await db_one("SELECT 1")
     total_ws = sum(len(v) for v in WS_HUB.values())
     return web.json_response({
         "status": "ok",
@@ -667,6 +707,7 @@ async def api_healthz(req: web.Request) -> web.Response:
         "wsConnections": total_ws,
         "simEnabled": SIM_ENABLED,
         "aiProvider": os.getenv("VSK_AI_PROVIDER", "local"),
+        "database": "postgres" if DB.postgres_url else "sqlite",
     })
 
 
@@ -691,10 +732,10 @@ async def api_meta(req: web.Request) -> web.Response:
 
 async def api_resolve_code(req: web.Request) -> web.Response:
     code = req.match_info["code"].upper()
-    row = db_one("SELECT code, module_type FROM sessions WHERE code=?", code)
+    row = await db_one("SELECT code, module_type FROM sessions WHERE code=?", code)
     if row:
         return web.json_response({"found": True, "module": row["module_type"], "url": f"/pulse/join/{code}"})
-    rt_row = db_one("SELECT code FROM rt_sessions WHERE code=?", code)
+    rt_row = await db_one("SELECT code FROM rt_sessions WHERE code=?", code)
     if rt_row:
         return web.json_response({"found": True, "module": "roundtable", "url": f"/rt/join/{code}"})
     # Also check standalone VSK Arcade instance without touching its codebase
@@ -714,7 +755,7 @@ async def api_resolve_code(req: web.Request) -> web.Response:
 async def api_list_sessions(req: web.Request) -> web.Response:
     require_moderator(req)
     sim_flag = 1 if req.query.get("sim") == "1" else 0
-    rows_out = db_rows(
+    rows_out = await db_rows(
         """
         SELECT s.code, s.title, s.module_type, s.is_simulation, s.created_at, s.updated_at, s.state_json,
                (SELECT COUNT(*) FROM participants p WHERE p.session_code = s.code) AS participants_count,
@@ -754,18 +795,17 @@ async def api_create_session(req: web.Request) -> web.Response:
         "results_visible": True,
         "screen_mode": "lobby",
     }
-    DB.execute(
+    await DB.execute(
         "INSERT INTO sessions (code, event_id, module_type, title, state_json, settings_json, is_simulation, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
         (code, "evt-guwahati-2026", "pulse", title, json.dumps(state), json.dumps(settings), 1 if is_sim else 0, now, now),
     )
-    DB.commit()
 
     if body.get("loadPreset", True):
         for idx, pq in enumerate(build_preset_questions()):
-            insert_question(code, pq["q_type"], pq["prompt"], pq["description"], pq["config"], idx)
+            await insert_question(code, pq["q_type"], pq["prompt"], pq["description"], pq["config"], idx)
 
-    audit_log(code, "moderator", "mod", "session_created", {"title": title, "isSimulation": is_sim})
-    return web.json_response({"code": code, "session": build_session_snapshot(code, view="studio")})
+    await audit_log(code, "moderator", "mod", "session_created", {"title": title, "isSimulation": is_sim})
+    return web.json_response({"code": code, "session": await build_session_snapshot(code, view="studio")})
 
 
 def make_qr_svg(url: str) -> bytes:
@@ -777,7 +817,7 @@ def make_qr_svg(url: str) -> bytes:
 
 async def api_session_qr(req: web.Request) -> web.Response:
     code = req.match_info["code"].upper()
-    get_session(code)
+    await get_session(code)
     proto = req.headers.get("X-Forwarded-Proto", req.scheme)
     host = req.headers.get("Host", f"127.0.0.1:{PORT}")
     return web.Response(body=make_qr_svg(f"{proto}://{host}/pulse/join/{code}"), content_type="image/svg+xml")
@@ -789,19 +829,18 @@ async def api_session_state(req: web.Request) -> web.Response:
     if view == "studio":
         require_moderator(req)
     pid = req.headers.get("X-Participant") or req.query.get("pid") or ""
-    return web.json_response(build_session_snapshot(code, view=view, participant_id=pid))
+    return web.json_response(await build_session_snapshot(code, view=view, participant_id=pid))
 
 
 async def api_join_session(req: web.Request) -> web.Response:
     code = req.match_info["code"].upper()
-    sess = get_session(code)
+    sess = await get_session(code)
     body = await req.json()
     existing_id = sanitize_text(body.get("participantId") or "", 40)
     if existing_id:
-        old = db_one("SELECT * FROM participants WHERE id=? AND session_code=?", existing_id, code)
+        old = await db_one("SELECT * FROM participants WHERE id=? AND session_code=?", existing_id, code)
         if old:
-            DB.execute("UPDATE participants SET last_seen_at=? WHERE id=?", (time.time(), existing_id))
-            DB.commit()
+            await DB.execute("UPDATE participants SET last_seen_at=? WHERE id=?", (time.time(), existing_id))
             return web.json_response({"participantId": existing_id, "reconnected": True})
 
     state_ut = sanitize_text(body.get("stateUt") or "", 64)
@@ -814,11 +853,10 @@ async def api_join_session(req: web.Request) -> web.Response:
 
     pid = "p_" + secrets.token_hex(6)
     now = time.time()
-    DB.execute(
+    await DB.execute(
         "INSERT INTO participants (id, session_code, display_name, state_ut, institution, role, is_simulation, connected_at, last_seen_at) VALUES (?,?,?,?,?,?,?,?,?)",
         (pid, code, display_name, state_ut, institution, role, sess["is_simulation"], now, now),
     )
-    DB.commit()
     await broadcast_session(code)
     return web.json_response({"participantId": pid, "reconnected": False})
 
@@ -826,7 +864,7 @@ async def api_join_session(req: web.Request) -> web.Response:
 async def api_questions_crud(req: web.Request) -> web.Response:
     require_moderator(req)
     code = req.match_info["code"].upper()
-    get_session(code)
+    await get_session(code)
     body = await req.json()
     q_type = body.get("qType", "single_choice")
     require(
@@ -837,92 +875,88 @@ async def api_questions_crud(req: web.Request) -> web.Response:
     require(len(prompt) >= 3, "Question prompt must be at least 3 characters.")
     desc = sanitize_text(body.get("description") or "", 280)
     cfg = body.get("config") or {}
-    row = insert_question(code, q_type, prompt, desc, cfg)
-    audit_log(code, "moderator", "mod", "question_created", {"qid": row["id"], "qType": q_type})
+    row = await insert_question(code, q_type, prompt, desc, cfg)
+    await audit_log(code, "moderator", "mod", "question_created", {"qid": row["id"], "qType": q_type})
     await broadcast_session(code)
-    return web.json_response({"question": row, "snapshot": build_session_snapshot(code, view="studio")})
+    return web.json_response({"question": row, "snapshot": await build_session_snapshot(code, view="studio")})
 
 
 async def api_question_item(req: web.Request) -> web.Response:
     require_moderator(req)
     code = req.match_info["code"].upper()
     qid = req.match_info["qid"]
-    get_session(code)
-    existing = db_one("SELECT * FROM pulse_questions WHERE id=? AND session_code=?", qid, code)
+    await get_session(code)
+    existing = await db_one("SELECT * FROM pulse_questions WHERE id=? AND session_code=?", qid, code)
     require(existing is not None, "Question not found.", 404)
 
     if req.method == "DELETE":
-        DB.execute("DELETE FROM pulse_questions WHERE id=?", (qid,))
-        sess = get_session(code)
+        await DB.execute("DELETE FROM pulse_questions WHERE id=?", (qid,))
+        sess = await get_session(code)
         if sess["state"].get("active_q_id") == qid:
             sess["state"]["active_q_id"] = ""
             sess["state"]["timer_end"] = 0
             sess["state"]["screen_mode"] = "lobby"
-            save_session_state(code, sess["state"])
-        DB.commit()
-        audit_log(code, "moderator", "mod", "question_deleted", {"qid": qid})
+            await save_session_state(code, sess["state"])
+        await audit_log(code, "moderator", "mod", "question_deleted", {"qid": qid})
         await broadcast_session(code)
-        return web.json_response({"ok": True, "snapshot": build_session_snapshot(code, view="studio")})
+        return web.json_response({"ok": True, "snapshot": await build_session_snapshot(code, view="studio")})
 
     body = await req.json()
     q_type = body.get("qType", existing["q_type"])
     prompt = sanitize_text(body.get("prompt") or existing["prompt"], 280)
     desc = sanitize_text(body.get("description") if "description" in body else existing["description"], 280)
     cfg = body.get("config") if "config" in body else json.loads(existing["config_json"])
-    DB.execute(
+    await DB.execute(
         "UPDATE pulse_questions SET q_type=?, prompt=?, description=?, config_json=? WHERE id=?",
         (q_type, prompt, desc, json.dumps(cfg, ensure_ascii=False), qid),
     )
-    DB.commit()
-    audit_log(code, "moderator", "mod", "question_updated", {"qid": qid})
+    await audit_log(code, "moderator", "mod", "question_updated", {"qid": qid})
     await broadcast_session(code)
-    return web.json_response({"ok": True, "snapshot": build_session_snapshot(code, view="studio")})
+    return web.json_response({"ok": True, "snapshot": await build_session_snapshot(code, view="studio")})
 
 
 async def api_question_duplicate(req: web.Request) -> web.Response:
     require_moderator(req)
     code = req.match_info["code"].upper()
     qid = req.match_info["qid"]
-    q = db_one("SELECT * FROM pulse_questions WHERE id=? AND session_code=?", qid, code)
+    q = await db_one("SELECT * FROM pulse_questions WHERE id=? AND session_code=?", qid, code)
     require(q is not None, "Question not found.", 404)
-    new_q = insert_question(code, q["q_type"], f"{q['prompt']} (Copy)", q["description"], json.loads(q["config_json"]))
-    audit_log(code, "moderator", "mod", "question_duplicated", {"src": qid, "dst": new_q["id"]})
+    new_q = await insert_question(code, q["q_type"], f"{q['prompt']} (Copy)", q["description"], json.loads(q["config_json"]))
+    await audit_log(code, "moderator", "mod", "question_duplicated", {"src": qid, "dst": new_q["id"]})
     await broadcast_session(code)
-    return web.json_response({"question": new_q, "snapshot": build_session_snapshot(code, view="studio")})
+    return web.json_response({"question": new_q, "snapshot": await build_session_snapshot(code, view="studio")})
 
 
 async def api_questions_reorder(req: web.Request) -> web.Response:
     require_moderator(req)
     code = req.match_info["code"].upper()
-    get_session(code)
+    await get_session(code)
     body = await req.json()
     ids = body.get("orderIds") or []
     for idx, qid in enumerate(ids):
-        DB.execute("UPDATE pulse_questions SET order_index=? WHERE id=? AND session_code=?", (idx, qid, code))
-    DB.commit()
+        await DB.execute("UPDATE pulse_questions SET order_index=? WHERE id=? AND session_code=?", (idx, qid, code))
     await broadcast_session(code)
-    return web.json_response({"ok": True, "snapshot": build_session_snapshot(code, view="studio")})
+    return web.json_response({"ok": True, "snapshot": await build_session_snapshot(code, view="studio")})
 
 
 async def api_session_control(req: web.Request) -> web.Response:
     require_moderator(req)
     code = req.match_info["code"].upper()
-    sess = get_session(code)
+    sess = await get_session(code)
     st = sess["state"]
     body = await req.json()
     act = body.get("act")
     now = time.time()
-    q_list = db_rows("SELECT * FROM pulse_questions WHERE session_code=? ORDER BY order_index ASC", code)
+    q_list = await db_rows("SELECT * FROM pulse_questions WHERE session_code=? ORDER BY order_index ASC", code)
 
     if act in ("activate", "reopen"):
         qid = body.get("questionId") or st.get("active_q_id") or (q_list[0]["id"] if q_list else "")
-        q = db_one("SELECT * FROM pulse_questions WHERE id=? AND session_code=?", qid, code)
+        q = await db_one("SELECT * FROM pulse_questions WHERE id=? AND session_code=?", qid, code)
         require(q is not None, "Question not found.", 404)
         cfg = json.loads(q["config_json"])
         dur = int(body.get("timerSec") or cfg.get("timerSec") or 60)
-        DB.execute("UPDATE pulse_questions SET status='closed' WHERE session_code=? AND status='active' AND id!=?", (code, qid))
-        DB.execute("UPDATE pulse_questions SET status='active' WHERE id=?", (qid,))
-        DB.commit()
+        await DB.execute("UPDATE pulse_questions SET status='closed' WHERE session_code=? AND status='active' AND id!=?", (code, qid))
+        await DB.execute("UPDATE pulse_questions SET status='active' WHERE id=?", (qid,))
         st["active_q_id"] = qid
         st["paused"] = False
         st["paused_left"] = 0
@@ -934,8 +968,7 @@ async def api_session_control(req: web.Request) -> web.Response:
             st["paused"] = True
             st["paused_left"] = max(0.0, float(st.get("timer_end") or 0) - now) if st.get("timer_end") else 0
             if st.get("active_q_id"):
-                DB.execute("UPDATE pulse_questions SET status='paused' WHERE id=?", (st["active_q_id"],))
-                DB.commit()
+                await DB.execute("UPDATE pulse_questions SET status='paused' WHERE id=?", (st["active_q_id"],))
 
     elif act == "resume":
         if st.get("paused"):
@@ -944,8 +977,7 @@ async def api_session_control(req: web.Request) -> web.Response:
             st["timer_end"] = now + left if left > 0 else 0
             st["paused_left"] = 0
             if st.get("active_q_id"):
-                DB.execute("UPDATE pulse_questions SET status='active' WHERE id=?", (st["active_q_id"],))
-                DB.commit()
+                await DB.execute("UPDATE pulse_questions SET status='active' WHERE id=?", (st["active_q_id"],))
 
     elif act == "extend_timer":
         add_s = int(body.get("seconds", 15))
@@ -960,8 +992,7 @@ async def api_session_control(req: web.Request) -> web.Response:
         st["timer_end"] = 0
         st["paused"] = False
         if st.get("active_q_id"):
-            DB.execute("UPDATE pulse_questions SET status='closed' WHERE id=?", (st["active_q_id"],))
-            DB.commit()
+            await DB.execute("UPDATE pulse_questions SET status='closed' WHERE id=?", (st["active_q_id"],))
 
     elif act in ("next", "prev"):
         require(len(q_list) > 0, "No questions in this session.")
@@ -971,9 +1002,8 @@ async def api_session_control(req: web.Request) -> web.Response:
         nxt = q_list[nxt_idx]
         cfg = json.loads(nxt["config_json"])
         dur = int(cfg.get("timerSec") or 60)
-        DB.execute("UPDATE pulse_questions SET status='closed' WHERE session_code=? AND status='active'", (code,))
-        DB.execute("UPDATE pulse_questions SET status='active' WHERE id=?", (nxt["id"],))
-        DB.commit()
+        await DB.execute("UPDATE pulse_questions SET status='closed' WHERE session_code=? AND status='active'", (code,))
+        await DB.execute("UPDATE pulse_questions SET status='active' WHERE id=?", (nxt["id"],))
         st["active_q_id"] = nxt["id"]
         st["paused"] = False
         st["paused_left"] = 0
@@ -991,18 +1021,18 @@ async def api_session_control(req: web.Request) -> web.Response:
     else:
         fail(f"Unsupported control action: {act}")
 
-    save_session_state(code, st)
-    audit_log(code, "moderator", "mod", f"control:{act}", {"activeQ": st.get("active_q_id")})
+    await save_session_state(code, st)
+    await audit_log(code, "moderator", "mod", f"control:{act}", {"activeQ": st.get("active_q_id")})
     await broadcast_session(code)
-    return web.json_response({"ok": True, "snapshot": build_session_snapshot(code, view="studio")})
+    return web.json_response({"ok": True, "snapshot": await build_session_snapshot(code, view="studio")})
 
 
 async def api_submit_response(req: web.Request) -> web.Response:
     code = req.match_info["code"].upper()
-    sess = get_session(code)
+    sess = await get_session(code)
     pid = req.headers.get("X-Participant") or ""
     require(bool(pid), "Join session before submitting.")
-    p = db_one("SELECT * FROM participants WHERE id=? AND session_code=?", pid, code)
+    p = await db_one("SELECT * FROM participants WHERE id=? AND session_code=?", pid, code)
     require(p is not None, "Participant not found in this session.")
 
     if not req.headers.get("X-Sim-Client"):
@@ -1010,7 +1040,7 @@ async def api_submit_response(req: web.Request) -> web.Response:
 
     body = await req.json()
     qid = body.get("questionId") or sess["state"].get("active_q_id")
-    q = db_one("SELECT * FROM pulse_questions WHERE id=? AND session_code=?", qid, code)
+    q = await db_one("SELECT * FROM pulse_questions WHERE id=? AND session_code=?", qid, code)
     require(q is not None, "Question not found.")
     require(q["status"] == "active", "This question is currently closed or paused.")
 
@@ -1074,25 +1104,24 @@ async def api_submit_response(req: web.Request) -> web.Response:
         norm_text = raw_txt
         clean_payload = {"text": raw_txt}
 
-    existing = db_one("SELECT id FROM pulse_responses WHERE question_id=? AND participant_id=?", qid, pid)
+    existing = await db_one("SELECT id FROM pulse_responses WHERE question_id=? AND participant_id=?", qid, pid)
     now = time.time()
     allow_edit = bool(cfg.get("allowEdit", sess["settings"].get("allowEdit", True)))
 
     if existing:
         require(allow_edit, "Duplicate submission prevented for this question.")
-        DB.execute(
+        await DB.execute(
             "UPDATE pulse_responses SET payload_json=?, normalized_text=?, updated_at=? WHERE id=?",
             (json.dumps(clean_payload, ensure_ascii=False), norm_text, now, existing["id"]),
         )
         rid = existing["id"]
     else:
         rid = "r_" + secrets.token_hex(6)
-        DB.execute(
+        await DB.execute(
             "INSERT INTO pulse_responses (id, session_code, question_id, participant_id, payload_json, normalized_text, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
             (rid, code, qid, pid, json.dumps(clean_payload, ensure_ascii=False), norm_text, now, now),
         )
-    DB.execute("UPDATE participants SET last_seen_at=? WHERE id=?", (now, pid))
-    DB.commit()
+    await DB.execute("UPDATE participants SET last_seen_at=? WHERE id=?", (now, pid))
 
     await broadcast_session(code)
     return web.json_response({"ok": True, "responseId": rid, "edited": bool(existing)})
@@ -1103,25 +1132,24 @@ async def api_moderate_response(req: web.Request) -> web.Response:
     code = req.match_info["code"].upper()
     rid = req.match_info["rid"]
     body = await req.json()
-    r = db_one("SELECT * FROM pulse_responses WHERE id=? AND session_code=?", rid, code)
+    r = await db_one("SELECT * FROM pulse_responses WHERE id=? AND session_code=?", rid, code)
     require(r is not None, "Response not found.", 404)
     hidden = 1 if body.get("hidden", r["is_hidden"]) else 0
     pinned = 1 if body.get("pinned", r["is_pinned"]) else 0
-    DB.execute("UPDATE pulse_responses SET is_hidden=?, is_pinned=? WHERE id=?", (hidden, pinned, rid))
-    DB.commit()
-    audit_log(code, "moderator", "mod", "moderate_response", {"rid": rid, "hidden": bool(hidden), "pinned": bool(pinned)})
+    await DB.execute("UPDATE pulse_responses SET is_hidden=?, is_pinned=? WHERE id=?", (hidden, pinned, rid))
+    await audit_log(code, "moderator", "mod", "moderate_response", {"rid": rid, "hidden": bool(hidden), "pinned": bool(pinned)})
     await broadcast_session(code)
-    return web.json_response({"ok": True, "snapshot": build_session_snapshot(code, view="studio")})
+    return web.json_response({"ok": True, "snapshot": await build_session_snapshot(code, view="studio")})
 
 
 async def api_ai_generate(req: web.Request) -> web.Response:
     require_moderator(req)
     code = req.match_info["code"].upper()
     qid = req.match_info["qid"]
-    q = db_one("SELECT * FROM pulse_questions WHERE id=? AND session_code=?", qid, code)
+    q = await db_one("SELECT * FROM pulse_questions WHERE id=? AND session_code=?", qid, code)
     require(q is not None, "Question not found.", 404)
 
-    rows_acc = db_rows(
+    rows_acc = await db_rows(
         "SELECT id, payload_json, normalized_text FROM pulse_responses WHERE question_id=? AND is_hidden=0 ORDER BY created_at ASC",
         qid,
     )
@@ -1132,14 +1160,13 @@ async def api_ai_generate(req: web.Request) -> web.Response:
     provider, report = synthesize_responses(q["prompt"], q["q_type"], formatted)
     ai_id = "ai_" + secrets.token_hex(5)
     now = time.time()
-    DB.execute(
+    await DB.execute(
         "INSERT INTO pulse_ai_reports (id, session_code, question_id, provider, status, report_json, edited_by_mod, created_at) VALUES (?,?,?,?,?,?,?,?)",
         (ai_id, code, qid, provider, "draft", json.dumps(report, ensure_ascii=False), 0, now),
     )
-    DB.commit()
-    audit_log(code, "moderator", "mod", "ai_generated", {"qid": qid, "aiId": ai_id, "provider": provider, "count": len(formatted)})
+    await audit_log(code, "moderator", "mod", "ai_generated", {"qid": qid, "aiId": ai_id, "provider": provider, "count": len(formatted)})
     await broadcast_session(code)
-    return web.json_response({"ok": True, "snapshot": build_session_snapshot(code, view="studio")})
+    return web.json_response({"ok": True, "snapshot": await build_session_snapshot(code, view="studio")})
 
 
 async def api_ai_update(req: web.Request) -> web.Response:
@@ -1147,7 +1174,7 @@ async def api_ai_update(req: web.Request) -> web.Response:
     code = req.match_info["code"].upper()
     qid = req.match_info["qid"]
     body = await req.json()
-    ai_row = db_one("SELECT * FROM pulse_ai_reports WHERE question_id=? AND session_code=? ORDER BY created_at DESC LIMIT 1", qid, code)
+    ai_row = await db_one("SELECT * FROM pulse_ai_reports WHERE question_id=? AND session_code=? ORDER BY created_at DESC LIMIT 1", qid, code)
     require(ai_row is not None, "Generate an AI draft first.", 404)
 
     rep = json.loads(ai_row["report_json"])
@@ -1155,48 +1182,46 @@ async def api_ai_update(req: web.Request) -> web.Response:
         rep["consolidatedConclusion"] = sanitize_text(body["consolidatedConclusion"], 1500)
     if "actionableRecommendations" in body and isinstance(body["actionableRecommendations"], list):
         rep["actionableRecommendations"] = [sanitize_text(x, 300) for x in body["actionableRecommendations"] if str(x).strip()]
-    DB.execute(
+    await DB.execute(
         "UPDATE pulse_ai_reports SET report_json=?, edited_by_mod=1 WHERE id=?",
         (json.dumps(rep, ensure_ascii=False), ai_row["id"]),
     )
-    DB.commit()
-    audit_log(code, "moderator", "mod", "ai_edited", {"qid": qid, "aiId": ai_row["id"]})
+    await audit_log(code, "moderator", "mod", "ai_edited", {"qid": qid, "aiId": ai_row["id"]})
     await broadcast_session(code)
-    return web.json_response({"ok": True, "snapshot": build_session_snapshot(code, view="studio")})
+    return web.json_response({"ok": True, "snapshot": await build_session_snapshot(code, view="studio")})
 
 
 async def api_ai_publish(req: web.Request) -> web.Response:
     require_moderator(req)
     code = req.match_info["code"].upper()
     qid = req.match_info["qid"]
-    sess = get_session(code)
-    ai_row = db_one("SELECT * FROM pulse_ai_reports WHERE question_id=? AND session_code=? ORDER BY created_at DESC LIMIT 1", qid, code)
+    sess = await get_session(code)
+    ai_row = await db_one("SELECT * FROM pulse_ai_reports WHERE question_id=? AND session_code=? ORDER BY created_at DESC LIMIT 1", qid, code)
     require(ai_row is not None, "Generate an AI draft before publishing.", 404)
 
     now = time.time()
-    DB.execute("UPDATE pulse_ai_reports SET status='published', published_at=? WHERE id=?", (now, ai_row["id"]))
-    DB.commit()
+    await DB.execute("UPDATE pulse_ai_reports SET status='published', published_at=? WHERE id=?", (now, ai_row["id"]))
     sess["state"]["screen_mode"] = "ai_conclusion"
     sess["state"]["active_q_id"] = qid
-    save_session_state(code, sess["state"])
-    audit_log(code, "moderator", "mod", "ai_published", {"qid": qid, "aiId": ai_row["id"]})
+    await save_session_state(code, sess["state"])
+    await audit_log(code, "moderator", "mod", "ai_published", {"qid": qid, "aiId": ai_row["id"]})
     await broadcast_session(code)
-    return web.json_response({"ok": True, "snapshot": build_session_snapshot(code, view="studio")})
+    return web.json_response({"ok": True, "snapshot": await build_session_snapshot(code, view="studio")})
 
 
 async def api_export(req: web.Request) -> web.Response:
     require_moderator(req)
     code = req.match_info["code"].upper()
     fmt = req.query.get("format", "json").lower()
-    sess = get_session(code)
-    q_rows = db_rows("SELECT * FROM pulse_questions WHERE session_code=? ORDER BY order_index ASC", code)
-    p_rows = db_rows("SELECT id, display_name, state_ut, institution, role, connected_at FROM participants WHERE session_code=?", code)
+    sess = await get_session(code)
+    q_rows = await db_rows("SELECT * FROM pulse_questions WHERE session_code=? ORDER BY order_index ASC", code)
+    p_rows = await db_rows("SELECT id, display_name, state_ut, institution, role, connected_at FROM participants WHERE session_code=?", code)
 
     questions_summary = []
     responses_flat = []
     for qr in q_rows:
-        agg = aggregate_question_results(qr, include_hidden=True)
-        ai_row = db_one("SELECT status, provider, report_json FROM pulse_ai_reports WHERE question_id=? ORDER BY created_at DESC LIMIT 1", qr["id"])
+        agg = await aggregate_question_results(qr, include_hidden=True)
+        ai_row = await db_one("SELECT status, provider, report_json FROM pulse_ai_reports WHERE question_id=? ORDER BY created_at DESC LIMIT 1", qr["id"])
         questions_summary.append({
             "order": qr["order_index"] + 1,
             "type": qr["q_type"],
@@ -1220,7 +1245,7 @@ async def api_export(req: web.Request) -> web.Response:
         "Questions": questions_summary,
         "Responses": responses_flat,
     }
-    audit_log(code, "moderator", "mod", "export_report", {"format": fmt})
+    await audit_log(code, "moderator", "mod", "export_report", {"format": fmt})
 
     out = io.BytesIO()
     if fmt == "json":
@@ -1269,12 +1294,11 @@ async def api_admin_purge(req: web.Request) -> web.Response:
     sim_only = bool(body.get("simulationsOnly", False))
     cutoff = time.time() - days * 86400
     if sim_only:
-        cur = DB.execute("DELETE FROM sessions WHERE is_simulation=1")
+        cur = await DB.execute("DELETE FROM sessions WHERE is_simulation=1")
     else:
-        cur = DB.execute("DELETE FROM sessions WHERE created_at < ?", (cutoff,))
-    deleted = cur.rowcount
-    DB.commit()
-    audit_log("", "moderator", "mod", "retention_purge", {"deleted": deleted, "simOnly": sim_only})
+        cur = await DB.execute("DELETE FROM sessions WHERE created_at < ?", (cutoff,))
+    deleted = cur
+    await audit_log("", "moderator", "mod", "retention_purge", {"deleted": deleted, "simOnly": sim_only})
     return web.json_response({"ok": True, "deletedSessions": deleted})
 
 
@@ -1298,7 +1322,7 @@ async def api_sim_run(req: web.Request) -> web.Response:
 # ---------------------------------------------------------------------------
 async def ws_handler(req: web.Request) -> web.WebSocketResponse:
     code = req.match_info["code"].upper()
-    get_session(code)
+    await get_session(code)
     view = req.query.get("view", "participant")
     pid = req.query.get("pid", "")
     if view == "studio":
@@ -1308,7 +1332,7 @@ async def ws_handler(req: web.Request) -> web.WebSocketResponse:
     await ws.prepare(req)
     WS_HUB[code][id(ws)] = {"ws": ws, "view": view, "participant_id": pid}
     try:
-        snap = build_session_snapshot(code, view=view, participant_id=pid if view == "participant" else "")
+        snap = await build_session_snapshot(code, view=view, participant_id=pid if view == "participant" else "")
         await ws.send_str(json.dumps({"type": "state", "data": snap}, ensure_ascii=False))
         async for msg in ws:
             if msg.type == WSMsgType.TEXT and msg.data == "ping":
@@ -1325,29 +1349,42 @@ async def spa_index(req: web.Request) -> web.Response:
 
 
 async def on_startup(app: web.Application) -> None:
+    if os.getenv("RENDER") == "true" and not DB.postgres_url:
+        raise RuntimeError("VSK_DATABASE_URL is required on Render.")
+    await DB.open()
+    async with DB.write():
+        await seed_default_event()
+    for row in await db_rows("SELECT code, state_json FROM sessions WHERE module_type='pulse'"):
+        await update_pulse_deadline(row["code"], json.loads(row["state_json"]))
+    await app["rt_restore_timers"]()
     app["ticker"] = asyncio.create_task(timer_tick_loop())
     if "rt_timer_tick" in app:
         app["rt_ticker"] = asyncio.create_task(app["rt_timer_tick"]())
 
 
 async def on_cleanup(app: web.Application) -> None:
-    app["ticker"].cancel()
-    if "rt_ticker" in app:
-        app["rt_ticker"].cancel()
+    tasks = [
+        *(app[key] for key in ("ticker", "rt_ticker") if key in app),
+        *PENDING_BROADCAST.values(),
+        *app.get("rt_background_tasks", ()),
+    ]
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
+    await DB.close()
 
 
-def _create_pulse_session_from_rt(title: str, qs: list[dict[str, Any]], is_sim: bool = False) -> str:
+async def _create_pulse_session_from_rt(title: str, qs: list[dict[str, Any]], is_sim: bool = False) -> str:
     code = secrets.token_hex(3).upper()
     now = time.time()
     settings = {"requireName": False, "profanityFilter": True, "allowEdit": True}
     state = {"active_q_id": "", "paused": False, "paused_left": 0, "timer_end": 0, "results_visible": True, "screen_mode": "lobby"}
-    DB.execute(
+    await DB.execute(
         "INSERT INTO sessions (code, event_id, module_type, title, state_json, settings_json, is_simulation, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
         (code, "evt-guwahati-2026", "pulse", title, json.dumps(state), json.dumps(settings), 1 if is_sim else 0, now, now),
     )
     for idx, q in enumerate(qs):
-        insert_question(code, q["qType"], q["prompt"], q.get("description", ""), q.get("config", {}), order_idx=idx)
-    DB.commit()
+        await insert_question(code, q["qType"], q["prompt"], q.get("description", ""), q.get("config", {}), order_idx=idx)
     return code
 
 
@@ -1412,4 +1449,5 @@ def create_app() -> web.Application:
 
 if __name__ == "__main__":
     print(f"VSK PLAY (National Consultation 2026 — Pulse Phase 1) on http://{BIND}:{PORT}", flush=True)
-    web.run_app(create_app(), host=BIND, port=PORT, print=None)
+    loop = asyncio.SelectorEventLoop() if os.name == "nt" and DB.postgres_url else None
+    web.run_app(create_app(), host=BIND, port=PORT, print=None, loop=loop)

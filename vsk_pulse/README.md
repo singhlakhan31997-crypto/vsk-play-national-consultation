@@ -29,7 +29,9 @@ python server.py
 | --- | --- | --- |
 | `VSK_PULSE_BIND` | `127.0.0.1` | Bind address (`0.0.0.0` on Render) |
 | `VSK_PULSE_PORT` | `8090` | HTTP + WebSocket port (`10000` on Render) |
-| `VSK_PULSE_DB` | `vsk_pulse.db` | SQLite WAL file path |
+| `VSK_PULSE_DB` | `vsk_pulse.db` | Local SQLite WAL file path when Postgres is unset |
+| `VSK_DATABASE_URL` | *(empty)* | Pooled PostgreSQL connection string. Required on Render. |
+| `VSK_DATABASE_URL_UNPOOLED` | *(empty)* | Direct PostgreSQL connection string for schema setup. |
 | `VSK_MOD_KEY` | `vsk2026` | Moderator authentication secret |
 | `VSK_AI_PROVIDER` | `local` | `local` (zero-cost deterministic) or `openai` (batched) |
 | `OPENAI_API_KEY` | *(empty)* | Server-side OpenAI key (only read when `VSK_AI_PROVIDER=openai`) |
@@ -43,7 +45,10 @@ python server.py
 Use `vsk_pulse/render.yaml`:
 - **Important**: Do **not** rely on Render Free Tier for a 200–300 official auditorium session (free instances spin down after 15 minutes of inactivity and have tight memory/CPU limits). Use at minimum **Render Starter (512 MB RAM, 0.5 CPU)** or **Standard (2 GB RAM, 1 CPU)** with `VSK_SIM_ENABLED=0`.
 - Set `VSK_MOD_KEY` to a strong workshop secret in Render Environment Variables.
-- Health check endpoint: `GET /healthz`.
+- On a fresh Postgres database, set `VSK_DATABASE_URL_UNPOOLED` in the process environment and run `python database.py` from this directory. Apply and test schema changes on an isolated branch first. Existing tables require explicit migrations for column changes.
+- Set `VSK_DATABASE_URL` in Render Environment Variables before deploying. Keep both connection strings out of Git.
+- Use `GET /healthz` for service health and `GET /healthz?db=1` for an explicit database check.
+- On the project owner's Windows laptop, the local deployment handoff lives at `%LOCALAPPDATA%\VSK PLAY\Deployment\DEPLOYMENT_HANDOFF.md`.
 
 ---
 

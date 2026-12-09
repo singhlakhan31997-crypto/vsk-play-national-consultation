@@ -13,6 +13,8 @@ services:
         value: 10000
       - key: VSK_MOD_KEY
         generateValue: true
+      - key: VSK_DATABASE_URL
+        sync: false
       - key: VSK_AI_PROVIDER
         value: local
       - key: VSK_SIM_ENABLED

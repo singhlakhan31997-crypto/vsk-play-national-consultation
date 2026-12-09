@@ -146,10 +146,12 @@ def main() -> None:
             assert j_kvs["participant"]["groupNumber"] == 1
 
             # Start all 6 discussions simultaneously!
-            desk.click("[data-rt-ctrl='start_discussion']")
-            part.wait_for_selector("#rt-c-input:not([disabled])", timeout=6000)
-            lead.wait_for_selector("#rt-c-input:not([disabled])", timeout=6000)
-            screen.wait_for_function("() => document.body.innerText.includes('LIVE WORKING GROUP DISCUSSION')", timeout=6000)
+            with desk.expect_response(lambda res: res.url.endswith("/control") and res.request.method == "POST") as started:
+                desk.click("[data-rt-ctrl='start_discussion']")
+            assert started.value.ok, started.value.text()
+            part.wait_for_selector("#rt-c-input:not([disabled])", timeout=15000)
+            lead.wait_for_selector("#rt-c-input:not([disabled])", timeout=15000)
+            screen.wait_for_function("() => document.body.innerText.includes('LIVE WORKING GROUP DISCUSSION')", timeout=15000)
             screen.screenshot(path=str(EVIDENCE / "rt_03_screen_discussion.png"))
 
             # Participant submits 2 independent pointers (no overwrite!)
@@ -175,7 +177,10 @@ def main() -> None:
 
             # AI Consolidation across all 6 groups
             desk.click("[data-rt-ai-run='all']")
-            desk.wait_for_function("() => document.body.innerText.includes('AI: done')", timeout=15000)
+            desk.wait_for_function(
+                "() => (document.body.innerText.match(/AI: done/g) || []).length === 6",
+                timeout=60000,
+            )
             desk.click("[data-rt-stage='consolidation']")
             desk.screenshot(path=str(EVIDENCE / "rt_06_desk_consolidation.png"))
 
@@ -194,10 +199,12 @@ def main() -> None:
             assert st_403 == 403
 
             # Launch Presentation on Auditorium Screen + Pulse Poll Bridge
-            desk.click("[data-rt-stage='presentation']")
+            desk.get_by_role("button", name="5. Presentation", exact=True).click()
             desk.wait_for_selector("[data-rt-launch-pres='1']", timeout=5000)
-            desk.click("[data-rt-launch-pres='1']")
-            screen.wait_for_function("() => document.body.innerText.includes('Slide 1 of')", timeout=6000)
+            with desk.expect_response(lambda res: res.url.endswith("/control") and res.request.method == "POST") as presented:
+                desk.click("[data-rt-launch-pres='1']")
+            assert presented.value.ok, presented.value.text()
+            screen.wait_for_function("() => document.body.innerText.includes('Slide 1 of')", timeout=15000)
             screen.screenshot(path=str(EVIDENCE / "rt_07_screen_presentation.png"))
 
             # Launch Larger-Group Question in VSK Pulse

@@ -34,6 +34,27 @@ export async function initRoundtableApp(appEl, route, codeParam) {
   };
 
   let voiceCtrl = null;
+  let deskPointer = null;
+  let pendingDeskRender = false;
+
+  if (route === 'desk') {
+    appEl.addEventListener('pointerdown', (event) => {
+      if (event.target.closest('button')) deskPointer = event.pointerId;
+    });
+    const releaseDeskPointer = (event) => {
+      if (event.pointerId !== deskPointer) return;
+      setTimeout(() => {
+        if (deskPointer !== event.pointerId) return;
+        deskPointer = null;
+        if (pendingDeskRender) {
+          pendingDeskRender = false;
+          render();
+        }
+      }, 0);
+    };
+    window.addEventListener('pointerup', releaseDeskPointer);
+    window.addEventListener('pointercancel', releaseDeskPointer);
+  }
 
   function getTimeLeft() {
     const st = state.snap?.state;
@@ -410,6 +431,11 @@ export async function initRoundtableApp(appEl, route, codeParam) {
     };
     state.client.onState = (snap) => {
       state.snap = snap;
+      if (deskPointer !== null) {
+        // A live snapshot can arrive between pointerdown and click on a desk action.
+        pendingDeskRender = true;
+        return;
+      }
       const activeId = document.activeElement?.id;
       if (!['rt-c-input', 'rt-edit-inline-inp', 'rt-sl-title', 'rt-sl-sub', 'rt-sl-bullets'].includes(activeId)) {
         render();
