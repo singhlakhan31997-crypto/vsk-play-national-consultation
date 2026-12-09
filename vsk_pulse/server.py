@@ -1444,6 +1444,33 @@ def create_app() -> web.Application:
     })
 
     app.router.add_static("/static", STATIC_DIR)
+
+    # Mount VSK Arcade on /arcade so a single Render service hosts Roundtable, Pulse & Arcade
+    arcade_root = BASE.parent
+    if (arcade_root / "server.py").exists() and (arcade_root / "public").exists():
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("vsk_arcade_server", str(arcade_root / "server.py"))
+        if spec and spec.loader:
+            arcade_srv = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(arcade_srv)
+            app.router.add_get("/arcade", arcade_srv.index)
+            app.router.add_get("/arcade/", arcade_srv.index)
+            app.router.add_get("/data/content.json", arcade_srv.content_handler)
+            app.router.add_get("/api/info", arcade_srv.api_info)
+            app.router.add_post("/api/create", arcade_srv.api_create)
+            app.router.add_get("/api/host/library", arcade_srv.api_host_library)
+            app.router.add_get("/api/host/rooms", arcade_srv.api_host_rooms)
+            app.router.add_post("/api/host/library", arcade_srv.api_host_library)
+            app.router.add_post("/api/host/library/reset", arcade_srv.api_host_library_reset)
+            app.router.add_delete("/api/host/library/{gid}", arcade_srv.api_host_library_delete)
+            app.router.add_post("/api/host/plans", arcade_srv.api_host_plans)
+            app.router.add_delete("/api/host/plans/{pid}", arcade_srv.api_host_plans_delete)
+            app.router.add_route("*", "/api/{code}/{op}", arcade_srv.api_room)
+            app.router.add_static("/assets", arcade_root / "public" / "assets")
+            app.router.add_static("/fonts", arcade_root / "public" / "fonts")
+            app.router.add_static("/css", arcade_root / "public" / "css")
+            app.router.add_static("/js", arcade_root / "public" / "js")
+
     return app
 
 
