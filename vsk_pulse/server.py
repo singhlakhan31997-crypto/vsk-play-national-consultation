@@ -96,7 +96,7 @@ async def seed_default_event() -> None:
                 "status TEXT NOT NULL DEFAULT 'active', created_at REAL NOT NULL)"
             )
     await DB.execute(
-        "INSERT INTO public.events (id, title, subtitle, location, status, created_at) VALUES (?,?,?,?,?,?) "
+        "INSERT INTO events (id, title, subtitle, location, status, created_at) VALUES (?,?,?,?,?,?) "
         "ON CONFLICT (id) DO NOTHING",
         ("evt-guwahati-2026", "VSK PLAY", "National Consultation 2026", "Guwahati, Assam", "active", time.time()),
     )
@@ -165,7 +165,7 @@ async def security_middleware(req: web.Request, handler: Any) -> web.Response:
     if req.path.startswith("/api/"):
         ip = req.remote or "local"
         if not req.headers.get("X-Sim-Client"):
-            check_rate_limit(f"ip:{ip}", limit=1500, window_s=60.0)
+            check_rate_limit(f"ip:{ip}", limit=15000, window_s=60.0)
     writes_room_data = (
         req.method in {"POST", "PUT", "PATCH", "DELETE"}
         and req.path.startswith("/api/")
