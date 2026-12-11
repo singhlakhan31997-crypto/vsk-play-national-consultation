@@ -243,6 +243,30 @@ def register_pledge_routes(app: web.Application, helpers: dict[str, Any]) -> Non
         snap = await build_pledge_snapshot(code, include_all=True)
         return web.json_response(snap)
 
+    async def api_delete_session(req: web.Request) -> web.Response:
+        require_moderator(req)
+        code = req.match_info["code"].upper()
+        sess = await db_one("SELECT 1 FROM pledge_sessions WHERE code=?", code)
+        if not sess:
+            fail("Pledge session not found.", 404)
+        async with DB.write():
+            await DB.execute("DELETE FROM pledges WHERE session_code=?", (code,))
+            await DB.execute("DELETE FROM pledge_sessions WHERE code=?", (code,))
+        return web.json_response({"ok": True})
+
+    async def api_rename_session(req: web.Request) -> web.Response:
+        require_moderator(req)
+        code = req.match_info["code"].upper()
+        sess = await db_one("SELECT 1 FROM pledge_sessions WHERE code=?", code)
+        if not sess:
+            fail("Pledge session not found.", 404)
+        body = await req.json()
+        title = str(body.get("title") or "").strip()[:160]
+        require(len(title) >= 2, "Session title is required.")
+        async with DB.write():
+            await DB.execute("UPDATE pledge_sessions SET title=? WHERE code=?", (title, code))
+        return web.json_response({"ok": True, "title": title})
+
     async def api_state(req: web.Request) -> web.Response:
         code = req.match_info["code"].upper()
         include_all = is_moderator(req)
@@ -442,6 +466,8 @@ def register_pledge_routes(app: web.Application, helpers: dict[str, Any]) -> Non
     app.router.add_get("/api/pledge/entities", api_entities)
     app.router.add_get("/api/pledge/sessions", api_list_sessions)
     app.router.add_post("/api/pledge/sessions", api_create_session)
+    app.router.add_delete("/api/pledge/sessions/{code}", api_delete_session)
+    app.router.add_post("/api/pledge/sessions/{code}/rename", api_rename_session)
     app.router.add_get("/api/pledge/sessions/{code}/state", api_state)
     app.router.add_post("/api/pledge/sessions/{code}/submit", api_submit)
     app.router.add_post("/api/pledge/sessions/{code}/moderate/{pledge_id}", api_moderate)

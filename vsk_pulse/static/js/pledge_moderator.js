@@ -75,9 +75,11 @@ export function renderPledgeModerator(ctx) {
                       <strong style="font-size:15px">${esc(s.title)}</strong>
                       <div style="font-size:12px;color:var(--pl-ink-soft)">Code: <b class="num">${esc(s.code)}</b> · ${s.totalPledges} pledges · ${s.entityCount} entities</div>
                     </div>
-                    <div style="display:flex;gap:8px">
+                    <div style="display:flex;gap:8px;flex-wrap:wrap">
                       <a class="pl-btn pl-btn-sm pl-btn-teal" href="/pledge/moderator/${esc(s.code)}">Manage</a>
                       <a class="pl-btn pl-btn-sm pl-btn-ghost" target="_blank" href="/pledge/display/${esc(s.code)}">Auditorium ↗</a>
+                      <button type="button" class="pl-btn pl-btn-sm pl-btn-ghost" data-pl-sess-rename="${esc(s.code)}" data-title="${esc(s.title)}">✎ Rename</button>
+                      <button type="button" class="pl-btn pl-btn-sm" style="background:#B91C1C;border-color:#991B1B" data-pl-sess-del="${esc(s.code)}">Delete</button>
                     </div>
                   </div>
                 `).join('')}
@@ -234,6 +236,44 @@ export function bindPledgeModerator(root, ctx) {
 
   const createForm = root.querySelector('#pl-create-form');
   if (createForm) {
+    root.querySelectorAll('[data-pl-sess-rename]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const scode = btn.dataset.plSessRename;
+        const nextTitle = prompt('Rename Pledge Session:', btn.dataset.title || '')?.trim();
+        if (!nextTitle) return;
+        const res = await fetch(`/api/pledge/sessions/${encodeURIComponent(scode)}/rename`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Moderator-Key': modKey },
+          body: JSON.stringify({ title: nextTitle }),
+        });
+        if (res.ok) {
+          const s = ctx.sessions.find((x) => x.code === scode);
+          if (s) s.title = nextTitle;
+          toast('Session renamed');
+          rerender();
+        } else {
+          toast('Could not rename session');
+        }
+      });
+    });
+
+    root.querySelectorAll('[data-pl-sess-del]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const scode = btn.dataset.plSessDel;
+        if (!confirm(`Delete Pledge session ${scode} permanently?`)) return;
+        const res = await fetch(`/api/pledge/sessions/${encodeURIComponent(scode)}`, {
+          method: 'DELETE',
+          headers: { 'X-Moderator-Key': modKey },
+        });
+        if (res.ok) {
+          ctx.sessions = ctx.sessions.filter((x) => x.code !== scode);
+          toast(`Deleted session ${scode}`);
+          rerender();
+        } else {
+          toast('Could not delete session');
+        }
+      });
+    });
     createForm.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       try {

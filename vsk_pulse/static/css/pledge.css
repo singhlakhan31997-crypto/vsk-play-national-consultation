@@ -296,6 +296,17 @@ html, body {
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: 1fr;
 }
+.pl-mosaic-stage.arr-solo_1 {
+  grid-template-columns: minmax(320px, 760px);
+  grid-template-rows: auto;
+  justify-content: center;
+  align-content: center;
+}
+.pl-mosaic-stage.arr-pair_2 {
+  grid-template-columns: repeat(2, minmax(280px, 1fr));
+  grid-template-rows: auto;
+  align-content: center;
+}
 
 .pl-tile {
   position: relative;
@@ -376,11 +387,15 @@ html, body {
   margin: 0;
   font-family: var(--font-body);
   font-weight: 500;
+  color: var(--pl-ink);
   line-height: 1.42;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: break-word;
-  animation: plTextFade 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pl-tile.tone-teal .pl-tile-text,
+.pl-tile.tone-navy .pl-tile-text {
+  color: #FFFFFF;
 }
 @keyframes plTextFade {
   from { opacity: 0; transform: translateY(8px); }

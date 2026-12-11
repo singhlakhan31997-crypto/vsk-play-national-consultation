@@ -5,7 +5,7 @@
 
 const TONES = ['ivory', 'blue', 'sage', 'mustard', 'terracotta', 'teal', 'navy'];
 const ARRANGEMENTS = ['hero_4', 'duo_2', 'balanced_6', 'long_3'];
-const SLOT_COUNTS = { hero_4: 5, duo_2: 4, balanced_6: 6, long_3: 3 };
+const SLOT_COUNTS = { solo_1: 1, pair_2: 2, hero_4: 5, duo_2: 4, balanced_6: 6, long_3: 3 };
 
 function esc(s) {
   return String(s ?? '')
@@ -163,6 +163,8 @@ export function createMosaicController(root, ctx) {
     const avgLen = sample.reduce((a, b) => a + b, 0) / Math.max(1, sample.length);
     const maxLen = Math.max(0, ...sample);
 
+    if (collections.length === 1) return 'solo_1';
+    if (collections.length === 2) return 'pair_2';
     if (collections.length <= 3 || maxLen > 700 || avgLen > 480) return 'long_3';
     if (avgLen < 140 && collections.length >= 6) return 'balanced_6';
     if (avgLen > 280) return 'duo_2';
@@ -231,8 +233,10 @@ export function createMosaicController(root, ctx) {
 
       const rect = bodyEl.getBoundingClientRect();
       const availW = Math.max(120, rect.width - 4);
-      const availH = Math.max(60, rect.height - 4);
-      const isLarge = (engine.arrangement === 'hero_4' && idx === 0) ||
+      const availH = Math.max(140, rect.height > 40 ? rect.height - 4 : window.innerHeight * 0.45);
+      const isLarge = engine.arrangement === 'solo_1' ||
+        engine.arrangement === 'pair_2' ||
+        (engine.arrangement === 'hero_4' && idx === 0) ||
         (engine.arrangement === 'duo_2' && idx < 2) ||
         engine.arrangement === 'long_3';
 
@@ -438,7 +442,7 @@ export function createMosaicController(root, ctx) {
         });
       }
       renderMosaic(snap, ctx.connected);
-      scheduleNextTick(snap);
+      if (!engine.timer) scheduleNextTick(snap);
     },
     onNewPledge(pledge) {
       if (pledge.moderationStatus !== 'approved') return;
