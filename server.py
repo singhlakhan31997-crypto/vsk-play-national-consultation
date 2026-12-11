@@ -77,7 +77,6 @@ class _PostgresCompatDB:
         conn = self._psycopg.connect(self._url, autocommit=True, row_factory=self._dict_row)
         with conn.cursor() as cur:
             cur.execute("CREATE SCHEMA IF NOT EXISTS arcade")
-            cur.execute("SET search_path TO arcade")
         return conn
 
     def _ensure(self):
@@ -115,15 +114,19 @@ class _PostgresCompatDB:
         pg_sql = self._translate(sql)
         if pg_sql is None:
             return _PostgresResult([_HybridRow({"user_version": 4})])
+        if pg_sql.strip().rstrip(";").upper() in ("BEGIN", "COMMIT", "ROLLBACK"):
+            return _PostgresResult([])
         with self._lock:
             for attempt in range(2):
                 try:
                     self._ensure()
-                    with self._conn.cursor() as cur:
-                        cur.execute(pg_sql, params if params else None)
-                        if cur.description is not None:
-                            return _PostgresResult([_HybridRow(r) for r in cur.fetchall()])
-                        return _PostgresResult([])
+                    with self._conn.transaction():
+                        with self._conn.cursor() as cur:
+                            cur.execute("SET LOCAL search_path TO arcade")
+                            cur.execute(pg_sql, params if params else None)
+                            if cur.description is not None:
+                                return _PostgresResult([_HybridRow(r) for r in cur.fetchall()])
+                            return _PostgresResult([])
                 except self._psycopg.OperationalError:
                     if attempt == 1:
                         raise
