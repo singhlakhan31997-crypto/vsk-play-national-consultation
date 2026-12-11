@@ -30,7 +30,7 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
 from ai_engine import synthesize_responses
-from database import Database
+from database import Database, migrate_postgres
 from rt_routes import register_rt_routes
 from rt2_routes import register_rt2_routes
 from pledge_routes import register_pledge_routes
@@ -1624,6 +1624,8 @@ async def spa_index(req: web.Request) -> web.Response:
 async def on_startup(app: web.Application) -> None:
     if os.getenv("RENDER") == "true" and not DB.postgres_url:
         raise RuntimeError("VSK_DATABASE_URL is required on Render.")
+    if DB.postgres_url:
+        await migrate_postgres(DB.postgres_url)
     await DB.open()
     async with DB.write():
         await seed_default_event()
