@@ -148,12 +148,19 @@ class _PostgresCompatDB:
 _PG_URL = (os.getenv("VSK_DATABASE_URL") or "").strip()
 if _PG_URL:
     DB = _PostgresCompatDB(_PG_URL)
-    # Restore public.events if an earlier run replaced it with Arcade's events table
-    pub_has_room = DB.execute(
-        "SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='events' AND column_name='room'"
+    # Ensure public.events has vsk_pulse's schema (in case an earlier run replaced it)
+    pub_has_title = DB.execute(
+        "SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='events' AND column_name='title'"
     ).fetchone()
-    if pub_has_room:
+    if not pub_has_title:
         DB.execute("DROP TABLE IF EXISTS public.events CASCADE")
+        DB.execute(
+            "CREATE TABLE IF NOT EXISTS public.events ("
+            "id TEXT PRIMARY KEY, title TEXT NOT NULL, "
+            "subtitle TEXT NOT NULL DEFAULT 'National Consultation 2026', "
+            "location TEXT NOT NULL DEFAULT 'Guwahati, Assam', "
+            "status TEXT NOT NULL DEFAULT 'active', created_at REAL NOT NULL)"
+        )
     DB.executescript((BASE / "schema.sql").read_text(encoding="utf-8"))
 else:
     DB_PATH = os.getenv("VSK_DB", str(BASE / "vsk_play.db"))
