@@ -1615,14 +1615,14 @@ async function runDisplay(code) {
               <span class="pill pill-live num" style="font-size:17px;padding:7px 16px"><b>${st.totalSuggestions}</b> Answers</span>
             </div>
           </div>
-          <div class="grid-6" style="flex:1;align-items:stretch">
+          <div class="grid-6" style="flex:1;align-items:stretch;min-height:0;overflow:hidden">
             ${state.groups.map((g) => `
-              <div class="card" style="padding:12px 14px;border-top:5px solid ${g.color};background:#FFFFFF;display:flex;flex-direction:column;align-items:center;justify-content:space-between">
-                <div style="width:100%;display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-                  <b style="color:var(--ink);font-size:15px;font-weight:800">GROUP 0${g.groupNumber}</b>
-                  <span class="pill pill-live num" style="font-size:13px;font-weight:800;padding:4px 10px">${g.suggestionsCount} answers</span>
+              <div class="card" style="padding:8px 12px;border-top:5px solid ${g.color};background:#FFFFFF;display:flex;flex-direction:column;align-items:center;justify-content:space-between;min-height:0;overflow:hidden">
+                <div style="width:100%;display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;flex-shrink:0">
+                  <b style="color:var(--ink);font-size:14px;font-weight:800">GROUP 0${g.groupNumber}</b>
+                  <span class="pill pill-live num" style="font-size:12px;font-weight:800;padding:3px 9px">${g.suggestionsCount} answers</span>
                 </div>
-                <div style="width:100%;flex:1;display:flex;align-items:center;justify-content:center;min-height:0">
+                <div style="width:100%;flex:1;display:flex;align-items:center;justify-content:center;min-height:0;overflow:hidden">
                   ${renderRoundtableRing(g, { stateCounts: g.stateCounts || {} })}
                 </div>
               </div>
