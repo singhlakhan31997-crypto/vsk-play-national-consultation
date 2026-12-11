@@ -510,8 +510,14 @@ def register_rt2_routes(app: web.Application, helpers: dict[str, Any]) -> None:
                 "presentation": pres,
             })
 
-        parts_all = await DB.rows("SELECT id, group_num, entity_name, submitted_all FROM rt2_participants WHERE session_code = ?", code)
+        parts_all = await DB.rows(
+            "SELECT id, group_num, entity_name, organisation, display_name, submitted_all, joined_at FROM rt2_participants WHERE session_code = ? ORDER BY joined_at DESC",
+            code,
+        )
         suggs_all = await DB.rows("SELECT id, group_num, participant_id, status, is_pinned, is_submitted FROM rt2_suggestions WHERE session_code = ?", code)
+        ans_counts: dict[str, int] = defaultdict(int)
+        for s in suggs_all:
+            ans_counts[s["participant_id"]] += 1
         group_stats = []
         total_responded = len({s["participant_id"] for s in suggs_all})
         for g in groups:
@@ -552,6 +558,17 @@ def register_rt2_routes(app: web.Application, helpers: dict[str, Any]) -> None:
                 item["coordinatorToken"] = g["coordinator_token"]
                 item["coordinatorOnline"] = (now - float(g.get("coord_last_seen") or 0)) < 35
                 item["questions"] = g["questions"]
+                item["participants"] = [
+                    {
+                        "id": p["id"],
+                        "entityName": p["entity_name"],
+                        "organisation": p.get("organisation") or "",
+                        "displayName": p.get("display_name") or "",
+                        "submittedAll": bool(p["submitted_all"]),
+                        "answeredCount": ans_counts.get(p["id"], 0),
+                    }
+                    for p in gp
+                ]
             group_stats.append(item)
 
         if role == "display":

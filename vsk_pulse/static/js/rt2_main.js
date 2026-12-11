@@ -419,10 +419,20 @@ async function runModerator(initialCode) {
         </div>
 
         <section class="card" style="margin-bottom:16px">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
-            <div>
-              <h2 style="font-size:20px">${esc(s.title)} — Command Centre</h2>
-              <small style="color:var(--ink-soft)">Presenter Access Code: <b class="num" style="color:var(--blue);font-size:14px">${esc(s.presenterCode)}</b></small>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;margin-bottom:12px">
+            <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+              <div style="background:#FFF;padding:6px;border-radius:12px;border:2px solid var(--ink);text-align:center;flex-shrink:0">
+                <img src="/api/rt2/sessions/${s.code}/qr.svg" alt="Join QR" style="width:88px;height:88px;display:block">
+                <div class="num" style="font-size:11px;font-weight:800;letter-spacing:.08em;margin-top:2px">${s.code}</div>
+              </div>
+              <div>
+                <h2 style="font-size:20px;margin-bottom:2px">${esc(s.title)} — Command Centre</h2>
+                <div style="font-size:12px;color:var(--ink-soft);margin-bottom:4px">
+                  Join URL: <b style="color:var(--indigo)">${esc(location.origin)}/rt2/play/${s.code}</b>
+                  <button type="button" class="btn btn-ghost btn-sm" id="mc-copy-join" style="padding:2px 8px;font-size:11px;margin-left:4px">Copy Link</button>
+                </div>
+                <small style="color:var(--ink-soft)">Presenter Access Code: <b class="num" style="color:var(--blue);font-size:14px">${esc(s.presenterCode)}</b></small>
+              </div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button class="btn btn-sm ${s.showQr ? 'btn-green' : 'btn-ghost'}" id="mc-qr">${ico('qr', 14)} ${s.showQr ? 'QR Visible' : 'QR Hidden'}</button>
@@ -529,6 +539,50 @@ async function runModerator(initialCode) {
               <div class="kpi-card"><small>Yet to Respond</small><b class="num">${grp.yetToRespond}</b></div>
             </div>
 
+            <div class="grid-2" style="margin-bottom:14px">
+              <div class="card-flat" style="background:#FFF;border:1px solid var(--line-soft)">
+                <h4 style="font-size:14px;margin-bottom:8px">State / Organisation Participation (Group 0${grp.groupNumber})</h4>
+                <div style="display:grid;gap:6px">
+                  ${(() => {
+                    const sc = grp.stateCounts || {};
+                    const raw = (grp.entities && grp.entities.length) ? grp.entities : [grp.leadEntity, ...(grp.statesUts || []), grp.supportingBody].filter(Boolean);
+                    const ents = [...new Set(raw)];
+                    return ents.map((ent) => {
+                      const cnt = Number(sc[ent] || 0);
+                      const isLead = ent.toLowerCase() === (grp.leadEntity || '').toLowerCase();
+                      return `
+                        <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 8px;border-radius:8px;background:${cnt > 0 ? '#f0fdf4' : '#f8fafc'};font-size:13px">
+                          <span style="font-weight:${cnt > 0 ? '700' : '500'};color:${cnt > 0 ? 'var(--ink)' : 'var(--ink-mut)'}">
+                            ${isLead ? '★ ' : ''}${esc(ent)}
+                            ${isLead ? `<span class="pill pill-warn" style="font-size:10px;padding:1px 5px;margin-left:4px">Lead</span>` : ''}
+                          </span>
+                          <b class="num" style="color:${cnt > 0 ? '#15803d' : 'var(--ink-mut)'}">${cnt}</b>
+                        </div>
+                      `;
+                    }).join('');
+                  })()}
+                </div>
+              </div>
+              <div class="card-flat" style="background:#FFF;border:1px solid var(--line-soft)">
+                <h4 style="font-size:14px;margin-bottom:8px">Joined Participants (${(grp.participants || []).length})</h4>
+                <div style="max-height:230px;overflow-y:auto;display:grid;gap:6px">
+                  ${(grp.participants || []).length ? grp.participants.map((p) => `
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:#f8fafc;font-size:13px">
+                      <div>
+                        <b>${esc(p.entityName)}</b>
+                        ${p.displayName ? ` · <span>${esc(p.displayName)}</span>` : ''}
+                        ${p.organisation ? ` <small style="color:var(--ink-soft)">(${esc(p.organisation)})</small>` : ''}
+                        <div style="font-size:11px;color:var(--ink-mut)" class="num">${esc(p.id)}</div>
+                      </div>
+                      <span class="pill ${p.submittedAll ? 'pill-live' : (p.answeredCount > 0 ? 'pill-blue' : '')}" style="font-size:11px;white-space:nowrap">
+                        ${p.submittedAll ? 'Submitted' : (p.answeredCount > 0 ? `${p.answeredCount} answered` : 'Joined')}
+                      </span>
+                    </div>
+                  `).join('') : `<p style="color:var(--ink-mut);font-size:13px;margin:0">No participants have joined Group 0${grp.groupNumber} yet.</p>`}
+                </div>
+              </div>
+            </div>
+
             <div class="card-flat" style="background:var(--subtle)">
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
                 <div>
@@ -564,6 +618,13 @@ async function runModerator(initialCode) {
       refresh();
     };
     document.getElementById('mc-qr').onclick = () => ctrl({ showQr: !s.showQr });
+    const copyJoinBtn = document.getElementById('mc-copy-join');
+    if (copyJoinBtn) {
+      copyJoinBtn.onclick = () => {
+        navigator.clipboard?.writeText(`${location.origin}/rt2/play/${s.code}`);
+        toast('Participant join link copied!');
+      };
+    }
     document.getElementById('mc-join').onclick = () => ctrl({ joiningOpen: !s.joiningOpen });
     document.getElementById('mc-sub').onclick = () => ctrl({ submissionsOpen: !s.submissionsOpen });
     document.getElementById('mc-lead-pres').onclick = () => ctrl({ leadCanPresent: !s.leadCanPresent });
