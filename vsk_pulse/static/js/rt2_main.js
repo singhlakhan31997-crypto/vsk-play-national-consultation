@@ -1520,41 +1520,42 @@ async function runDisplay(code) {
 
       if (spotGrp) {
         const sc = spotGrp.stateCounts || {};
-        const ents = spotGrp.entities || [];
+        const rawEnts = (spotGrp.entities && spotGrp.entities.length)
+          ? spotGrp.entities
+          : [spotGrp.leadEntity, ...(spotGrp.statesUts || []), spotGrp.supportingBody].filter(Boolean);
+        const ents = [...new Set(rawEnts)];
         bodyHtml = `
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;flex-shrink:0">
             <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-              <span class="pill" style="background:${spotGrp.color};color:#19263d;font-size:16px;padding:6px 14px;font-weight:800">GROUP 0${spotGrp.groupNumber} SPOTLIGHT</span>
-              <h1 style="font-size:clamp(28px,3.2vw,42px);color:var(--ink);margin:0">${esc(spotGrp.name)}</h1>
+              <span class="pill" style="background:${spotGrp.color};color:#19263d;font-size:15px;padding:5px 14px;font-weight:800">GROUP 0${spotGrp.groupNumber} SPOTLIGHT</span>
+              <h1 style="font-size:clamp(24px,2.8vw,38px);color:var(--ink);margin:0">${esc(spotGrp.name)}</h1>
             </div>
-            <div style="display:flex;gap:10px;align-items:center">
-              ${s.spotlightAuto ? `<span class="pill pill-warn num" style="font-size:16px;padding:7px 14px">Next in ${secsLeft}s</span>` : ''}
-              <span class="pill pill-blue num" style="font-size:17px;padding:7px 16px"><b>${spotGrp.participantCount}</b> Joined</span>
-              <span class="pill pill-live num" style="font-size:17px;padding:7px 16px"><b>${spotGrp.suggestionsCount}</b> Answers</span>
+            <div style="display:flex;gap:8px;align-items:center">
+              ${s.spotlightAuto ? `<span class="pill pill-warn num" style="font-size:15px;padding:6px 12px">Next in ${secsLeft}s</span>` : ''}
+              <span class="pill pill-blue num" style="font-size:15px;padding:6px 14px"><b>${spotGrp.participantCount}</b> Joined</span>
+              <span class="pill pill-live num" style="font-size:15px;padding:6px 14px"><b>${spotGrp.suggestionsCount}</b> Answers</span>
             </div>
           </div>
-          <div style="display:grid;grid-template-columns:1.15fr 0.85fr;gap:24px;align-items:stretch;flex:1;min-height:0">
-            <div class="card" style="padding:18px;border-top:6px solid ${spotGrp.color};background:#FFFFFF;display:flex;align-items:center;justify-content:center">
-              <div style="width:100%;max-width:680px">
-                ${renderRoundtableRing(spotGrp, { stateCounts: sc, largeFonts: true })}
-              </div>
+          <div style="display:grid;grid-template-columns:1.45fr 0.75fr;gap:18px;align-items:stretch;flex:1;min-height:0;overflow:hidden">
+            <div class="card rt-spotlight-table" style="padding:10px 14px;border-top:6px solid ${spotGrp.color};background:#FFFFFF">
+              ${renderRoundtableRing(spotGrp, { stateCounts: sc, largeFonts: true })}
             </div>
-            <div class="card" style="padding:22px 26px;border-top:6px solid ${spotGrp.color};background:#FFFFFF;display:flex;flex-direction:column;justify-content:center">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-bottom:10px;border-bottom:2px solid var(--line-soft)">
-                <b style="font-size:clamp(18px,1.8vw,24px);color:var(--ink)">States &amp; Organisations</b>
-                <span style="font-size:15px;font-weight:700;color:var(--ink-soft)">Supporting: ${esc(spotGrp.supportingBody)}</span>
+            <div class="card" style="padding:14px 18px;border-top:6px solid ${spotGrp.color};background:#FFFFFF;display:flex;flex-direction:column;justify-content:space-between;min-height:0;overflow:hidden">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:8px;border-bottom:2px solid var(--line-soft);flex-shrink:0">
+                <b style="font-size:clamp(15px,1.4vw,20px);color:var(--ink)">States &amp; Organisations</b>
+                <span style="font-size:12px;font-weight:700;color:var(--ink-soft)">Supporting: ${esc(spotGrp.supportingBody)}</span>
               </div>
-              <div style="display:grid;gap:10px">
+              <div style="display:grid;gap:clamp(5px,0.75vh,9px);flex:1;align-content:center;min-height:0">
                 ${ents.map((ent) => {
                   const cnt = Number(sc[ent] || 0);
                   const isLead = ent.toLowerCase() === (spotGrp.leadEntity || '').toLowerCase();
                   return `
-                    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-radius:12px;background:${isLead ? '#fff8e6' : (cnt > 0 ? '#f0fdf4' : '#f8fafc')};border:2px solid ${isLead ? spotGrp.color : (cnt > 0 ? '#bbf7d0' : '#e2e8f0')}">
-                      <span style="font-size:clamp(18px,1.8vw,25px);font-weight:800;color:var(--ink)">
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:clamp(6px,0.9vh,11px) 12px;border-radius:10px;background:${isLead ? '#fff8e6' : (cnt > 0 ? '#f0fdf4' : '#f8fafc')};border:1.5px solid ${isLead ? spotGrp.color : (cnt > 0 ? '#bbf7d0' : '#e2e8f0')}">
+                      <span style="font-size:clamp(14px,1.25vw,19px);font-weight:800;color:var(--ink);line-height:1.2">
                         ${isLead ? '★ ' : ''}${esc(ent)}
-                        ${isLead ? `<span class="pill pill-warn" style="font-size:12px;margin-left:8px;vertical-align:middle">Lead</span>` : ''}
+                        ${isLead ? `<span class="pill pill-warn" style="font-size:10px;padding:1px 6px;margin-left:6px;vertical-align:middle">Lead</span>` : ''}
                       </span>
-                      <b class="num" style="font-size:clamp(24px,2.4vw,34px);color:${cnt > 0 ? '#15803d' : '#64748b'};min-width:44px;text-align:right">${cnt}</b>
+                      <b class="num" style="font-size:clamp(18px,1.65vw,26px);color:${cnt > 0 ? '#15803d' : '#64748b'};min-width:32px;text-align:right">${cnt}</b>
                     </div>
                   `;
                 }).join('')}
@@ -1612,7 +1613,7 @@ async function runDisplay(code) {
     }
 
     APP.innerHTML = `
-      <div class="screen-shell">
+      <div class="screen-shell" style="height:100dvh;overflow:hidden">
         <header class="screen-header">
           <div style="display:flex;align-items:center;gap:14px">
             <img src="/static/assets/national_consultation_2026.webp" alt="National Consultation 2026" style="height:56px;width:auto;object-fit:contain">
@@ -1623,9 +1624,9 @@ async function runDisplay(code) {
           </div>
           <span class="badge badge-live"><span class="dot-live"></span> LIVE · ${s.code}</span>
         </header>
-        <main class="screen-main">
+        <main class="screen-main" style="min-height:0;overflow:hidden">
           <img class="screen-watermark" src="/static/assets/env/grand_finale.webp" alt="">
-          <div style="position:relative;z-index:2;flex:1;display:flex;flex-direction:column;justify-content:center">${bodyHtml}</div>
+          <div style="position:relative;z-index:2;flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0;overflow:hidden">${bodyHtml}</div>
         </main>
       </div>
     `;
