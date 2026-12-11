@@ -276,6 +276,9 @@ export function createMosaicController(root, ctx) {
         : t.tone;
       return `
         <article class="pl-tile tone-${tone} ${isHi ? 'is-highlight' : ''}" data-entity-id="${esc(t.entityId)}">
+          <svg class="pl-tile-stroke-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <rect class="pl-tile-stroke-rect" x="1" y="1" width="98" height="98" rx="6" ry="6" pathLength="100"/>
+          </svg>
           <div class="pl-tile-deco" aria-hidden="true"></div>
           <header class="pl-tile-head">
             <div class="pl-tile-entity">${esc(t.entityName)}</div>
@@ -327,7 +330,6 @@ export function createMosaicController(root, ctx) {
         </main>
 
         <footer class="pl-mosaic-footer">
-          <div class="pl-progress-rail"><div class="pl-progress-fill" id="pl-read-progress"></div></div>
           <div>
             <span class="pl-live-dot ${connected ? '' : 'off'}"></span>
             <span>${snap?.paused ? 'Display Paused' : connected ? 'Live Mosaic Sync' : 'Reconnecting (Cached Mode)'}</span>
@@ -377,25 +379,29 @@ export function createMosaicController(root, ctx) {
 
     const wpm = Number(snap?.readingWpm || 150);
     const minDur = Number(snap?.minDurationS || 8);
-    let maxWords = 12;
-    engine.activeTiles.forEach((t) => {
-      const txt = t.pages[t.pageIdx] || '';
-      const words = txt.trim().split(/\s+/).filter(Boolean).length;
-      if (words > maxWords) maxWords = words;
+    const tiles = Array.from(root.querySelectorAll('.pl-tile'));
+    const cardDurs = engine.activeTiles.map((t) => {
+      const words = (t.pages[t.pageIdx] || '').trim().split(/\s+/).filter(Boolean).length;
+      return Math.max(3000, Math.round((words / (wpm / 60)) * 1000) + 1200);
     });
-    const readMs = Math.max(minDur, Math.ceil(maxWords / (wpm / 60)) + 2) * 1000;
+    const totalMs = Math.max(minDur * 1000, cardDurs.reduce((a, b) => a + b, 0));
 
-    const bar = root.querySelector('#pl-read-progress');
-    if (bar) {
-      bar.style.transition = 'none';
-      bar.style.width = '0%';
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          bar.style.transition = `width ${readMs}ms linear`;
-          bar.style.width = '100%';
-        });
-      });
-    }
+    // Sequential per-card border stroke animation
+    let offsetMs = 0;
+    tiles.forEach((tileEl, idx) => {
+      const rect = tileEl.querySelector('.pl-tile-stroke-rect');
+      const dur = cardDurs[idx] || 3500;
+      if (rect) {
+        rect.style.transition = 'none';
+        rect.style.strokeDashoffset = '100';
+        setTimeout(() => {
+          if (engine.destroyed || ctx.snap?.paused) return;
+          rect.style.transition = `stroke-dashoffset ${dur}ms linear`;
+          rect.style.strokeDashoffset = '0';
+        }, offsetMs + 40);
+      }
+      offsetMs += dur;
+    });
 
     engine.timer = setTimeout(() => {
       if (engine.destroyed || ctx.snap?.paused) return;
@@ -425,7 +431,7 @@ export function createMosaicController(root, ctx) {
       }
 
       advanceBatch(ctx.snap);
-    }, readMs);
+    }, totalMs);
   }
 
   async function advanceBatch(snap) {

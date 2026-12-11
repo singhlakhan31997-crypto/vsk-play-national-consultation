@@ -428,21 +428,25 @@ html, body {
   font-weight: 600;
   color: var(--pl-ink-soft);
 }
-.pl-progress-rail {
+.pl-tile-stroke-svg {
   position: absolute;
-  top: -2px;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: transparent;
-  overflow: hidden;
-  border-radius: 99px;
-}
-.pl-progress-fill {
+  inset: 0;
+  width: 100%;
   height: 100%;
-  width: 0%;
-  background: var(--pl-teal);
-  border-radius: 99px;
+  pointer-events: none;
+  z-index: 3;
+}
+.pl-tile-stroke-rect {
+  fill: none;
+  stroke: var(--pl-teal);
+  stroke-width: 4;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  stroke-linecap: round;
+}
+.pl-tile.tone-teal .pl-tile-stroke-rect,
+.pl-tile.tone-navy .pl-tile-stroke-rect {
+  stroke: var(--pl-mustard);
 }
 .pl-live-dot {
   display: inline-block;
