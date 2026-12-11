@@ -74,7 +74,11 @@ class _PostgresCompatDB:
         self._conn = self._connect()
 
     def _connect(self):
-        return self._psycopg.connect(self._url, autocommit=True, row_factory=self._dict_row)
+        conn = self._psycopg.connect(self._url, autocommit=True, row_factory=self._dict_row)
+        with conn.cursor() as cur:
+            cur.execute("CREATE SCHEMA IF NOT EXISTS arcade")
+            cur.execute("SET search_path TO arcade")
+        return conn
 
     def _ensure(self):
         if self._conn.closed:
@@ -144,17 +148,12 @@ class _PostgresCompatDB:
 _PG_URL = (os.getenv("VSK_DATABASE_URL") or "").strip()
 if _PG_URL:
     DB = _PostgresCompatDB(_PG_URL)
-    for tbl in ("players", "answers", "team_round_scores", "events", "rooms"):
-        col_check = "code" if tbl == "rooms" else "room"
-        exists_t = DB.execute(
-            "SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name=%s", (tbl,)
-        ).fetchone()
-        has_c = DB.execute(
-            "SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name=%s AND column_name=%s",
-            (tbl, col_check),
-        ).fetchone()
-        if exists_t and not has_c:
-            DB.execute(f"DROP TABLE IF EXISTS {tbl} CASCADE")
+    # Restore public.events if an earlier run replaced it with Arcade's events table
+    pub_has_room = DB.execute(
+        "SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='events' AND column_name='room'"
+    ).fetchone()
+    if pub_has_room:
+        DB.execute("DROP TABLE IF EXISTS public.events CASCADE")
     DB.executescript((BASE / "schema.sql").read_text(encoding="utf-8"))
 else:
     DB_PATH = os.getenv("VSK_DB", str(BASE / "vsk_play.db"))
