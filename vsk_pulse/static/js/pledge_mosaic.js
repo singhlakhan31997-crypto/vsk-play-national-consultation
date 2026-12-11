@@ -148,6 +148,8 @@ export function createMosaicController(root, ctx) {
     pledgeShownCounts: new Map(), // pledgeId -> count
     highlightEntities: new Set(),
     timer: null,
+    tickInt: null,
+    strokeTimers: [],
     resizeObs: null,
     destroyed: false,
   };
@@ -276,8 +278,8 @@ export function createMosaicController(root, ctx) {
         : t.tone;
       return `
         <article class="pl-tile tone-${tone} ${isHi ? 'is-highlight' : ''}" data-entity-id="${esc(t.entityId)}">
-          <svg class="pl-tile-stroke-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            <rect class="pl-tile-stroke-rect" x="1" y="1" width="98" height="98" rx="6" ry="6" pathLength="100"/>
+          <svg class="pl-tile-stroke-svg" aria-hidden="true">
+            <rect class="pl-tile-stroke-rect" pathLength="100"/>
           </svg>
           <div class="pl-tile-deco" aria-hidden="true"></div>
           <header class="pl-tile-head">
@@ -376,9 +378,34 @@ export function createMosaicController(root, ctx) {
     }
   }
 
+  function syncStrokeGeometry() {
+    root.querySelectorAll('.pl-tile').forEach((tileEl) => {
+      const svg = tileEl.querySelector('.pl-tile-stroke-svg');
+      const rect = tileEl.querySelector('.pl-tile-stroke-rect');
+      if (!svg || !rect) return;
+      const r = tileEl.getBoundingClientRect();
+      const w = Math.max(40, Math.round(r.width));
+      const h = Math.max(40, Math.round(r.height));
+      const br = parseFloat(getComputedStyle(tileEl).borderTopLeftRadius) || 20;
+      const pad = 1.5;
+      svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      rect.setAttribute('x', String(pad));
+      rect.setAttribute('y', String(pad));
+      rect.setAttribute('width', String(Math.max(10, w - pad * 2)));
+      rect.setAttribute('height', String(Math.max(10, h - pad * 2)));
+      rect.setAttribute('rx', String(Math.max(4, br - pad)));
+      rect.setAttribute('ry', String(Math.max(4, br - pad)));
+    });
+  }
+
   function scheduleNextTick(snap) {
     clearTimeout(engine.timer);
+    clearInterval(engine.tickInt);
+    engine.strokeTimers.forEach((id) => clearTimeout(id));
+    engine.strokeTimers = [];
     if (engine.destroyed || snap?.paused) return;
+
+    syncStrokeGeometry();
 
     const wpm = Number(snap?.readingWpm || 150);
     const minDur = Number(snap?.minDurationS || 8);
@@ -389,7 +416,7 @@ export function createMosaicController(root, ctx) {
     });
     const totalMs = Math.max(minDur * 1000, cardDurs.reduce((a, b) => a + b, 0));
 
-    // Sequential per-card border stroke animation
+    // Sequential per-card border stroke animation (strictly one card after another)
     let offsetMs = 0;
     tiles.forEach((tileEl, idx) => {
       const rect = tileEl.querySelector('.pl-tile-stroke-rect');
@@ -397,11 +424,13 @@ export function createMosaicController(root, ctx) {
       if (rect) {
         rect.style.transition = 'none';
         rect.style.strokeDashoffset = '100';
-        setTimeout(() => {
+        const tid = setTimeout(() => {
           if (engine.destroyed || ctx.snap?.paused) return;
+          rect.getBoundingClientRect();
           rect.style.transition = `stroke-dashoffset ${dur}ms linear`;
           rect.style.strokeDashoffset = '0';
-        }, offsetMs + 40);
+        }, offsetMs + 50);
+        engine.strokeTimers.push(tid);
       }
       offsetMs += dur;
     });
@@ -509,6 +538,8 @@ export function createMosaicController(root, ctx) {
       engine.destroyed = true;
       clearTimeout(engine.timer);
       clearInterval(engine.tickInt);
+      engine.strokeTimers.forEach((id) => clearTimeout(id));
+      engine.strokeTimers = [];
       if (engine.resizeObs) engine.resizeObs.disconnect();
     },
   };
