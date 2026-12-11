@@ -327,6 +327,7 @@ export function createMosaicController(root, ctx) {
         </main>
 
         <footer class="pl-mosaic-footer">
+          <div class="pl-progress-rail"><div class="pl-progress-fill" id="pl-read-progress"></div></div>
           <div>
             <span class="pl-live-dot ${connected ? '' : 'off'}"></span>
             <span>${snap?.paused ? 'Display Paused' : connected ? 'Live Mosaic Sync' : 'Reconnecting (Cached Mode)'}</span>
@@ -383,6 +384,18 @@ export function createMosaicController(root, ctx) {
       if (words > maxWords) maxWords = words;
     });
     const readMs = Math.max(minDur, Math.ceil(maxWords / (wpm / 60)) + 2) * 1000;
+
+    const bar = root.querySelector('#pl-read-progress');
+    if (bar) {
+      bar.style.transition = 'none';
+      bar.style.width = '0%';
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          bar.style.transition = `width ${readMs}ms linear`;
+          bar.style.width = '100%';
+        });
+      });
+    }
 
     engine.timer = setTimeout(() => {
       if (engine.destroyed || ctx.snap?.paused) return;
