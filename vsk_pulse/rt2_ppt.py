@@ -1,6 +1,7 @@
 """VSK PLAY — Roundtable 2.0 Presentation Upload, PDF/PPTX Conversion & Slide Image Cache."""
 from __future__ import annotations
 
+import io
 import logging
 import shutil
 import subprocess
@@ -12,8 +13,60 @@ from pathlib import Path
 import fitz  # PyMuPDF
 from PIL import Image, ImageDraw, ImageFont
 from pptx import Presentation
+from pptx.enum.dml import MSO_FILL
+from pptx.enum.shapes import MSO_SHAPE_TYPE
+from pptx.enum.text import PP_ALIGN
 
 LOGGER = logging.getLogger(__name__)
+
+_FONT_CANDIDATES_REG = [
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+    "C:/Windows/Fonts/arial.ttf",
+    "arial.ttf",
+]
+_FONT_CANDIDATES_BOLD = [
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    "C:/Windows/Fonts/arialbd.ttf",
+    "arialbd.ttf",
+]
+
+
+def _pick_font_path(bold: bool = False) -> str | None:
+    for p in (_FONT_CANDIDATES_BOLD if bold else _FONT_CANDIDATES_REG):
+        if Path(p).exists():
+            return p
+    return None
+
+
+def _get_font(size_px: int, bold: bool = False, cache: dict | None = None):
+    sz = max(10, min(220, int(size_px)))
+    key = (bold, sz)
+    if cache is not None and key in cache:
+        return cache[key]
+    fp = _pick_font_path(bold) or _pick_font_path(not bold)
+    try:
+        font = ImageFont.truetype(fp, sz) if fp else ImageFont.load_default()
+    except OSError:
+        font = ImageFont.load_default()
+    if cache is not None:
+        cache[key] = font
+    return font
+
+
+def _rgb_tuple(color_obj) -> tuple[int, int, int] | None:
+    try:
+        if color_obj and color_obj.type is not None and getattr(color_obj, "rgb", None):
+            rgb = color_obj.rgb
+            return (rgb[0], rgb[1], rgb[2])
+    except Exception:
+        pass
+    return None
+
+
+def _is_dark(rgb: tuple[int, int, int]) -> bool:
+    return (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) < 140
 
 
 def _render_pdf_to_pngs(pdf_path: Path, out_dir: Path, url_prefix: str, ver: int) -> list[str]:
@@ -43,58 +96,133 @@ def _render_pptx_fallback_pngs(
     lead_entity: str,
     ver: int,
 ) -> list[str]:
-    """Fallback renderer when LibreOffice is unavailable: extracts slide title & bullets into clean 16:9 PNGs."""
+    """Visual PPTX-to-PNG renderer using python-pptx + Pillow when LibreOffice is unavailable."""
     out_dir.mkdir(parents=True, exist_ok=True)
     for old in out_dir.glob("slide_*.png"):
         old.unlink(missing_ok=True)
 
     prs = Presentation(str(pptx_path))
+    sw_emu = float(prs.slide_width or 12192000)
+    sh_emu = float(prs.slide_height or 6858000)
+    W = 1600
+    H = max(600, min(1400, int(round(W * (sh_emu / sw_emu)))))
+    scale_x = W / sw_emu
+    scale_y = H / sh_emu
+    # 1 pt = 12700 EMU
+    pt_to_px = 12700.0 * scale_y
+    font_cache: dict = {}
     urls: list[str] = []
-    W, H = 1600, 900
-    try:
-        font_title = ImageFont.truetype("arialbd.ttf", 52)
-        font_body = ImageFont.truetype("arial.ttf", 30)
-        font_meta = ImageFont.truetype("arialbd.ttf", 22)
-    except OSError:
-        font_title = ImageFont.load_default()
-        font_body = ImageFont.load_default()
-        font_meta = ImageFont.load_default()
+
+    def _slide_bg_rgb(slide) -> tuple[int, int, int]:
+        for src in (slide, getattr(slide, "slide_layout", None), getattr(slide, "slide_master", None)):
+            if not src:
+                continue
+            try:
+                fill = src.background.fill
+                if fill.type == MSO_FILL.SOLID:
+                    rgb = _rgb_tuple(fill.fore_color)
+                    if rgb:
+                        return rgb
+            except Exception:
+                pass
+        return (255, 255, 255)
+
+    def _draw_shape(img: Image.Image, draw: ImageDraw.ImageDraw, shape, ox: float, oy: float, bg_rgb: tuple[int, int, int]) -> None:
+        if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
+            gx = ox + float(shape.left or 0)
+            gy = oy + float(shape.top or 0)
+            for child in shape.shapes:
+                _draw_shape(img, draw, child, gx, gy, bg_rgb)
+            return
+
+        x = int(round((ox + float(shape.left or 0)) * scale_x))
+        y = int(round((oy + float(shape.top or 0)) * scale_y))
+        w = max(1, int(round(float(shape.width or 0) * scale_x)))
+        h = max(1, int(round(float(shape.height or 0) * scale_y)))
+
+        if shape.shape_type == MSO_SHAPE_TYPE.PICTURE:
+            try:
+                pic = Image.open(io.BytesIO(shape.image.blob))
+                pic = pic.convert("RGBA") if pic.mode in ("RGBA", "LA", "P") else pic.convert("RGB")
+                pic = pic.resize((w, h), Image.Resampling.LANCZOS)
+                if pic.mode == "RGBA":
+                    img.paste(pic, (x, y), pic)
+                else:
+                    img.paste(pic, (x, y))
+            except Exception:
+                pass
+            return
+
+        shape_fill_rgb = None
+        try:
+            if hasattr(shape, "fill") and shape.fill.type == MSO_FILL.SOLID:
+                shape_fill_rgb = _rgb_tuple(shape.fill.fore_color)
+                if shape_fill_rgb:
+                    draw.rectangle([x, y, x + w, y + h], fill=shape_fill_rgb)
+        except Exception:
+            pass
+
+        if getattr(shape, "has_text_frame", False):
+            local_bg = shape_fill_rgb or bg_rgb
+            default_fg = (248, 250, 252) if _is_dark(local_bg) else (24, 34, 53)
+            cy = y + 4
+            for para in shape.text_frame.paragraphs:
+                txt = (para.text or "").strip()
+                if not txt:
+                    cy += 12
+                    continue
+                first_run = para.runs[0] if para.runs else None
+                font_pt = None
+                is_bold = False
+                fg = None
+                if first_run is not None:
+                    if first_run.font.size:
+                        font_pt = first_run.font.size.pt
+                    is_bold = bool(first_run.font.bold)
+                    fg = _rgb_tuple(first_run.font.color)
+                if font_pt is None and para.font.size:
+                    font_pt = para.font.size.pt
+                if not is_bold and para.font.bold:
+                    is_bold = True
+                if fg is None:
+                    fg = _rgb_tuple(para.font.color) or default_fg
+                px_sz = int(round((font_pt or 18) * pt_to_px))
+                font = _get_font(px_sz, bold=is_bold, cache=font_cache)
+                max_w = max(40, w - 8)
+                line_h = max(14, int(px_sz * 1.18))
+                for raw_line in txt.splitlines():
+                    words = raw_line.split()
+                    wrapped_lines: list[str] = []
+                    cur = ""
+                    for word in words:
+                        cand = f"{cur} {word}".strip()
+                        if not cur or draw.textlength(cand, font=font) <= max_w:
+                            cur = cand
+                        else:
+                            wrapped_lines.append(cur)
+                            cur = word
+                    if cur or not wrapped_lines:
+                        wrapped_lines.append(cur)
+                    for line in wrapped_lines:
+                        if cy + line_h > y + h + 24 and cy > y + 10:
+                            break
+                        tx = x + 4
+                        if para.alignment == PP_ALIGN.CENTER:
+                            lw = draw.textlength(line, font=font)
+                            tx = max(x, x + int((w - lw) / 2))
+                        elif para.alignment == PP_ALIGN.RIGHT:
+                            lw = draw.textlength(line, font=font)
+                            tx = max(x, x + w - int(lw) - 4)
+                        draw.text((tx, cy), line, fill=fg, font=font)
+                        cy += line_h
+                cy += max(4, int(px_sz * 0.2))
 
     for idx, slide in enumerate(prs.slides, 1):
-        img = Image.new("RGB", (W, H), "#0B1220")
+        bg_rgb = _slide_bg_rgb(slide)
+        img = Image.new("RGB", (W, H), bg_rgb)
         draw = ImageDraw.Draw(img)
-        draw.rectangle([0, 0, W, 14], fill="#1E40AF")
-        draw.rectangle([48, 48, W - 48, H - 48], fill="#131C31", outline="#334155", width=2)
-        draw.text((88, 76), f"{group_name.upper()}  •  LEAD: {lead_entity.upper()}", fill="#F59E0B", font=font_meta)
-        draw.text((W - 220, 76), f"SLIDE {idx:02d} / {len(prs.slides):02d}", fill="#94A3B8", font=font_meta)
-
-        texts: list[str] = []
         for shape in slide.shapes:
-            if shape.has_text_frame:
-                t = shape.text_frame.text.strip()
-                if t:
-                    texts.append(t)
-
-        title = texts[0].splitlines()[0] if texts else f"{group_name} — Slide {idx}"
-        y = 148
-        for line in textwrap.wrap(title, width=44)[:2]:
-            draw.text((88, y), line, fill="#F8FAFC", font=font_title)
-            y += 66
-        draw.line([(88, y + 10), (W - 88, y + 10)], fill="#1E40AF", width=3)
-        y += 40
-
-        body_blocks = texts[1:] if len(texts) > 1 else ["Presentation slide converted for auditorium display."]
-        for block in body_blocks[:8]:
-            for raw_line in block.splitlines():
-                raw_line = raw_line.strip()
-                if not raw_line:
-                    continue
-                for wrapped in textwrap.wrap(raw_line, width=78):
-                    if y > H - 100:
-                        break
-                    draw.text((96, y), wrapped, fill="#E2E8F0", font=font_body)
-                    y += 42
-                y += 8
+            _draw_shape(img, draw, shape, 0.0, 0.0, bg_rgb)
 
         fname = f"slide_{idx:02d}.png"
         img.save(str(out_dir / fname), format="PNG")
