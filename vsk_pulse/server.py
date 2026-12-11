@@ -1625,6 +1625,14 @@ async def on_startup(app: web.Application) -> None:
     if os.getenv("RENDER") == "true" and not DB.postgres_url:
         raise RuntimeError("VSK_DATABASE_URL is required on Render.")
     if DB.postgres_url:
+        from psycopg import AsyncConnection
+        async with await AsyncConnection.connect(DB.postgres_url, connect_timeout=10) as conn:
+            cur = await conn.execute(
+                "SELECT data_type FROM information_schema.columns WHERE table_schema='public' AND table_name='events' AND column_name='id'"
+            )
+            row = await cur.fetchone()
+            if row and row[0] != "text":
+                await conn.execute("DROP TABLE IF EXISTS public.events CASCADE")
         await migrate_postgres(DB.postgres_url)
     await DB.open()
     async with DB.write():
