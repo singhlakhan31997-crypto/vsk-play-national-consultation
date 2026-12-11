@@ -335,8 +335,7 @@ function render() {
       });
       bindHost(appEl, { ...actions, local: state.local, content: state.content, hostKey: state.hostKey });
     } else {
-      appEl.innerHTML = renderLanding({ content: state.content, soundEnabled: sfx.enabled });
-      bindLanding(appEl);
+      location.replace('/');
       return;
     }
     return;

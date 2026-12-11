@@ -75,7 +75,7 @@ export function topBar({ code = '', connected = null, soundEnabled = false, righ
     : '';
   return `
     <header class="topbar">
-      <a class="brand" href="${arcadeHref()}" style="font-family:var(--font-display);font-weight:800;font-size:20px;color:var(--ink);text-decoration:none">
+      <a class="brand" href="/" style="font-family:var(--font-display);font-weight:800;font-size:20px;color:var(--ink);text-decoration:none">
         VSK PLAY
       </a>
       <div style="flex:1;display:flex;justify-content:center;align-items:center">
