@@ -1314,9 +1314,9 @@ async function runParticipant(code) {
           ${canLeadCtrl && !browseMode ? `
             <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
               <small style="display:block;font-weight:800;color:var(--indigo);margin-bottom:8px;text-transform:uppercase">Lead State Stage Control (Live on Auditorium)</small>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-                <button class="btn btn-ghost" id="lead-prev" ${idx <= 0 ? 'disabled' : ''}>${ico('chevronLeft', 16)} Prev Slide</button>
-                <button class="btn btn-primary" id="lead-next" ${idx >= pres.slides.length - 1 ? 'disabled' : ''}>Next Slide ${ico('chevronRight', 16)}</button>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                <button class="btn btn-ghost btn-lg" id="lead-prev" style="min-height:64px;font-size:18px;font-weight:800;padding:16px 14px;border-radius:14px" ${idx <= 0 ? 'disabled' : ''}>${ico('chevronLeft', 22)} Prev Slide</button>
+                <button class="btn btn-primary btn-lg" id="lead-next" style="min-height:64px;font-size:18px;font-weight:800;padding:16px 14px;border-radius:14px" ${idx >= pres.slides.length - 1 ? 'disabled' : ''}>Next Slide ${ico('chevronRight', 22)}</button>
               </div>
             </div>
           ` : ''}
@@ -1348,9 +1348,9 @@ async function runParticipant(code) {
               <img src="${pres.slides[idx]}" alt="Slide ${idx + 1}" style="width:${zoomPct}%;height:${presZoom === 1 ? '100%' : 'auto'};object-fit:contain">
             </div>
             ${canLeadCtrl && !browseMode ? `
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px">
-                <button class="btn btn-ghost btn-sm" id="pf-lead-prev" ${idx <= 0 ? 'disabled' : ''}>${ico('chevronLeft', 16)} Prev</button>
-                <button class="btn btn-primary btn-sm" id="pf-lead-next" ${idx >= pres.slides.length - 1 ? 'disabled' : ''}>Next ${ico('chevronRight', 16)}</button>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px">
+                <button class="btn btn-ghost" id="pf-lead-prev" style="min-height:54px;font-size:17px;font-weight:800;padding:12px 14px;border-radius:12px" ${idx <= 0 ? 'disabled' : ''}>${ico('chevronLeft', 20)} Prev Slide</button>
+                <button class="btn btn-primary" id="pf-lead-next" style="min-height:54px;font-size:17px;font-weight:800;padding:12px 14px;border-radius:12px" ${idx >= pres.slides.length - 1 ? 'disabled' : ''}>Next Slide ${ico('chevronRight', 20)}</button>
               </div>
             ` : ''}
           </div>
@@ -1841,9 +1841,9 @@ async function runPresenter(code) {
           <h1 style="font-size:24px;margin-bottom:4px">${esc(g?.name || 'Group Presentation')}</h1>
           <p style="color:var(--ink-soft);font-size:13px;margin:0 0 12px">Slide ${slides.length ? idx + 1 : 0} of ${slides.length}</p>
           ${slides.length ? `<img src="${slides[idx]}" alt="Slide ${idx + 1}" style="width:100%;border-radius:10px;border:1px solid var(--line);margin-bottom:14px">` : `<p style="color:var(--ink-mut)">No presentation active on stage yet.</p>`}
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-            <button class="btn btn-ghost btn-lg" id="pr-prev" ${idx <= 0 ? 'disabled' : ''}>${ico('chevronLeft', 18)} Back</button>
-            <button class="btn btn-lg" id="pr-next" ${idx >= slides.length - 1 ? 'disabled' : ''}>Next ${ico('chevronRight', 18)}</button>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+            <button class="btn btn-ghost btn-lg" id="pr-prev" style="min-height:70px;font-size:19px;font-weight:800;padding:18px 14px;border-radius:14px" ${idx <= 0 ? 'disabled' : ''}>${ico('chevronLeft', 22)} Prev Slide</button>
+            <button class="btn btn-primary btn-lg" id="pr-next" style="min-height:70px;font-size:19px;font-weight:800;padding:18px 14px;border-radius:14px" ${idx >= slides.length - 1 ? 'disabled' : ''}>Next Slide ${ico('chevronRight', 22)}</button>
           </div>
         </section>
       </main>
