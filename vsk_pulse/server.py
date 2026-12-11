@@ -82,10 +82,11 @@ db_one = DB.one
 
 async def seed_default_event() -> None:
     if DB.postgres_url:
-        col_row = await db_one(
-            "SELECT data_type FROM information_schema.columns WHERE table_schema='public' AND table_name='events' AND column_name='id'"
+        col_rows = await db_rows(
+            "SELECT column_name, data_type FROM information_schema.columns WHERE table_schema='public' AND table_name='events'"
         )
-        if not col_row or col_row.get("data_type") != "text":
+        cols = {r["column_name"]: r["data_type"] for r in col_rows}
+        if cols.get("id") != "text" or "title" not in cols:
             await DB.execute("DROP TABLE IF EXISTS public.events CASCADE")
             await DB.execute(
                 "CREATE TABLE public.events ("
@@ -95,7 +96,7 @@ async def seed_default_event() -> None:
                 "status TEXT NOT NULL DEFAULT 'active', created_at REAL NOT NULL)"
             )
     await DB.execute(
-        "INSERT INTO events (id, title, subtitle, location, status, created_at) VALUES (?,?,?,?,?,?) "
+        "INSERT INTO public.events (id, title, subtitle, location, status, created_at) VALUES (?,?,?,?,?,?) "
         "ON CONFLICT (id) DO NOTHING",
         ("evt-guwahati-2026", "VSK PLAY", "National Consultation 2026", "Guwahati, Assam", "active", time.time()),
     )
