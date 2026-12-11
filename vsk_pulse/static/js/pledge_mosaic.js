@@ -337,8 +337,8 @@ export function createMosaicController(root, ctx) {
             <span>${snap?.paused ? 'Display Paused' : connected ? 'Live Mosaic Sync' : 'Reconnecting (Cached Mode)'}</span>
           </div>
           <div class="num" style="display:flex;gap:22px;color:var(--pl-navy)">
-            <span><strong>${stats.approvedPledges || 0}</strong> Pledges Received</span>
-            <span><strong>${stats.participatingEntities || 0}</strong> / ${stats.totalEntities || 41} Participating Entities</span>
+            <span><strong id="pl-total-pledges">${stats.approvedPledges || 0}</strong> Pledges Received</span>
+            <span><strong id="pl-total-entities">${stats.participatingEntities || 0}</strong> / ${stats.totalEntities || 41} Participating Entities</span>
           </div>
           <div class="num" style="display:flex;align-items:center;gap:14px">
             <span id="pl-batch-timer" style="color:var(--pl-teal);font-weight:700"></span>
@@ -350,6 +350,7 @@ export function createMosaicController(root, ctx) {
 
     const newStage = root.querySelector('.pl-mosaic-stage');
     measureAndFitAll(newStage);
+    syncStrokeGeometry();
 
     // FLIP animate tiles that moved or entered
     if (newStage && prevRects.size) {
@@ -494,18 +495,17 @@ export function createMosaicController(root, ctx) {
         const { arr, items } = pickNextBatch(snap);
         engine.arrangement = arr;
         engine.activeTiles = items;
+        renderMosaic(snap, ctx.connected);
+        scheduleNextTick(snap);
       } else {
-        // Update counts on existing active tiles without remounting
-        const colMap = new Map((snap.collections || []).map((c) => [c.entityId, c]));
-        engine.activeTiles = engine.activeTiles.filter((t) => {
-          const col = colMap.get(t.entityId);
-          if (!col || !col.pledges.length) return false;
-          t.totalInEntity = col.pledges.length;
-          return true;
-        });
+        // Batch already playing: update footer stats in-place so we never wipe active stroke animations
+        const st = snap.stats || {};
+        const tp = root.querySelector('#pl-total-pledges');
+        const te = root.querySelector('#pl-total-entities');
+        if (tp) tp.textContent = String(st.approvedPledges || 0);
+        if (te) te.textContent = String(st.participatingEntities || 0);
+        if (!engine.timer) scheduleNextTick(snap);
       }
-      renderMosaic(snap, ctx.connected);
-      if (!engine.timer) scheduleNextTick(snap);
     },
     onNewPledge(pledge) {
       if (pledge.moderationStatus !== 'approved') return;
