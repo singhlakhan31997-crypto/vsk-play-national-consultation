@@ -338,7 +338,10 @@ export function createMosaicController(root, ctx) {
             <span><strong>${stats.approvedPledges || 0}</strong> Pledges Received</span>
             <span><strong>${stats.participatingEntities || 0}</strong> / ${stats.totalEntities || 41} Participating Entities</span>
           </div>
-          <div>Every commitment matters.</div>
+          <div class="num" style="display:flex;align-items:center;gap:14px">
+            <span id="pl-batch-timer" style="color:var(--pl-teal);font-weight:700"></span>
+            <span>Every commitment matters.</span>
+          </div>
         </footer>
       </div>
     `;
@@ -402,6 +405,18 @@ export function createMosaicController(root, ctx) {
       }
       offsetMs += dur;
     });
+
+    // Live batch countdown timer in footer
+    let remSec = Math.ceil(totalMs / 1000);
+    const timerEl = root.querySelector('#pl-batch-timer');
+    if (timerEl) timerEl.textContent = `Next in ${remSec}s`;
+    clearInterval(engine.tickInt);
+    engine.tickInt = setInterval(() => {
+      if (engine.destroyed || ctx.snap?.paused) return;
+      remSec = Math.max(0, remSec - 1);
+      const el = root.querySelector('#pl-batch-timer');
+      if (el) el.textContent = remSec > 0 ? `Next in ${remSec}s` : '';
+    }, 1000);
 
     engine.timer = setTimeout(() => {
       if (engine.destroyed || ctx.snap?.paused) return;
@@ -493,6 +508,7 @@ export function createMosaicController(root, ctx) {
     destroy() {
       engine.destroyed = true;
       clearTimeout(engine.timer);
+      clearInterval(engine.tickInt);
       if (engine.resizeObs) engine.resizeObs.disconnect();
     },
   };
