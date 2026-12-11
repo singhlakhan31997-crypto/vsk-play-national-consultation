@@ -35,16 +35,127 @@ from xml.sax.saxutils import escape
 BASE = Path(__file__).resolve().parent
 CONTENT = json.loads((BASE / "data" / "content.json").read_text(encoding="utf-8"))
 
-DB_PATH = os.getenv("VSK_DB", str(BASE / "vsk_play.db"))
-Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
-DB = sqlite3.connect(DB_PATH, isolation_level=None)
-DB.row_factory = sqlite3.Row
-# Reset schema cleanly if upgrading schema version from v2 -> v3 on a dev db
-ver = DB.execute("PRAGMA user_version").fetchone()[0]
-if ver and ver < 3:
-    for tbl in ("answers", "team_round_scores", "events", "players", "rooms"):
-        DB.execute(f"DROP TABLE IF EXISTS {tbl}")
-DB.executescript((BASE / "schema.sql").read_text(encoding="utf-8"))
+
+class _HybridRow(dict):
+    """Dict row that also supports integer indexing like sqlite3.Row (e.g. row[0])."""
+
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return list(self.values())[key]
+        return super().__getitem__(key)
+
+
+class _PostgresResult:
+    def __init__(self, rows_list: list[_HybridRow]):
+        self._rows = rows_list
+
+    def fetchone(self):
+        return self._rows[0] if self._rows else None
+
+    def fetchall(self):
+        return self._rows
+
+    def __iter__(self):
+        return iter(self._rows)
+
+
+class _PostgresCompatDB:
+    """Synchronous psycopg wrapper matching sqlite3.Connection API for VSK Arcade."""
+
+    def __init__(self, url: str):
+        import threading
+        import psycopg
+        from psycopg.rows import dict_row
+
+        self._url = url
+        self._psycopg = psycopg
+        self._dict_row = dict_row
+        self._lock = threading.RLock()
+        self._conn = self._connect()
+
+    def _connect(self):
+        return self._psycopg.connect(self._url, autocommit=True, row_factory=self._dict_row)
+
+    def _ensure(self):
+        if self._conn.closed:
+            self._conn = self._connect()
+
+    @staticmethod
+    def _translate(sql: str) -> str | None:
+        s = sql.strip()
+        up = s.upper()
+        if up.startswith("PRAGMA"):
+            return None
+        if up == "BEGIN IMMEDIATE":
+            return "BEGIN"
+        s = s.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
+        if up.startswith("INSERT OR IGNORE INTO"):
+            s = re.sub(r"^INSERT\s+OR\s+IGNORE\s+INTO", "INSERT INTO", s, flags=re.I)
+            s = s.rstrip(";") + " ON CONFLICT DO NOTHING"
+        elif up.startswith("INSERT OR REPLACE INTO GAME_LIBRARY"):
+            s = re.sub(r"^INSERT\s+OR\s+REPLACE\s+INTO", "INSERT INTO", s, flags=re.I)
+            s = s.rstrip(";") + (
+                " ON CONFLICT (id) DO UPDATE SET title=EXCLUDED.title, type=EXCLUDED.type, "
+                "category=EXCLUDED.category, duration=EXCLUDED.duration, config=EXCLUDED.config, "
+                "is_builtin=EXCLUDED.is_builtin, updated_at=EXCLUDED.updated_at"
+            )
+        elif up.startswith("INSERT OR REPLACE INTO SESSION_PLANS"):
+            s = re.sub(r"^INSERT\s+OR\s+REPLACE\s+INTO", "INSERT INTO", s, flags=re.I)
+            s = s.rstrip(";") + (
+                " ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, description=EXCLUDED.description, "
+                "items=EXCLUDED.items, is_builtin=EXCLUDED.is_builtin, updated_at=EXCLUDED.updated_at"
+            )
+        return s.replace("?", "%s")
+
+    def execute(self, sql: str, params: tuple[Any, ...] = ()):
+        pg_sql = self._translate(sql)
+        if pg_sql is None:
+            return _PostgresResult([_HybridRow({"user_version": 4})])
+        with self._lock:
+            for attempt in range(2):
+                try:
+                    self._ensure()
+                    with self._conn.cursor() as cur:
+                        cur.execute(pg_sql, params if params else None)
+                        if cur.description is not None:
+                            return _PostgresResult([_HybridRow(r) for r in cur.fetchall()])
+                        return _PostgresResult([])
+                except self._psycopg.OperationalError:
+                    if attempt == 1:
+                        raise
+                    try:
+                        self._conn.close()
+                    except Exception:
+                        pass
+                    self._conn = self._connect()
+        return _PostgresResult([])
+
+    def executescript(self, script: str) -> None:
+        for stmt in [x.strip() for x in script.split(";") if x.strip()]:
+            self.execute(stmt)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return False
+
+
+_PG_URL = (os.getenv("VSK_DATABASE_URL") or "").strip()
+if _PG_URL:
+    DB = _PostgresCompatDB(_PG_URL)
+    DB.executescript((BASE / "schema.sql").read_text(encoding="utf-8"))
+else:
+    DB_PATH = os.getenv("VSK_DB", str(BASE / "vsk_play.db"))
+    Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
+    DB = sqlite3.connect(DB_PATH, isolation_level=None)
+    DB.row_factory = sqlite3.Row
+    # Reset schema cleanly if upgrading schema version from v2 -> v3 on a dev db
+    ver = DB.execute("PRAGMA user_version").fetchone()[0]
+    if ver and ver < 3:
+        for tbl in ("answers", "team_round_scores", "events", "players", "rooms"):
+            DB.execute(f"DROP TABLE IF EXISTS {tbl}")
+    DB.executescript((BASE / "schema.sql").read_text(encoding="utf-8"))
 
 VALID_GAME_TYPES = ("catcher", "runner", "whack", "sort2", "sort3", "lasso", "wire", "order")
 DEFAULT_ZONE_STYLES = [
