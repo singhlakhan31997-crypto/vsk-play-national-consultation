@@ -457,7 +457,10 @@ def register_rt2_routes(app: web.Application, helpers: dict[str, Any]) -> None:
             org_counts: dict[str, int] = defaultdict(int)
             for p in parts:
                 org_counts[p["entity_name"]] += 1
-            group_entities = list(grp["entities"]) if grp else []
+            group_entities = [
+                (e["name"] if isinstance(e, dict) else str(e))
+                for e in (grp["entities"] if grp else [])
+            ]
             for k in org_counts:
                 if k not in group_entities:
                     group_entities.append(k)
@@ -528,7 +531,8 @@ def register_rt2_routes(app: web.Application, helpers: dict[str, Any]) -> None:
                 "leadEntity": g["lead_entity"],
                 "supportingBody": g["supporting_body"],
                 "autonomousBody": g["supporting_body"],
-                "statesUts": [e["name"] for e in g["entities"] if e.get("type") == "state_ut"],
+                "statesUts": [e["name"] if isinstance(e, dict) else str(e) for e in g["entities"] if (e.get("type") == "state_ut" if isinstance(e, dict) else True)],
+                "entities": [e["name"] if isinstance(e, dict) else str(e) for e in g["entities"]],
                 "stateCounts": dict(state_counts),
                 "participantCount": len(gp),
                 "participantsJoined": len(gp),
