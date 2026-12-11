@@ -81,6 +81,14 @@ db_one = DB.one
 
 
 async def seed_default_event() -> None:
+    if DB.postgres_url:
+        for col, ddl in (
+            ("title", "TEXT NOT NULL DEFAULT 'VSK PLAY'"),
+            ("subtitle", "TEXT NOT NULL DEFAULT 'National Consultation 2026'"),
+            ("location", "TEXT NOT NULL DEFAULT 'Guwahati, Assam'"),
+            ("status", "TEXT NOT NULL DEFAULT 'active'"),
+        ):
+            await DB.execute(f"ALTER TABLE events ADD COLUMN IF NOT EXISTS {col} {ddl}")
     await DB.execute(
         "INSERT INTO events (id, title, subtitle, location, status, created_at) VALUES (?,?,?,?,?,?) "
         "ON CONFLICT (id) DO NOTHING",
