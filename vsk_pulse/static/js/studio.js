@@ -97,7 +97,7 @@ function renderPreviewModal(previewQ) {
   } else if (previewQ.qType === 'rating') {
     const mx = Number(cfg.scaleMax || 5);
     phoneInner = `<div class="rating-pills">${Array.from({ length: mx }, (_, i) => i + 1).map((n) => `<div class="rating-pill" style="display:grid;place-items:center;min-height:46px">★${n}</div>`).join('')}</div>`;
-    stageHint = 'Hall Average Star Hero + Animated Rating Pillars';
+    stageHint = 'Average Star Hero + Animated Rating Pillars';
   } else if (previewQ.qType === 'word_cloud') {
     phoneInner = `<div style="background:#fff;border:2px solid var(--indigo);border-radius:14px;padding:12px;text-align:center;font-weight:700;color:var(--ink-soft)">Accountability / पारदर्शिता</div>`;
     stageHint = 'Dense Multi-Angle Collision-Free Word Cloud';

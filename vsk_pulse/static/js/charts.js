@@ -17,6 +17,7 @@ export function renderResultsView(q, results, { large = false } = {}) {
 
   const t = q.qType;
   if (t === 'single_choice' || t === 'multiple_choice') {
+    const isMulti = t === 'multiple_choice';
     const bars = results.bars || [];
     const maxCnt = Math.max(1, ...bars.map((b) => b.count));
 
@@ -32,8 +33,9 @@ export function renderResultsView(q, results, { large = false } = {}) {
                 <div class="menti-col ${isLeader ? 'leader' : ''}">
                   ${isLeader ? `<span class="menti-crown">★ Leading</span>` : ''}
                   <div class="menti-stat">
-                    <b class="num">${b.pct}%</b>
-                    <small class="num">${b.count} votes</small>
+                    ${isMulti
+                      ? `<b class="num">${b.count}</b><small class="num">votes</small>`
+                      : `<b class="num">${b.pct}%</b><small class="num">${b.count} votes</small>`}
                   </div>
                   <div class="menti-pillar-wrap">
                     <div class="menti-pillar-fill" style="height:${hPct}%;background:${col}"></div>
@@ -51,17 +53,20 @@ export function renderResultsView(q, results, { large = false } = {}) {
 
     return `
       <div class="chart-bars">
-        ${bars.map((b, i) => `
-          <div class="bar-row">
-            <div class="bar-meta">
-              <span>${escapeHtml(b.label)}</span>
-              <span class="num"><b>${b.count}</b> (${b.pct}%)</span>
+        ${bars.map((b, i) => {
+          const fillW = isMulti ? (b.count ? Math.max(4, Math.round((b.count / maxCnt) * 100)) : 0) : b.pct;
+          return `
+            <div class="bar-row">
+              <div class="bar-meta">
+                <span>${escapeHtml(b.label)}</span>
+                <span class="num">${isMulti ? `<b>${b.count}</b> votes` : `<b>${b.count}</b> (${b.pct}%)`}</span>
+              </div>
+              <div class="bar-track" style="height:${large ? 18 : 13}px">
+                <div class="bar-fill" style="width:${fillW}%;background:${PILLAR_COLORS[i % PILLAR_COLORS.length]}"></div>
+              </div>
             </div>
-            <div class="bar-track" style="height:${large ? 18 : 13}px">
-              <div class="bar-fill" style="width:${b.pct}%;background:${PILLAR_COLORS[i % PILLAR_COLORS.length]}"></div>
-            </div>
-          </div>
-        `).join('')}
+          `;
+        }).join('')}
       </div>
     `;
   }
@@ -129,7 +134,7 @@ export function renderResultsView(q, results, { large = false } = {}) {
       return `
         <div class="rating-summary" style="align-items:flex-end">
           <div class="rating-big">
-            <small style="font-size:12px;font-weight:800;color:var(--marigold-dark)">HALL AVERAGE</small>
+            <small style="font-size:12px;font-weight:800;color:var(--marigold-dark)">AVERAGE</small>
             <b class="num" style="margin:6px 0">${results.average ?? 0}</b>
             <div style="color:var(--marigold-dark);font-size:22px;letter-spacing:2px;margin-bottom:4px">${starText}</div>
             <span class="num" style="font-size:13px;font-weight:700;color:var(--ink-soft)">out of ${results.scaleMax || 5} (${results.totalAccepted} votes)</span>
