@@ -8,3 +8,5 @@ __pycache__/
 .env.*
 tmp/
 public/assets/_qa_*.png
+vsk_pulse/rt2_slides/
+vsk_pulse/rt2_uploads/
