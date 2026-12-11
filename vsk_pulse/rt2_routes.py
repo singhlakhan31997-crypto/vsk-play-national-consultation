@@ -5,10 +5,12 @@ import asyncio
 import base64
 import json
 import logging
+import re
 import secrets
 import shutil
 import time
-from collections import defaultdict
+import unicodedata
+from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +28,27 @@ RT2_SLIDES_DIR = BASE / "rt2_slides"
 
 RT2_WS_HUB: dict[str, dict[int, dict[str, Any]]] = defaultdict(dict)
 RT2_PENDING_BC: dict[str, asyncio.Task[Any]] = {}
+_RT2_RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
+_MAX_ANSWER_CHARS = 2000
+
+
+def _clean_rt2_text(val: Any, max_len: int = _MAX_ANSWER_CHARS) -> str:
+    txt = unicodedata.normalize("NFC", str(val or ""))
+    txt = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", txt)
+    return txt.strip()[:max_len]
+
+
+def _rt2_rate_check(key: str, limit: int = 30, window_s: float = 60.0) -> None:
+    now = time.time()
+    q = _RT2_RATE_BUCKETS[key]
+    while q and now - q[0] > window_s:
+        q.popleft()
+    if len(q) >= limit:
+        raise web.HTTPTooManyRequests(
+            text=json.dumps({"error": "Too many requests. Please wait a moment."}),
+            content_type="application/json",
+        )
+    q.append(now)
 LOGGER = logging.getLogger(__name__)
 
 CORP_GROUP_COLORS = {
@@ -343,8 +366,9 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
 
         if not sess["joining_open"]:
             return web.json_response({"error": "Participant joining is currently closed by the Moderator."}, status=403)
+        _rt2_rate_check(f"rt2_join:{request.remote or 'local'}", limit=1500, window_s=60.0)
 
-        entity_name = (body.get("entityName") or "").strip()
+        entity_name = _clean_rt2_text(body.get("entityName"), 120)
         if not entity_name:
             return web.json_response({"error": "Please select your State / UT / CAB."}, status=400)
 
@@ -358,8 +382,8 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
             return web.json_response({"error": f"Unknown State/UT/CAB: {entity_name}"}, status=400)
 
         group_num, entity_type = mapped
-        organisation = (body.get("organisation") or entity_name).strip()[:100]
-        display_name = (body.get("displayName") or "").strip()[:80] if sess["collect_name"] else ""
+        organisation = _clean_rt2_text(body.get("organisation") or entity_name, 100)
+        display_name = _clean_rt2_text(body.get("displayName"), 80) if sess["collect_name"] else ""
         if sess["collect_name"] and not display_name:
             return web.json_response({"error": "Please enter your name."}, status=400)
 
@@ -650,10 +674,15 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
 
         if me.get("submitted_all"):
             return web.json_response({"error": "You have already submitted all answers."}, status=403)
+        _rt2_rate_check(f"rt2_part:{me['id']}", limit=30, window_s=60.0)
 
-        text = (body.get("text") or "").strip()
-        if not text:
+        raw_text = unicodedata.normalize("NFC", str(body.get("text") or ""))
+        raw_text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", raw_text).strip()
+        if not raw_text:
             return web.json_response({"error": "Answer text cannot be empty"}, status=400)
+        if len(raw_text) > _MAX_ANSWER_CHARS:
+            return web.json_response({"error": f"Answer cannot exceed {_MAX_ANSWER_CHARS} characters."}, status=400)
+        text = raw_text
 
         client_uuid = (body.get("clientUuid") or secrets.token_hex(8)).strip()
         existing = await DB.one("SELECT * FROM rt2_suggestions WHERE session_code = ? AND client_uuid = ?", code, client_uuid)
@@ -743,10 +772,13 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
             return web.json_response({"error": "Unauthorized"}, status=403)
         if not sess["allow_edit"] or not sess["submissions_open"]:
             return web.json_response({"error": "Editing is currently disabled."}, status=403)
+        _rt2_rate_check(f"rt2_part:{me['id']}", limit=30, window_s=60.0)
 
-        new_text = (body.get("text") or "").strip()
+        new_text = _clean_rt2_text(body.get("text"), _MAX_ANSWER_CHARS + 1)
         if not new_text:
             return web.json_response({"error": "Text cannot be empty"}, status=400)
+        if len(new_text) > _MAX_ANSWER_CHARS:
+            return web.json_response({"error": f"Answer cannot exceed {_MAX_ANSWER_CHARS} characters."}, status=400)
         await _db_exec("UPDATE rt2_suggestions SET original_text = ?, updated_at = ? WHERE id = ?", (new_text, now, sid))
         _schedule_pulse(code, sugg["group_num"])
         return web.json_response({"suggestion": await DB.one("SELECT * FROM rt2_suggestions WHERE id = ?", sid)})
@@ -782,6 +814,7 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
         me = await DB.one("SELECT * FROM rt2_participants WHERE session_code = ? AND token = ?", code, tok)
         if not me:
             return web.json_response({"error": "Participant not found"}, status=401)
+        _rt2_rate_check(f"rt2_part:{me['id']}", limit=30, window_s=60.0)
         now = time.time()
         async with DB.write():
             await DB.execute("UPDATE rt2_suggestions SET is_submitted = 1, updated_at = ? WHERE session_code = ? AND participant_id = ?", (now, code, me["id"]))
