@@ -66,7 +66,7 @@ function orderedSeats(group) {
 }
 
 /** Renders the exact overhead wooden conference table SVG from vsk-roundtable.html with live server counts. */
-export function renderRoundtableRing(group, { stateCounts = {}, highlightEntity = '', showQuestion = false } = {}) {
+export function renderRoundtableRing(group, { stateCounts = {}, highlightEntity = '', showQuestion = false, largeFonts = false } = {}) {
   const gn = group.groupNumber;
   const color = TABLE_COLORS[gn] || '#EAB547';
   const title = group.name || '';
@@ -89,10 +89,14 @@ export function renderRoundtableRing(group, { stateCounts = {}, highlightEntity 
     const a = (angle * Math.PI) / 180;
     const display = WRAP_MAP[rawState] || rawState;
     const lines = display.split('|');
-    const w = i === 0 ? 190 : 132;
+    const w = i === 0 ? 214 : 150;
     const chairX = cx + 100 * Math.sin(a);
     const chairY = cy - 100 * Math.cos(a);
     const isMe = highlightEntity && rawState.toLowerCase() === highlightEntity.toLowerCase();
+    const fsBase = largeFonts ? 15 : 13.5;
+    const fsSmall = largeFonts ? 12.5 : 11.5;
+    const badgeR = largeFonts ? 14 : 13;
+    const badgeFs = largeFonts ? 14 : 13;
 
     chairs += `
       <g transform="translate(${cx} ${cy}) rotate(${angle})">
@@ -113,15 +117,15 @@ export function renderRoundtableRing(group, { stateCounts = {}, highlightEntity 
     labels += `
       <path d="M${chairX.toFixed(1)} ${chairY.toFixed(1)} L${x} ${y}" stroke="${color}" stroke-width="1.5" fill="none"/>
       <g transform="translate(${x} ${y})">
-        <rect x="${-w / 2}" y="-23" width="${w}" height="46" rx="9"
+        <rect x="${-w / 2}" y="-25" width="${w}" height="50" rx="10"
               fill="${i === 0 ? color : isMe ? '#fff8e6' : '#fff'}"
-              stroke="${isMe ? '#26334b' : color}" stroke-width="${isMe ? '2.5' : '1.5'}"/>
+              stroke="${isMe ? '#26334b' : color}" stroke-width="${isMe ? '2.5' : '1.8'}"/>
         ${lines.map((l, j) => `
-          <text x="-8" y="${lines.length === 1 ? 4 : -4 + j * 13}" font-size="${l.length > 19 ? 10 : 12}"
-                font-weight="700" text-anchor="middle" fill="#19263d">${escapeHtml((i === 0 ? '★ ' : '') + l)}</text>
+          <text x="-12" y="${lines.length === 1 ? 5 : -4 + j * 15}" font-size="${l.length > 18 ? fsSmall : fsBase}"
+                font-weight="800" text-anchor="middle" fill="#19263d">${escapeHtml((i === 0 ? '★ ' : '') + l)}</text>
         `).join('')}
-        <circle cx="${w / 2 - 13}" cy="0" r="10" fill="${counts[i] > 0 ? '#dff4e9' : '#eef0f5'}"/>
-        <text x="${w / 2 - 13}" y="4" text-anchor="middle" font-size="10" font-weight="800" fill="${counts[i] > 0 ? '#176d53' : '#657087'}">${counts[i]}</text>
+        <circle cx="${w / 2 - 16}" cy="0" r="${badgeR}" fill="${counts[i] > 0 ? '#dff4e9' : '#eef0f5'}"/>
+        <text x="${w / 2 - 16}" y="5" text-anchor="middle" font-size="${badgeFs}" font-weight="800" fill="${counts[i] > 0 ? '#176d53' : '#657087'}">${counts[i]}</text>
       </g>`;
   });
 
@@ -129,22 +133,22 @@ export function renderRoundtableRing(group, { stateCounts = {}, highlightEntity 
 
   return `
     <article class="rt-table-card ${group.status === 'active' ? 'is-active' : ''}">
-      <svg viewBox="0 0 420 340" role="img" aria-label="${escapeHtml(title)} roundtable">
+      <svg viewBox="-16 -6 452 356" role="img" aria-label="${escapeHtml(title)} roundtable">
         <ellipse cx="210" cy="185" rx="90" ry="87" fill="#e4e7ef"/>
         ${chairs}
         <circle cx="210" cy="184" r="85" fill="#b18b65"/>
         <circle cx="210" cy="178" r="85" fill="#f2dec3" stroke="#c4a17b" stroke-width="1.5"/>
         <circle cx="210" cy="178" r="80" fill="none" stroke="#fff8ed" stroke-width="2"/>
         ${papers}
-        <circle cx="210" cy="178" r="55" fill="#fffdf7" stroke="${color}" stroke-width="2"/>
-        <image href="${groupIconUrl(group)}" x="197" y="110" width="26" height="26"/>
-        <rect x="175" y="138" width="70" height="16" rx="8" fill="${color}"/>
-        <text x="210" y="147" text-anchor="middle" font-size="10" font-weight="800" fill="#19263d">GROUP 0${gn}</text>
+        <circle cx="210" cy="178" r="57" fill="#fffdf7" stroke="${color}" stroke-width="2.2"/>
+        <image href="${groupIconUrl(group)}" x="197" y="109" width="26" height="26"/>
+        <rect x="172" y="136" width="76" height="17" rx="8.5" fill="${color}"/>
+        <text x="210" y="148" text-anchor="middle" font-size="11" font-weight="800" fill="#19263d">GROUP 0${gn}</text>
         ${titleLines.map((l, j) => `
-          <text x="210" y="${titleLines.length === 1 ? 171 : 164 + j * 14}" text-anchor="middle" font-size="13" font-weight="800" fill="#19263d">${escapeHtml(l)}</text>
+          <text x="210" y="${titleLines.length === 1 ? 172 : 165 + j * 15}" text-anchor="middle" font-size="${largeFonts ? 15 : 14}" font-weight="800" fill="#19263d">${escapeHtml(l)}</text>
         `).join('')}
-        <text x="210" y="203" text-anchor="middle" font-size="24" font-weight="800" fill="#19263d">${totalJoined}</text>
-        <text x="210" y="218" text-anchor="middle" font-size="10" font-weight="700" fill="#657087">${showQuestion ? `${group.contributionCount || 0} Ideas` : 'Joined'}</text>
+        <text x="210" y="207" text-anchor="middle" font-size="${largeFonts ? 34 : 30}" font-weight="800" fill="#19263d">${totalJoined}</text>
+        <text x="210" y="222" text-anchor="middle" font-size="${largeFonts ? 12 : 11}" font-weight="700" fill="#657087">${showQuestion ? `${group.contributionCount || 0} Ideas` : 'Joined'}</text>
         ${labels}
       </svg>
       ${showQuestion ? `

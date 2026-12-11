@@ -374,6 +374,7 @@ def register_rt2_routes(app: web.Application, helpers: dict[str, Any]) -> None:
         pres_map = {p["group_num"]: p for p in presentations}
         now = time.time()
 
+        cfg_obj = json.loads(sess.get("config_json") or "{}")
         base_session = {
             "code": sess["code"],
             "title": sess["title"],
@@ -388,6 +389,11 @@ def register_rt2_routes(app: web.Application, helpers: dict[str, Any]) -> None:
             "activePresGroup": sess["active_pres_group"],
             "activeSlideIdx": sess["active_slide_idx"],
             "presenterGroup": sess["presenter_group"],
+            "spotlightGroup": int(cfg_obj.get("spotlightGroup", 0)),
+            "spotlightAuto": bool(cfg_obj.get("spotlightAuto", False)),
+            "spotlightSeconds": int(cfg_obj.get("spotlightSeconds", 12)),
+            "spotlightStartedAt": float(cfg_obj.get("spotlightStartedAt", 0)),
+            "serverNow": now,
         }
 
         if role == "participant":
@@ -451,6 +457,20 @@ def register_rt2_routes(app: web.Application, helpers: dict[str, Any]) -> None:
             org_counts: dict[str, int] = defaultdict(int)
             for p in parts:
                 org_counts[p["entity_name"]] += 1
+            group_entities = list(grp["entities"]) if grp else []
+            for k in org_counts:
+                if k not in group_entities:
+                    group_entities.append(k)
+            lead_name = (grp["lead_entity"] if grp else "").lower()
+            org_breakdown = [
+                {
+                    "name": ent,
+                    "count": org_counts.get(ent, 0),
+                    "isLead": ent.lower() == lead_name,
+                }
+                for ent in group_entities
+            ]
+            org_breakdown.sort(key=lambda item: (-item["count"], not item["isLead"], item["name"]))
             responded_ids = {s["participant_id"] for s in suggs}
             return web.json_response({
                 "session": base_session,
@@ -462,9 +482,9 @@ def register_rt2_routes(app: web.Application, helpers: dict[str, Any]) -> None:
                     "participantsJoined": len(parts),
                     "participantsResponded": len(responded_ids),
                     "totalSuggestions": len(suggs),
-                    "orgsJoined": len(org_counts),
+                    "orgsJoined": sum(1 for v in org_counts.values() if v > 0),
                     "totalOrgs": len(grp["entities"]) if grp else 0,
-                    "orgBreakdown": [{"name": k, "count": v} for k, v in sorted(org_counts.items(), key=lambda kv: -kv[1])],
+                    "orgBreakdown": org_breakdown,
                 },
             })
 
@@ -584,9 +604,12 @@ def register_rt2_routes(app: web.Application, helpers: dict[str, Any]) -> None:
         if not me:
             return web.json_response({"error": "Participant session not found"}, status=401)
 
+        if me.get("submitted_all"):
+            return web.json_response({"error": "You have already submitted all answers."}, status=403)
+
         text = (body.get("text") or "").strip()
         if not text:
-            return web.json_response({"error": "Suggestion text cannot be empty"}, status=400)
+            return web.json_response({"error": "Answer text cannot be empty"}, status=400)
 
         client_uuid = (body.get("clientUuid") or secrets.token_hex(8)).strip()
         existing = await DB.one("SELECT * FROM rt2_suggestions WHERE session_code = ? AND client_uuid = ?", code, client_uuid)
@@ -596,8 +619,29 @@ def register_rt2_routes(app: web.Application, helpers: dict[str, Any]) -> None:
         qid = (body.get("questionId") or "").strip()
         qorder = int(body.get("questionOrder") or 1)
         lang = (body.get("lang") or "en")[:8]
-        sid = f"S-{secrets.token_hex(6).upper()}"
         now = time.time()
+
+        prev_ans = await DB.one(
+            "SELECT * FROM rt2_suggestions WHERE session_code = ? AND participant_id = ? AND question_id = ?",
+            code, me["id"], qid,
+        ) if qid else await DB.one(
+            "SELECT * FROM rt2_suggestions WHERE session_code = ? AND participant_id = ? AND question_order = ?",
+            code, me["id"], qorder,
+        )
+        if prev_ans:
+            if not sess["allow_edit"]:
+                return web.json_response({"error": "Editing is currently disabled."}, status=403)
+            async with DB.write():
+                await DB.execute(
+                    "UPDATE rt2_suggestions SET original_text = ?, lang = ?, updated_at = ? WHERE id = ?",
+                    (text, lang, now, prev_ans["id"]),
+                )
+                await DB.execute("UPDATE rt2_participants SET last_seen = ? WHERE id = ?", (now, me["id"]))
+            updated = await DB.one("SELECT * FROM rt2_suggestions WHERE id = ?", prev_ans["id"])
+            _schedule_pulse(code, me["group_num"])
+            return web.json_response({"suggestion": updated, "updated": True})
+
+        sid = f"S-{secrets.token_hex(6).upper()}"
 
         async with DB.write():
             await DB.execute(
@@ -734,9 +778,22 @@ def register_rt2_routes(app: web.Application, helpers: dict[str, Any]) -> None:
         if body.get("regeneratePresenterCode"):
             fields.append("presenter_code = ?")
             vals.append(_gen_code(6))
-        if "leadCanPresent" in body:
+        if any(k in body for k in ("leadCanPresent", "spotlightGroup", "spotlightAuto", "spotlightSeconds")):
             cfg_obj = json.loads(sess.get("config_json") or "{}")
-            cfg_obj["leadCanPresent"] = bool(body["leadCanPresent"])
+            if "leadCanPresent" in body:
+                cfg_obj["leadCanPresent"] = bool(body["leadCanPresent"])
+            if "spotlightGroup" in body:
+                cfg_obj["spotlightGroup"] = max(0, min(6, int(body["spotlightGroup"])))
+                if "spotlightAuto" not in body:
+                    cfg_obj["spotlightAuto"] = False
+            if "spotlightAuto" in body:
+                cfg_obj["spotlightAuto"] = bool(body["spotlightAuto"])
+                if cfg_obj["spotlightAuto"]:
+                    cfg_obj["spotlightStartedAt"] = time.time()
+            if "spotlightSeconds" in body:
+                cfg_obj["spotlightSeconds"] = max(5, min(120, int(body["spotlightSeconds"])))
+                if cfg_obj.get("spotlightAuto"):
+                    cfg_obj["spotlightStartedAt"] = time.time()
             fields.append("config_json = ?")
             vals.append(json.dumps(cfg_obj))
         if fields:

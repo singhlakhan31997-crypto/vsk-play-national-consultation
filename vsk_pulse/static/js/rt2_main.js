@@ -444,6 +444,15 @@ async function runModerator(initialCode) {
             <label class="btn btn-sm btn-ghost" style="cursor:pointer;margin:0">${ico('upload', 14)} Import Questions (.docx/.txt)<input type="file" id="mc-doc-in" accept=".docx,.txt" style="display:none"></label>
             <button class="btn btn-sm btn-red" id="mc-end-btn">End &amp; Archive</button>
           </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:10px;border-top:1px solid var(--line-soft);margin-top:8px">
+            <b style="font-size:12px;text-transform:uppercase;color:var(--ink-soft)">Table Spotlight (Auditorium):</b>
+            <button class="btn btn-sm ${!s.spotlightAuto && !s.spotlightGroup ? '' : 'btn-ghost'}" data-spot="0">All 6 Tables</button>
+            ${[1, 2, 3, 4, 5, 6].map((n) => `<button class="btn btn-sm ${!s.spotlightAuto && s.spotlightGroup === n ? '' : 'btn-ghost'}" data-spot="${n}">G${n}</button>`).join('')}
+            <button class="btn btn-sm ${s.spotlightAuto ? 'btn-green' : 'btn-ghost'}" id="mc-spot-auto">${s.spotlightAuto ? 'Auto-Cycle: ON' : 'Auto-Cycle: OFF'}</button>
+            <select class="select" id="mc-spot-sec" style="width:auto;padding:4px 10px;font-size:12px;height:32px">
+              ${[8, 10, 12, 15, 20, 30].map((sec) => `<option value="${sec}" ${(s.spotlightSeconds || 12) === sec ? 'selected' : ''}>${sec}s / view</option>`).join('')}
+            </select>
+          </div>
         </section>
 
         ${(() => {
@@ -698,6 +707,24 @@ async function runModerator(initialCode) {
     APP.querySelectorAll('[data-dmode]').forEach((b) => {
       b.onclick = () => ctrl({ displayMode: b.dataset.dmode });
     });
+    APP.querySelectorAll('[data-spot]').forEach((b) => {
+      b.onclick = () => ctrl({ displayMode: 'progress', spotlightGroup: Number(b.dataset.spot), spotlightAuto: false });
+    });
+    const spotAutoBtn = document.getElementById('mc-spot-auto');
+    if (spotAutoBtn) {
+      spotAutoBtn.onclick = () => ctrl({
+        displayMode: 'progress',
+        spotlightAuto: !s.spotlightAuto,
+        spotlightSeconds: Number(document.getElementById('mc-spot-sec')?.value || 12),
+      });
+    }
+    const spotSecSel = document.getElementById('mc-spot-sec');
+    if (spotSecSel) {
+      spotSecSel.onchange = () => ctrl({
+        spotlightSeconds: Number(spotSecSel.value),
+        ...(s.spotlightAuto ? { spotlightAuto: true } : {}),
+      });
+    }
     APP.querySelectorAll('[data-pick-group]').forEach((b) => {
       b.onclick = () => { selectedGroup = Number(b.dataset.pickGroup); renderControl(); };
     });
@@ -774,19 +801,66 @@ async function runParticipant(code) {
     localStorage.setItem(qKey, JSON.stringify(rem));
   }
 
+  let lastActivePresGroup = 0;
+
   async function refresh() {
     await flushOfflineQueue();
     state = await api(`/api/rt2/sessions/${code}/state?role=participant&token=${encodeURIComponent(token)}`);
-    const hasPubPres = Boolean(state.publishedPresentations?.[state.session.activePresGroup] || Object.keys(state.publishedPresentations || {}).length);
+    const curPresGroup = state?.session?.activePresGroup || 0;
+    if (curPresGroup !== lastActivePresGroup) {
+      lastActivePresGroup = curPresGroup;
+      browseMode = false;
+    }
+    const hasPubPres = Boolean(state.publishedPresentations?.[curPresGroup] || Object.keys(state.publishedPresentations || {}).length);
     if (!state.participant) {
       renderJoin();
     } else if (viewMode === 'presentation' && hasPubPres) {
       renderPresentation();
-    } else if (viewMode === 'auto' && state.session.displayMode === 'presentation' && state.publishedPresentations?.[state.session.activePresGroup]) {
+    } else if (viewMode === 'auto' && state.session.displayMode === 'presentation' && state.publishedPresentations?.[curPresGroup]) {
       renderPresentation();
+    } else if (state.participant.submittedAll && viewMode !== 'questions') {
+      renderWaitingPresentation();
     } else {
       renderQuestions();
     }
+  }
+
+  function renderWaitingPresentation() {
+    const s = state.session;
+    const g = state.group;
+    const hasPubPres = Boolean(state.publishedPresentations?.[s.activePresGroup] || Object.keys(state.publishedPresentations || {}).length);
+    APP.innerHTML = `
+      ${topbar(`GROUP 0${g.groupNumber}`, `
+        <span class="pill">${esc(state.participant.entityName)}</span>
+        <span class="pill num" title="Use this ID to resume on another device">ID: ${esc(state.participant.id)}</span>
+      `)}
+      <main class="rt2-mobile-wrap">
+        <section class="card" style="text-align:center;padding:28px 20px;border-top:5px solid ${g.color}">
+          <div style="width:58px;height:58px;border-radius:50%;background:var(--green-soft,#dcfce7);color:var(--green,#15803d);display:flex;align-items:center;justify-content:center;margin:0 auto 14px">
+            ${ico('check', 28)}
+          </div>
+          <span class="pill pill-live" style="margin-bottom:10px">Responses Submitted</span>
+          <h1 style="font-size:24px;margin:0 0 8px">Waiting for Presentation...</h1>
+          <p style="color:var(--ink-soft);font-size:15px;line-height:1.5;margin:0 0 16px">
+            Thank you! Your answers for <b>Group 0${g.groupNumber} · ${esc(g.name)}</b> have been submitted.
+            As each group presents in the auditorium, their slides will automatically appear here.
+          </p>
+          ${state.participant.isLead ? `
+            <div class="card-flat" style="background:var(--blue-soft);border:1px solid var(--blue);text-align:left;margin-bottom:16px">
+              <b style="font-size:13px;color:var(--indigo);display:block;margin-bottom:4px">Lead State Presenter Access</b>
+              <span style="font-size:13px;color:var(--ink-soft)">You represent the Lead State (<b>${esc(g.leadEntity)}</b>). When Group 0${g.groupNumber}'s presentation starts, Next / Previous slide controls will appear automatically on your screen.</span>
+            </div>
+          ` : ''}
+          ${hasPubPres ? `
+            <button type="button" class="btn btn-primary btn-lg" id="wait-view-pres">${ico('monitor', 16)} View Published Presentation</button>
+          ` : `
+            <div style="font-size:13px;color:var(--ink-mut);font-weight:600">Live connected · Waiting for Moderator to start group presentations</div>
+          `}
+        </section>
+      </main>
+    `;
+    const btn = document.getElementById('wait-view-pres');
+    if (btn) btn.onclick = () => { viewMode = 'presentation'; renderPresentation(); };
   }
 
   function renderJoin() {
@@ -867,8 +941,9 @@ async function runParticipant(code) {
     const q = qs[qIdx] || qs[0];
     const mySuggs = state.suggestions || [];
     const qSuggs = mySuggs.filter((x) => x.question_id === q.id);
+    const existingAns = qSuggs[0] || null;
     const answeredCount = new Set(mySuggs.map((x) => x.question_id)).size;
-    const qDraft = draftsByQ[q.id] || '';
+    const qDraft = draftsByQ[q.id] !== undefined ? draftsByQ[q.id] : (existingAns ? existingAns.original_text : '');
     const isLastQ = qIdx >= qs.length - 1;
 
     if (reviewMode) {
@@ -897,8 +972,9 @@ async function runParticipant(code) {
       document.getElementById('rev-back').onclick = () => { reviewMode = false; renderQuestions(); };
       document.getElementById('rev-submit').onclick = async () => {
         await api(`/api/rt2/sessions/${code}/submit-all`, { method: 'POST', headers: { 'X-Part-Token': token }, body: JSON.stringify({}) });
-        toast('All suggestions officially submitted!');
+        toast('All answers officially submitted!');
         reviewMode = false;
+        viewMode = 'auto';
         refresh();
       };
       return;
@@ -954,34 +1030,34 @@ async function runParticipant(code) {
             </ul>
           ` : ''}
 
-          <textarea class="textarea" id="pt-sugg-in" placeholder="Type your suggestion in English or Hindi..." ${s.submissionsOpen ? '' : 'disabled'}>${esc(qDraft)}</textarea>
+          <textarea class="textarea" id="pt-sugg-in" placeholder="Type your answer in English or Hindi..." ${s.submissionsOpen ? '' : 'disabled'}>${esc(qDraft)}</textarea>
           <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 12px;gap:8px;flex-wrap:wrap">
             <span style="font-size:12px;color:var(--ink-mut)" id="pt-char">${qDraft.length} characters</span>
             ${s.voiceEnabled ? `<button type="button" class="btn btn-ghost btn-sm" id="pt-voice-btn">${ico('mic', 14)} Voice Input</button>` : ''}
           </div>
-          <button type="button" class="btn btn-sun btn-lg" id="pt-add-btn" ${s.submissionsOpen ? '' : 'disabled'}>${ico('plus', 16)} Save Suggestion for Q${q.order}</button>
-          <p style="text-align:center;font-size:12px;color:var(--ink-mut);margin:8px 0 0">Auto-saved to server immediately · ${qSuggs.length} saved for Q${q.order}</p>
+          <button type="button" class="btn btn-sun btn-lg" id="pt-add-btn" ${s.submissionsOpen ? '' : 'disabled'}>${ico('check', 16)} ${existingAns ? `Update Answer for Q${q.order}` : `Save Answer for Q${q.order}`}</button>
+          <p style="text-align:center;font-size:12px;color:var(--ink-mut);margin:8px 0 0">One answer per question · ${existingAns ? `Saved for Q${q.order}` : `Not answered yet`}</p>
         </section>
 
-        ${qSuggs.map((item) => `
+        ${existingAns ? `
           <div class="sugg-card">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-              <span class="pill ${item.is_submitted ? 'pill-live' : ''}" style="font-size:11px">${item.is_submitted ? 'Submitted' : 'Saved on Server'}</span>
+              <span class="pill ${existingAns.is_submitted ? 'pill-live' : ''}" style="font-size:11px">${existingAns.is_submitted ? 'Submitted' : 'Saved Answer'}</span>
               ${s.allowEdit && s.submissionsOpen ? `
                 <div style="display:flex;gap:6px">
-                  <button type="button" class="btn btn-ghost btn-sm" data-edit-sugg="${item.id}">${ico('edit', 13)} Edit</button>
-                  <button type="button" class="btn btn-ghost btn-sm" data-del-sugg="${item.id}">${ico('trash', 13)}</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-edit-sugg="${existingAns.id}">${ico('edit', 13)} Edit</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-del-sugg="${existingAns.id}">${ico('trash', 13)}</button>
                 </div>
               ` : ''}
             </div>
-            <div style="font-size:14px">${esc(item.original_text)}</div>
+            <div style="font-size:14px">${esc(existingAns.original_text)}</div>
           </div>
-        `).join('')}
+        ` : ''}
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">
           <button type="button" class="btn btn-ghost" id="pt-prev" ${qIdx === 0 ? 'disabled' : ''}>${ico('chevronLeft', 15)} Previous</button>
           ${isLastQ
-            ? `<button type="button" class="btn btn-green" id="pt-review">${ico('check', 15)} Review &amp; Finalise (${mySuggs.length})</button>`
+            ? `<button type="button" class="btn btn-green" id="pt-review">${ico('check', 15)} Save &amp; Submit All (${answeredCount}/${qs.length})</button>`
             : `<button type="button" class="btn btn-primary" id="pt-next">Next Question ${ico('chevronRight', 15)}</button>`}
         </div>
       </main>
@@ -1039,23 +1115,27 @@ async function runParticipant(code) {
 
     document.getElementById('pt-add-btn').onclick = async () => {
       const txt = ta.value.trim();
-      if (!txt) return toast('Please enter a suggestion first.');
+      if (!txt) return toast('Please enter your answer first.');
       const payload = {
         questionId: q.id,
         questionOrder: q.order,
         text: txt,
         clientUuid: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
       };
-      draftsByQ[q.id] = '';
+      delete draftsByQ[q.id];
       try {
         await api(`/api/rt2/sessions/${code}/suggestions`, {
           method: 'POST',
           headers: { 'X-Part-Token': token },
           body: JSON.stringify(payload),
         });
-        toast('Suggestion saved!');
+        toast(existingAns ? 'Answer updated!' : 'Answer saved!');
         refresh();
-      } catch {
+      } catch (err) {
+        if (err && err.message && /submitted|disabled|403/i.test(err.message)) {
+          toast(err.message);
+          return;
+        }
         const qKey = `rt2_q_${code}`;
         const queue = JSON.parse(localStorage.getItem(qKey) || '[]');
         queue.push(payload);
@@ -1106,7 +1186,7 @@ async function runParticipant(code) {
     const zoomPct = Math.round(presZoom * 100);
     APP.innerHTML = `
       ${topbar(`Live Presentation · Group 0${pres.groupNum || s.activePresGroup}`, `
-        <button class="btn btn-ghost btn-sm" id="pt-back-q">${ico('chevronLeft', 14)} Questions</button>
+        <button class="btn btn-ghost btn-sm" id="pt-back-q">${ico('chevronLeft', 14)} ${state.participant?.submittedAll ? 'Status' : 'Questions'}</button>
         <button class="btn btn-sm ${browseMode ? 'btn-ghost' : 'btn-green'}" id="pt-follow">${browseMode ? 'Follow Live' : 'Synced Live'}</button>
       `, '', '')}
       <main class="rt2-mobile-wrap">
@@ -1169,7 +1249,17 @@ async function runParticipant(code) {
         `;
       })() : ''}
     `;
-    document.getElementById('pt-back-q').onclick = () => { viewMode = 'questions'; presFull = false; presZoom = 1; renderQuestions(); };
+    document.getElementById('pt-back-q').onclick = () => {
+      presFull = false;
+      presZoom = 1;
+      if (state.participant?.submittedAll) {
+        viewMode = 'auto';
+        renderWaitingPresentation();
+      } else {
+        viewMode = 'questions';
+        renderQuestions();
+      }
+    };
     document.getElementById('pt-follow').onclick = () => { browseMode = !browseMode; localSlideIdx = s.activeSlideIdx; renderPresentation(); };
     document.getElementById('pt-z-in').onclick = () => { presZoom = Math.min(2.5, +(presZoom + 0.25).toFixed(2)); renderPresentation(); };
     document.getElementById('pt-z-out').onclick = () => { presZoom = Math.max(1, +(presZoom - 0.25).toFixed(2)); renderPresentation(); };
@@ -1203,9 +1293,15 @@ async function runParticipant(code) {
 
   connectWs(code, 'participant', 0, (msg) => {
     if (msg.type === 'rt2_slide' && state?.session) {
+      const groupChanged = state.session.activePresGroup !== msg.group;
       state.session.activePresGroup = msg.group;
       state.session.activeSlideIdx = msg.slideIdx;
-      if (!browseMode) renderPresentation();
+      if (groupChanged) {
+        browseMode = false;
+        refresh();
+      } else if (!browseMode) {
+        renderPresentation();
+      }
     } else {
       refresh();
     }
@@ -1316,10 +1412,14 @@ async function runCoordinator(code, groupNum) {
           <aside class="card">
             <h3 style="font-size:17px;margin-bottom:10px">Organisation-wise Participation</h3>
             ${st.orgBreakdown.map((o) => `
-              <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line-soft);font-size:14px">
-                <span>${esc(o.name)}</span><b class="num">${o.count}</b>
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line-soft);font-size:14px">
+                <span style="color:${o.count > 0 ? 'var(--ink)' : 'var(--ink-mut)'};font-weight:${o.count > 0 ? '600' : '500'}">
+                  ${esc(o.name)}
+                  ${o.isLead ? `<span class="pill pill-blue" style="font-size:10px;padding:1px 6px;margin-left:4px">Lead</span>` : ''}
+                </span>
+                <b class="num" style="color:${o.count > 0 ? 'var(--green,#15803d)' : 'var(--ink-mut)'};font-size:15px">${o.count}</b>
               </div>
-            `).join('') || '<p style="color:var(--ink-mut);font-size:13px">Waiting for participants...</p>'}
+            `).join('') || '<p style="color:var(--ink-mut);font-size:13px">No organisations configured for this group.</p>'}
           </aside>
         </div>
       </main>
@@ -1372,13 +1472,18 @@ async function runCoordinator(code, groupNum) {
 // ── 4. Auditorium Display (Matches Pulse & Arcade Screen Shell) ───────────────
 async function runDisplay(code) {
   let state = null;
+  let serverOffsetMs = 0;
 
   async function refresh() {
     state = await api(`/api/rt2/sessions/${code}/state?role=display`);
+    if (state?.session?.serverNow) {
+      serverOffsetMs = state.session.serverNow * 1000 - Date.now();
+    }
     render();
   }
 
   function render() {
+    if (!state) return;
     const s = state.session;
     const st = state.stats;
     const ap = state.activePresentation;
@@ -1401,30 +1506,89 @@ async function runDisplay(code) {
         </div>
       `;
     } else if (s.displayMode === 'progress') {
-      bodyHtml = `
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px">
-          <div>
-            <h1 style="font-size:clamp(26px,3vw,38px);color:var(--ink)">Roundtable in Progress</h1>
+      const nowSec = (Date.now() + serverOffsetMs) / 1000;
+      const dur = Math.max(5, s.spotlightSeconds || 12);
+      let activeSpot = s.spotlightGroup || 0;
+      let secsLeft = 0;
+      if (s.spotlightAuto) {
+        const cycle = [0, 1, 2, 3, 4, 5, 6];
+        const elapsed = Math.max(0, nowSec - (s.spotlightStartedAt || nowSec));
+        activeSpot = cycle[Math.floor(elapsed / dur) % cycle.length];
+        secsLeft = Math.max(1, Math.ceil(dur - (elapsed % dur)));
+      }
+      const spotGrp = activeSpot >= 1 ? state.groups.find((g) => g.groupNumber === activeSpot) : null;
+
+      if (spotGrp) {
+        const sc = spotGrp.stateCounts || {};
+        const ents = spotGrp.entities || [];
+        bodyHtml = `
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px">
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+              <span class="pill" style="background:${spotGrp.color};color:#19263d;font-size:16px;padding:6px 14px;font-weight:800">GROUP 0${spotGrp.groupNumber} SPOTLIGHT</span>
+              <h1 style="font-size:clamp(28px,3.2vw,42px);color:var(--ink);margin:0">${esc(spotGrp.name)}</h1>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center">
+              ${s.spotlightAuto ? `<span class="pill pill-warn num" style="font-size:16px;padding:7px 14px">Next in ${secsLeft}s</span>` : ''}
+              <span class="pill pill-blue num" style="font-size:17px;padding:7px 16px"><b>${spotGrp.participantCount}</b> Joined</span>
+              <span class="pill pill-live num" style="font-size:17px;padding:7px 16px"><b>${spotGrp.suggestionsCount}</b> Answers</span>
+            </div>
           </div>
-          <div style="display:flex;gap:10px;align-items:center">
-            <span class="pill pill-blue num" style="font-size:15px;padding:6px 14px"><b>${st.totalParticipants}</b> Participants</span>
-            <span class="pill pill-live num" style="font-size:15px;padding:6px 14px"><b>${st.totalSuggestions}</b> Suggestions</span>
-          </div>
-        </div>
-        <div class="grid-6">
-          ${state.groups.map((g) => `
-            <div class="card" style="padding:10px 12px;border-top:5px solid ${g.color};background:#FFFFFF;display:flex;flex-direction:column;align-items:center">
-              <div style="width:100%;display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-                <small style="color:var(--ink-soft);font-weight:800">GROUP 0${g.groupNumber}</small>
-                <span class="pill pill-live num" style="font-size:11px">${g.suggestionsCount} suggestions</span>
-              </div>
-              <div style="width:100%;max-height:230px;display:flex;justify-content:center">
-                ${renderRoundtableRing(g, { stateCounts: g.stateCounts || {} })}
+          <div style="display:grid;grid-template-columns:1.15fr 0.85fr;gap:24px;align-items:stretch;flex:1;min-height:0">
+            <div class="card" style="padding:18px;border-top:6px solid ${spotGrp.color};background:#FFFFFF;display:flex;align-items:center;justify-content:center">
+              <div style="width:100%;max-width:680px">
+                ${renderRoundtableRing(spotGrp, { stateCounts: sc, largeFonts: true })}
               </div>
             </div>
-          `).join('')}
-        </div>
-      `;
+            <div class="card" style="padding:22px 26px;border-top:6px solid ${spotGrp.color};background:#FFFFFF;display:flex;flex-direction:column;justify-content:center">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-bottom:10px;border-bottom:2px solid var(--line-soft)">
+                <b style="font-size:clamp(18px,1.8vw,24px);color:var(--ink)">States &amp; Organisations</b>
+                <span style="font-size:15px;font-weight:700;color:var(--ink-soft)">Supporting: ${esc(spotGrp.supportingBody)}</span>
+              </div>
+              <div style="display:grid;gap:10px">
+                ${ents.map((ent) => {
+                  const cnt = Number(sc[ent] || 0);
+                  const isLead = ent.toLowerCase() === (spotGrp.leadEntity || '').toLowerCase();
+                  return `
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-radius:12px;background:${isLead ? '#fff8e6' : (cnt > 0 ? '#f0fdf4' : '#f8fafc')};border:2px solid ${isLead ? spotGrp.color : (cnt > 0 ? '#bbf7d0' : '#e2e8f0')}">
+                      <span style="font-size:clamp(18px,1.8vw,25px);font-weight:800;color:var(--ink)">
+                        ${isLead ? '★ ' : ''}${esc(ent)}
+                        ${isLead ? `<span class="pill pill-warn" style="font-size:12px;margin-left:8px;vertical-align:middle">Lead</span>` : ''}
+                      </span>
+                      <b class="num" style="font-size:clamp(24px,2.4vw,34px);color:${cnt > 0 ? '#15803d' : '#64748b'};min-width:44px;text-align:right">${cnt}</b>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        bodyHtml = `
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px">
+            <div>
+              <h1 style="font-size:clamp(28px,3.2vw,42px);color:var(--ink)">Roundtable in Progress</h1>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center">
+              ${s.spotlightAuto ? `<span class="pill pill-warn num" style="font-size:16px;padding:7px 14px">Spotlight in ${secsLeft}s</span>` : ''}
+              <span class="pill pill-blue num" style="font-size:17px;padding:7px 16px"><b>${st.totalParticipants}</b> Participants</span>
+              <span class="pill pill-live num" style="font-size:17px;padding:7px 16px"><b>${st.totalSuggestions}</b> Answers</span>
+            </div>
+          </div>
+          <div class="grid-6" style="flex:1;align-items:stretch">
+            ${state.groups.map((g) => `
+              <div class="card" style="padding:12px 14px;border-top:5px solid ${g.color};background:#FFFFFF;display:flex;flex-direction:column;align-items:center;justify-content:space-between">
+                <div style="width:100%;display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+                  <b style="color:var(--ink);font-size:15px;font-weight:800">GROUP 0${g.groupNumber}</b>
+                  <span class="pill pill-live num" style="font-size:13px;font-weight:800;padding:4px 10px">${g.suggestionsCount} answers</span>
+                </div>
+                <div style="width:100%;flex:1;display:flex;align-items:center;justify-content:center;min-height:0">
+                  ${renderRoundtableRing(g, { stateCounts: g.stateCounts || {} })}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
     } else {
       bodyHtml = `
         <div style="display:grid;grid-template-columns:1.15fr 0.85fr;gap:32px;align-items:center;flex:1">
@@ -1476,6 +1640,11 @@ async function runDisplay(code) {
       refresh();
     }
   });
+  setInterval(() => {
+    if (state?.session?.displayMode === 'progress' && state?.session?.spotlightAuto) {
+      render();
+    }
+  }, 1000);
   refresh();
 }
 
