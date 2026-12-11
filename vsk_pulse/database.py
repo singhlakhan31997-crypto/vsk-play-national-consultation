@@ -29,6 +29,7 @@ async def migrate_postgres(url: str) -> None:
     )
     async with await AsyncConnection.connect(url, connect_timeout=10) as connection:
         await connection.execute("SELECT pg_advisory_xact_lock(1064248291)")
+        await connection.execute("SET LOCAL search_path TO public")
         await connection.execute(schema)
 
 
@@ -52,11 +53,15 @@ class Database:
 
     async def open(self) -> None:
         if self.postgres_url:
+            async def _configure_conn(conn) -> None:
+                await conn.execute("SET search_path TO public")
+
             self.pool = AsyncConnectionPool(
                 self.postgres_url,
                 min_size=1,
                 max_size=8,
                 kwargs={"autocommit": True, "row_factory": dict_row, "connect_timeout": 10},
+                configure=_configure_conn,
                 # Neon can close idle SSL connections while the Render process is still running.
                 check=AsyncConnectionPool.check_connection,
                 open=False,
