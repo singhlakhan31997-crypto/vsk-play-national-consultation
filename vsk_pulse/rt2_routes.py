@@ -979,7 +979,8 @@ def register_rt2_routes(app: web.Application, helpers: dict[str, Any]) -> None:
             return web.json_response({"error": "Group not found"}, status=404)
 
         try:
-            ftype, orig_path, slide_urls = process_uploaded_presentation(
+            ftype, orig_path, slide_urls = await asyncio.to_thread(
+                process_uploaded_presentation,
                 file_bytes=file_bytes,
                 filename=filename,
                 upload_dir=RT2_UPLOADS_DIR / code / f"g{gnum:02d}",
@@ -990,21 +991,29 @@ def register_rt2_routes(app: web.Application, helpers: dict[str, Any]) -> None:
             )
         except ValueError as exc:
             return web.json_response({"error": str(exc)}, status=400)
+        except Exception as exc:
+            return web.json_response({"error": f"Presentation conversion failed: {exc}"}, status=400)
 
         now = time.time()
-        await _db_exec(
-            """INSERT INTO rt2_presentations (session_code, group_num, filename, file_type, original_path, slide_count, slides_json, status, uploaded_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, 'ready', ?)
-               ON CONFLICT(session_code, group_num) DO UPDATE SET
-                 filename = excluded.filename,
-                 file_type = excluded.file_type,
-                 original_path = excluded.original_path,
-                 slide_count = excluded.slide_count,
-                 slides_json = excluded.slides_json,
-                 status = 'ready',
-                 uploaded_at = excluded.uploaded_at""",
-            (code, gnum, filename, ftype, str(orig_path), len(slide_urls), json.dumps(slide_urls), now),
-        )
+        async with DB.write():
+            await DB.execute(
+                """INSERT INTO rt2_presentations (session_code, group_num, filename, file_type, original_path, slide_count, slides_json, status, uploaded_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, 'ready', ?)
+                   ON CONFLICT(session_code, group_num) DO UPDATE SET
+                     filename = excluded.filename,
+                     file_type = excluded.file_type,
+                     original_path = excluded.original_path,
+                     slide_count = excluded.slide_count,
+                     slides_json = excluded.slides_json,
+                     status = 'ready',
+                     uploaded_at = excluded.uploaded_at""",
+                (code, gnum, filename, ftype, str(orig_path), len(slide_urls), json.dumps(slide_urls), now),
+            )
+            if sess["active_pres_group"] == gnum:
+                await DB.execute(
+                    "UPDATE rt2_sessions SET active_slide_idx = 0, updated_at = ? WHERE code = ?",
+                    (now, code),
+                )
         await _broadcast_event(code, "rt2_refresh", {"ts": now})
         return web.json_response({
             "ok": True,
@@ -1012,6 +1021,27 @@ def register_rt2_routes(app: web.Application, helpers: dict[str, Any]) -> None:
             "slideCount": len(slide_urls),
             "slides": slide_urls,
         })
+
+    async def api_delete_presentation(request: web.Request) -> web.Response:
+        code = request.match_info["code"].upper()
+        gnum = int(request.match_info["group"])
+        sess = await _get_session(code)
+        if not sess or not _check_mod(request, sess):
+            return web.json_response({"error": "Unauthorized"}, status=403)
+        now = time.time()
+        async with DB.write():
+            await DB.execute("DELETE FROM rt2_presentations WHERE session_code = ? AND group_num = ?", (code, gnum))
+            if sess["active_pres_group"] == gnum:
+                next_mode = "progress" if sess["display_mode"] == "presentation" else sess["display_mode"]
+                await DB.execute(
+                    "UPDATE rt2_sessions SET active_slide_idx = 0, display_mode = ?, updated_at = ? WHERE code = ?",
+                    (next_mode, now, code),
+                )
+        for folder in (RT2_SLIDES_DIR / code / f"g{gnum:02d}", RT2_UPLOADS_DIR / code / f"g{gnum:02d}"):
+            if folder.exists():
+                shutil.rmtree(folder, ignore_errors=True)
+        await _broadcast_event(code, "rt2_refresh", {"ts": now})
+        return web.json_response({"ok": True})
 
     async def api_publish_presentation(request: web.Request) -> web.Response:
         code = request.match_info["code"].upper()
@@ -1050,7 +1080,9 @@ def register_rt2_routes(app: web.Application, helpers: dict[str, Any]) -> None:
         if not _check_mod(request, sess) and pcode != sess["presenter_code"] and not part_ok:
             return web.json_response({"error": "Unauthorized slide control"}, status=403)
         pres = await DB.one("SELECT slide_count FROM rt2_presentations WHERE session_code = ? AND group_num = ?", code, ag)
-        max_idx = max(0, (pres["slide_count"] if pres else 1) - 1)
+        if not pres or not pres.get("slide_count"):
+            return web.json_response({"error": "No presentation slides available for this group."}, status=400)
+        max_idx = max(0, int(pres["slide_count"]) - 1)
         idx = max(0, min(max_idx, int(body.get("slideIdx", sess["active_slide_idx"]))))
         await _db_exec(
             "UPDATE rt2_sessions SET active_pres_group = ?, active_slide_idx = ?, updated_at = ? WHERE code = ?",
@@ -1236,6 +1268,7 @@ def register_rt2_routes(app: web.Application, helpers: dict[str, Any]) -> None:
     app.router.add_get("/api/rt2/sessions/{code}/groups/{group}/versions", api_get_versions)
     app.router.add_post("/api/rt2/sessions/{code}/groups/{group}/restore/{vid}", api_restore_version)
     app.router.add_post("/api/rt2/sessions/{code}/presentations/{group}", api_upload_presentation)
+    app.router.add_delete("/api/rt2/sessions/{code}/presentations/{group}", api_delete_presentation)
     app.router.add_post("/api/rt2/sessions/{code}/presentations/{group}/publish", api_publish_presentation)
     app.router.add_post("/api/rt2/sessions/{code}/slide", api_slide_nav)
     app.router.add_get("/api/rt2/sessions/{code}/export/{fmt}", api_export)

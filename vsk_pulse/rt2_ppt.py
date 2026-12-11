@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import textwrap
+import time
 from pathlib import Path
 
 import fitz  # PyMuPDF
@@ -15,7 +16,7 @@ from pptx import Presentation
 LOGGER = logging.getLogger(__name__)
 
 
-def _render_pdf_to_pngs(pdf_path: Path, out_dir: Path, url_prefix: str) -> list[str]:
+def _render_pdf_to_pngs(pdf_path: Path, out_dir: Path, url_prefix: str, ver: int) -> list[str]:
     out_dir.mkdir(parents=True, exist_ok=True)
     for old in out_dir.glob("slide_*.png"):
         old.unlink(missing_ok=True)
@@ -28,7 +29,7 @@ def _render_pdf_to_pngs(pdf_path: Path, out_dir: Path, url_prefix: str) -> list[
             pix = page.get_pixmap(matrix=mat, alpha=False)
             fname = f"slide_{i:02d}.png"
             pix.save(str(out_dir / fname))
-            urls.append(f"{url_prefix}/{fname}")
+            urls.append(f"{url_prefix}/{fname}?v={ver}")
     finally:
         doc.close()
     return urls
@@ -40,6 +41,7 @@ def _render_pptx_fallback_pngs(
     url_prefix: str,
     group_name: str,
     lead_entity: str,
+    ver: int,
 ) -> list[str]:
     """Fallback renderer when LibreOffice is unavailable: extracts slide title & bullets into clean 16:9 PNGs."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -96,7 +98,7 @@ def _render_pptx_fallback_pngs(
 
         fname = f"slide_{idx:02d}.png"
         img.save(str(out_dir / fname), format="PNG")
-        urls.append(f"{url_prefix}/{fname}")
+        urls.append(f"{url_prefix}/{fname}?v={ver}")
 
     return urls
 
@@ -113,14 +115,15 @@ def process_uploaded_presentation(
     """Save original file and convert PDF/PPTX into ordered PNG slide images."""
     upload_dir.mkdir(parents=True, exist_ok=True)
     ext = Path(filename).suffix.lower()
-    if ext not in (".pdf", ".pptx"):
-        raise ValueError("Only .pdf and .pptx files are supported.")
+    if ext not in (".pdf", ".pptx", ".ppt"):
+        raise ValueError("Only .pdf, .pptx, and .ppt files are supported.")
 
+    ver = int(time.time())
     orig_path = upload_dir / f"presentation{ext}"
     orig_path.write_bytes(file_bytes)
 
     if ext == ".pdf":
-        urls = _render_pdf_to_pngs(orig_path, slides_dir, url_prefix)
+        urls = _render_pdf_to_pngs(orig_path, slides_dir, url_prefix, ver)
         return "pdf", orig_path, urls
 
     # Try LibreOffice headless conversion first if installed
@@ -131,16 +134,19 @@ def process_uploaded_presentation(
                 subprocess.run(
                     [soffice, "--headless", "--convert-to", "pdf", "--outdir", tmp, str(orig_path)],
                     check=True,
-                    timeout=45,
+                    timeout=90,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
                 )
                 pdf_out = Path(tmp) / "presentation.pdf"
                 if pdf_out.exists():
-                    urls = _render_pdf_to_pngs(pdf_out, slides_dir, url_prefix)
-                    return "pptx", orig_path, urls
+                    urls = _render_pdf_to_pngs(pdf_out, slides_dir, url_prefix, ver)
+                    return ext.lstrip("."), orig_path, urls
         except Exception as exc:
             LOGGER.warning("LibreOffice conversion failed, using fallback renderer: %s", exc)
 
-    urls = _render_pptx_fallback_pngs(orig_path, slides_dir, url_prefix, group_name, lead_entity)
+    if ext == ".ppt":
+        raise ValueError("Legacy .ppt conversion requires LibreOffice; please save as .pptx or .pdf and upload.")
+
+    urls = _render_pptx_fallback_pngs(orig_path, slides_dir, url_prefix, group_name, lead_entity, ver)
     return "pptx", orig_path, urls

@@ -536,10 +536,11 @@ async function runModerator(initialCode) {
                   <small style="color:var(--ink-soft)">${grp.presentation.slideCount ? `${grp.presentation.slideCount} slides ready (${esc(grp.presentation.filename)})` : 'No PPTX or PDF uploaded yet.'}</small>
                 </div>
                 <form id="ppt-upload-form" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-                  <input type="file" id="ppt-file-in" accept=".pdf,.pptx" required style="font-size:13px">
-                  <button type="submit" class="btn btn-sm">${ico('upload', 14)} Upload PPTX / PDF</button>
+                  <input type="file" id="ppt-file-in" accept=".pdf,.pptx,.ppt" required style="font-size:13px">
+                  <button type="submit" class="btn btn-sm">${ico('upload', 14)} Upload PPT / PDF</button>
                   ${grp.presentation.slideCount ? `
                     <button type="button" class="btn btn-sm btn-green" id="ppt-publish-btn">${ico('check', 14)} Publish &amp; Present on Stage</button>
+                    <button type="button" class="btn btn-sm btn-red" id="ppt-delete-btn">${ico('trash', 14)} Delete PPT</button>
                   ` : ''}
                 </form>
               </div>
@@ -748,6 +749,18 @@ async function runModerator(initialCode) {
         } catch (err) { toast(err.message); }
       };
     }
+    const delBtn = document.getElementById('ppt-delete-btn');
+    if (delBtn) {
+      delBtn.onclick = async () => {
+        if (!confirm(`Delete presentation for Group 0${grp.groupNumber}?`)) return;
+        await api(`/api/rt2/sessions/${s.code}/presentations/${grp.groupNumber}`, {
+          method: 'DELETE',
+          headers: { 'X-Mod-Key': modKey },
+        });
+        toast('Presentation deleted.');
+        refresh();
+      };
+    }
     const pubBtn = document.getElementById('ppt-publish-btn');
     if (pubBtn) {
       pubBtn.onclick = async () => {
@@ -781,6 +794,7 @@ async function runParticipant(code) {
   let presZoom = 1;
   let viewMode = 'auto'; // auto | questions | presentation
   let draftsByQ = {};
+  let slideBusy = false;
 
   async function flushOfflineQueue() {
     const qKey = `rt2_q_${code}`;
@@ -1180,8 +1194,15 @@ async function runParticipant(code) {
   function renderPresentation() {
     const s = state.session;
     const pres = state.publishedPresentations[s.activePresGroup] || Object.values(state.publishedPresentations || {})[0];
-    if (!pres) { viewMode = 'questions'; renderQuestions(); return; }
-    const idx = browseMode ? Math.min(localSlideIdx, pres.slides.length - 1) : s.activeSlideIdx;
+    if (!pres || !pres.slides?.length) {
+      if (state.participant?.submittedAll) { viewMode = 'auto'; renderWaitingPresentation(); }
+      else { viewMode = 'questions'; renderQuestions(); }
+      return;
+    }
+    const maxIdx = pres.slides.length - 1;
+    const idx = browseMode
+      ? Math.max(0, Math.min(localSlideIdx, maxIdx))
+      : Math.max(0, Math.min(Number(s.activeSlideIdx || 0), maxIdx));
     const canLeadCtrl = Boolean(state.participant?.canPresent);
     const zoomPct = Math.round(presZoom * 100);
     APP.innerHTML = `
@@ -1271,11 +1292,29 @@ async function runParticipant(code) {
       document.getElementById('pf-z-rst').onclick = () => { presZoom = 1; renderPresentation(); };
     }
     const leadGo = async (nxt) => {
-      await api(`/api/rt2/sessions/${code}/slide`, {
-        method: 'POST',
-        headers: { 'X-Part-Token': token },
-        body: JSON.stringify({ group: s.activePresGroup, slideIdx: nxt }),
+      if (slideBusy) return;
+      const targetIdx = Math.max(0, Math.min(pres.slides.length - 1, nxt));
+      if (targetIdx === idx) return;
+      slideBusy = true;
+      ['lead-prev', 'lead-next', 'pf-lead-prev', 'pf-lead-next'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = true;
       });
+      try {
+        const res = await api(`/api/rt2/sessions/${code}/slide`, {
+          method: 'POST',
+          headers: { 'X-Part-Token': token },
+          body: JSON.stringify({ group: pres.groupNum || s.activePresGroup, slideIdx: targetIdx }),
+        });
+        state.session.activePresGroup = res.group;
+        state.session.activeSlideIdx = res.slideIdx;
+        renderPresentation();
+      } catch (err) {
+        toast(err.message || 'Slide change failed');
+        renderPresentation();
+      } finally {
+        slideBusy = false;
+      }
     };
     if (canLeadCtrl && !browseMode) {
       document.getElementById('lead-prev').onclick = () => leadGo(idx - 1);
@@ -1296,6 +1335,7 @@ async function runParticipant(code) {
       const groupChanged = state.session.activePresGroup !== msg.group;
       state.session.activePresGroup = msg.group;
       state.session.activeSlideIdx = msg.slideIdx;
+      state.session.displayMode = 'presentation';
       if (groupChanged) {
         browseMode = false;
         refresh();
@@ -1713,12 +1753,28 @@ async function runPresenter(code) {
         </section>
       </main>
     `;
+    let prBusy = false;
     const go = async (nextIdx) => {
-      await api(`/api/rt2/sessions/${code}/slide`, {
-        method: 'POST',
-        headers: { 'X-Presenter-Code': pcode },
-        body: JSON.stringify({ group: s.activePresGroup, slideIdx: nextIdx }),
-      });
+      if (prBusy || !slides.length) return;
+      const target = Math.max(0, Math.min(slides.length - 1, nextIdx));
+      if (target === idx) return;
+      prBusy = true;
+      document.getElementById('pr-prev').disabled = true;
+      document.getElementById('pr-next').disabled = true;
+      try {
+        const res = await api(`/api/rt2/sessions/${code}/slide`, {
+          method: 'POST',
+          headers: { 'X-Presenter-Code': pcode },
+          body: JSON.stringify({ group: s.activePresGroup, slideIdx: target }),
+        });
+        state.session.activeSlideIdx = res.slideIdx;
+        renderRemote();
+      } catch (err) {
+        toast(err.message || 'Slide change failed');
+        renderRemote();
+      } finally {
+        prBusy = false;
+      }
     };
     document.getElementById('pr-prev').onclick = () => go(idx - 1);
     document.getElementById('pr-next').onclick = () => go(idx + 1);
