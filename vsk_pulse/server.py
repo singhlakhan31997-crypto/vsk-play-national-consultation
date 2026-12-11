@@ -1626,7 +1626,7 @@ async def on_startup(app: web.Application) -> None:
         raise RuntimeError("VSK_DATABASE_URL is required on Render.")
     if DB.postgres_url:
         from psycopg import AsyncConnection
-        async with await AsyncConnection.connect(DB.postgres_url, connect_timeout=10) as conn:
+        async with await AsyncConnection.connect(DB.postgres_url, connect_timeout=10, autocommit=True) as conn:
             cur = await conn.execute(
                 "SELECT data_type FROM information_schema.columns WHERE table_schema='public' AND table_name='events' AND column_name='id'"
             )
