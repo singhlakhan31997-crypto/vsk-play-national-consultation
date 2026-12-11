@@ -415,6 +415,7 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
             "spotlightAuto": bool(cfg_obj.get("spotlightAuto", False)),
             "spotlightSeconds": int(cfg_obj.get("spotlightSeconds", 12)),
             "spotlightStartedAt": float(cfg_obj.get("spotlightStartedAt", 0)),
+            "fullPresView": bool(cfg_obj.get("fullPresView", False)),
             "serverNow": now,
         }
 
@@ -821,10 +822,12 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
         if body.get("regeneratePresenterCode"):
             fields.append("presenter_code = ?")
             vals.append(_gen_code(6))
-        if any(k in body for k in ("leadCanPresent", "spotlightGroup", "spotlightAuto", "spotlightSeconds")):
+        if any(k in body for k in ("leadCanPresent", "spotlightGroup", "spotlightAuto", "spotlightSeconds", "fullPresView")):
             cfg_obj = json.loads(sess.get("config_json") or "{}")
             if "leadCanPresent" in body:
                 cfg_obj["leadCanPresent"] = bool(body["leadCanPresent"])
+            if "fullPresView" in body:
+                cfg_obj["fullPresView"] = bool(body["fullPresView"])
             if "spotlightGroup" in body:
                 cfg_obj["spotlightGroup"] = max(0, min(6, int(body["spotlightGroup"])))
                 if "spotlightAuto" not in body:

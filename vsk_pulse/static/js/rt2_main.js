@@ -439,6 +439,7 @@ async function runModerator(initialCode) {
               <button class="btn btn-sm ${s.joiningOpen ? 'btn-green' : 'btn-gold'}" id="mc-join">${s.joiningOpen ? 'Joining Open' : 'Joining Closed'}</button>
               <button class="btn btn-sm ${s.submissionsOpen ? 'btn-green' : 'btn-red'}" id="mc-sub">${s.submissionsOpen ? 'Collection Open' : 'Collection Paused'}</button>
               <button class="btn btn-sm ${s.leadCanPresent ? 'btn-green' : 'btn-ghost'}" id="mc-lead-pres" title="Allow Lead State delegates to control slides directly from their screen">Lead Slide Control: ${s.leadCanPresent ? 'ON' : 'OFF'}</button>
+              <button class="btn btn-sm ${s.fullPresView ? 'btn-green' : 'btn-ghost'}" id="mc-full-pres" title="Hide auditorium headers/margins during presentation so only the full PPT slide is shown">Full PPT View: ${s.fullPresView ? 'ON' : 'OFF'}</button>
               <button class="btn btn-sm btn-ghost" id="mc-regen-pres">New Presenter Code</button>
             </div>
           </div>
@@ -628,6 +629,8 @@ async function runModerator(initialCode) {
     document.getElementById('mc-join').onclick = () => ctrl({ joiningOpen: !s.joiningOpen });
     document.getElementById('mc-sub').onclick = () => ctrl({ submissionsOpen: !s.submissionsOpen });
     document.getElementById('mc-lead-pres').onclick = () => ctrl({ leadCanPresent: !s.leadCanPresent });
+    const fullPresBtn = document.getElementById('mc-full-pres');
+    if (fullPresBtn) fullPresBtn.onclick = () => ctrl({ fullPresView: !s.fullPresView });
     document.getElementById('mc-regen-pres').onclick = () => ctrl({ regeneratePresenterCode: true });
     const spPrev = document.getElementById('mc-slide-prev');
     const spNext = document.getElementById('mc-slide-next');
@@ -1616,6 +1619,14 @@ async function runDisplay(code) {
     if (s.displayMode === 'presentation' && ap?.slides?.length) {
       const idx = Math.min(s.activeSlideIdx, ap.slides.length - 1);
       if (ap.slides[idx + 1]) { const img = new Image(); img.src = ap.slides[idx + 1]; }
+      if (s.fullPresView) {
+        APP.innerHTML = `
+          <div style="position:fixed;inset:0;background:#0B1220;display:flex;align-items:center;justify-content:center;overflow:hidden;margin:0;padding:0">
+            <img src="${ap.slides[idx]}" alt="Presentation Slide ${idx + 1}" style="width:100vw;height:100dvh;object-fit:contain;display:block">
+          </div>
+        `;
+        return;
+      }
       bodyHtml = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
           <div>
