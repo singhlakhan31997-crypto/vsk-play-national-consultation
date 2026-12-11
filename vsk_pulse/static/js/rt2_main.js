@@ -836,7 +836,19 @@ async function runModerator(initialCode) {
     }
   }
 
-  if (code) connectWs(code, 'moderator', 0, () => refresh());
+  if (code) {
+    connectWs(code, 'moderator', 0, (msg) => {
+      if (msg.type === 'rt2_slide' && state?.session) {
+        state.session.activePresGroup = msg.group;
+        state.session.activeSlideIdx = msg.slideIdx;
+        renderControl();
+        return;
+      }
+      const qPanel = document.getElementById('grp-q-panel');
+      if (qPanel && qPanel.style.display !== 'none') return;
+      refresh();
+    });
+  }
   refresh();
 }
 
@@ -877,26 +889,37 @@ async function runParticipant(code) {
   }
 
   let lastActivePresGroup = 0;
+  let lastDisplayMode = '';
 
   async function refresh() {
     await flushOfflineQueue();
     state = await api(`/api/rt2/sessions/${code}/state?role=participant&token=${encodeURIComponent(token)}`);
     const curPresGroup = state?.session?.activePresGroup || 0;
-    if (curPresGroup !== lastActivePresGroup) {
-      lastActivePresGroup = curPresGroup;
+    const curDisplayMode = state?.session?.displayMode || '';
+    if (curDisplayMode === 'presentation' && (lastDisplayMode !== 'presentation' || curPresGroup !== lastActivePresGroup)) {
+      viewMode = 'auto';
       browseMode = false;
+    } else if (lastDisplayMode === 'presentation' && curDisplayMode !== 'presentation') {
+      viewMode = 'auto';
+      presFull = false;
     }
+    lastActivePresGroup = curPresGroup;
+    lastDisplayMode = curDisplayMode;
+
     const hasPubPres = Boolean(state.publishedPresentations?.[curPresGroup] || Object.keys(state.publishedPresentations || {}).length);
+    const activeEl = document.activeElement;
+    const isTypingInBox = activeEl && (activeEl.id === 'pt-sugg-in' || activeEl.id === 'pt-entity' || activeEl.id === 'pt-org' || activeEl.id === 'pt-name');
+
     if (!state.participant) {
-      renderJoin();
+      if (!isTypingInBox) renderJoin();
     } else if (viewMode === 'presentation' && hasPubPres) {
       renderPresentation();
-    } else if (viewMode === 'auto' && state.session.displayMode === 'presentation' && state.publishedPresentations?.[curPresGroup]) {
+    } else if (viewMode === 'auto' && curDisplayMode === 'presentation' && state.publishedPresentations?.[curPresGroup]) {
       renderPresentation();
     } else if (state.participant.submittedAll && viewMode !== 'questions') {
       renderWaitingPresentation();
     } else {
-      renderQuestions();
+      if (!isTypingInBox) renderQuestions();
     }
   }
 

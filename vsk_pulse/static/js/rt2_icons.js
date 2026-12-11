@@ -61,10 +61,17 @@ export function connectWs(code, role, groupNum, onEvent) {
   let ws = null;
   let closed = false;
   let timer = null;
+  let hasConnectedOnce = false;
   function open() {
     if (closed) return;
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     ws = new WebSocket(`${proto}//${location.host}/ws/rt2/${encodeURIComponent(code)}?role=${encodeURIComponent(role)}&group=${groupNum || 0}`);
+    ws.onopen = () => {
+      if (hasConnectedOnce) {
+        onEvent({ type: 'rt2_refresh', reason: 'reconnect' });
+      }
+      hasConnectedOnce = true;
+    };
     ws.onmessage = (ev) => {
       try {
         const msg = JSON.parse(ev.data);
@@ -75,10 +82,23 @@ export function connectWs(code, role, groupNum, onEvent) {
       if (!closed) timer = setTimeout(open, 2000);
     };
   }
+  const onVisible = () => {
+    if (!closed && document.visibilityState === 'visible') {
+      onEvent({ type: 'rt2_refresh', reason: 'visible' });
+    }
+  };
+  document.addEventListener('visibilitychange', onVisible);
+  const fallbackPoll = setInterval(() => {
+    if (!closed && (!ws || ws.readyState !== WebSocket.OPEN)) {
+      onEvent({ type: 'rt2_refresh', reason: 'poll' });
+    }
+  }, 8000);
   open();
   return () => {
     closed = true;
     clearTimeout(timer);
+    clearInterval(fallbackPoll);
+    document.removeEventListener('visibilitychange', onVisible);
     if (ws) ws.close();
   };
 }
