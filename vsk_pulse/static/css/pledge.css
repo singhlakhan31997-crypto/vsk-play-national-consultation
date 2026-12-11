@@ -439,7 +439,8 @@ html, body {
 .pl-tile-stroke-rect {
   fill: none;
   stroke: var(--pl-teal);
-  stroke-width: 4;
+  stroke-width: 3.5px;
+  vector-effect: non-scaling-stroke;
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
   stroke-linecap: round;
