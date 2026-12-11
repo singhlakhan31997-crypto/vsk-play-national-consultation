@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import logging
 import secrets
@@ -72,7 +73,15 @@ def register_rt2_routes(app: web.Application, helpers: dict[str, Any]) -> None:
     entity_lookup, entity_list = _build_entity_map(seed)
 
     async def _init_rt2_schema(_app: web.Application) -> None:
-        schema_sql = RT2_SCHEMA_PATH.read_text(encoding="utf-8")
+        schema_sql = RT2_SCHEMA_PATH.read_text(encoding="utf-8") + """
+CREATE TABLE IF NOT EXISTS rt2_slide_files (
+  session_code TEXT NOT NULL,
+  group_num INTEGER NOT NULL,
+  filename TEXT NOT NULL,
+  data_b64 TEXT NOT NULL,
+  PRIMARY KEY (session_code, group_num, filename)
+);
+"""
         if DB.writer is not None:
             await DB.writer.executescript(schema_sql)
         elif DB.pool is not None:
@@ -177,9 +186,21 @@ def register_rt2_routes(app: web.Application, helpers: dict[str, Any]) -> None:
         if "/" in fname or "\\" in fname or ".." in fname:
             raise web.HTTPBadRequest()
         fpath = RT2_SLIDES_DIR / code / f"g{gnum:02d}" / fname
-        if not fpath.is_file():
+        if fpath.is_file():
+            return web.FileResponse(fpath, headers={"Cache-Control": "public, max-age=86400"})
+        row = await DB.one(
+            "SELECT data_b64 FROM rt2_slide_files WHERE session_code = ? AND group_num = ? AND filename = ?",
+            code, gnum, fname,
+        )
+        if not row:
             raise web.HTTPNotFound()
-        return web.FileResponse(fpath, headers={"Cache-Control": "public, max-age=86400"})
+        raw = base64.b64decode(row["data_b64"])
+        try:
+            fpath.parent.mkdir(parents=True, exist_ok=True)
+            fpath.write_bytes(raw)
+        except Exception:
+            pass
+        return web.Response(body=raw, content_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
 
     # ── Seed & Session Creation ─────────────────────────────────────────────────
 
@@ -1013,6 +1034,11 @@ def register_rt2_routes(app: web.Application, helpers: dict[str, Any]) -> None:
             return web.json_response({"error": f"Presentation conversion failed: {exc}"}, status=400)
 
         now = time.time()
+        slides_dir = RT2_SLIDES_DIR / code / f"g{gnum:02d}"
+        slide_blobs = [
+            (png.name, base64.b64encode(png.read_bytes()).decode("ascii"))
+            for png in sorted(slides_dir.glob("slide_*.png"))
+        ]
         async with DB.write():
             await DB.execute(
                 """INSERT INTO rt2_presentations (session_code, group_num, filename, file_type, original_path, slide_count, slides_json, status, uploaded_at)
@@ -1027,6 +1053,12 @@ def register_rt2_routes(app: web.Application, helpers: dict[str, Any]) -> None:
                      uploaded_at = excluded.uploaded_at""",
                 (code, gnum, filename, ftype, str(orig_path), len(slide_urls), json.dumps(slide_urls), now),
             )
+            await DB.execute("DELETE FROM rt2_slide_files WHERE session_code = ? AND group_num = ?", (code, gnum))
+            for fname, b64 in slide_blobs:
+                await DB.execute(
+                    "INSERT INTO rt2_slide_files (session_code, group_num, filename, data_b64) VALUES (?, ?, ?, ?)",
+                    (code, gnum, fname, b64),
+                )
             if sess["active_pres_group"] == gnum:
                 await DB.execute(
                     "UPDATE rt2_sessions SET active_slide_idx = 0, updated_at = ? WHERE code = ?",
@@ -1049,6 +1081,7 @@ def register_rt2_routes(app: web.Application, helpers: dict[str, Any]) -> None:
         now = time.time()
         async with DB.write():
             await DB.execute("DELETE FROM rt2_presentations WHERE session_code = ? AND group_num = ?", (code, gnum))
+            await DB.execute("DELETE FROM rt2_slide_files WHERE session_code = ? AND group_num = ?", (code, gnum))
             if sess["active_pres_group"] == gnum:
                 next_mode = "progress" if sess["display_mode"] == "presentation" else sess["display_mode"]
                 await DB.execute(
