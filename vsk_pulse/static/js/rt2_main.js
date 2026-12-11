@@ -1567,7 +1567,7 @@ async function runDisplay(code) {
         bodyHtml = `
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;flex-shrink:0">
             <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-              <span class="pill" style="background:${spotGrp.color};color:#19263d;font-size:15px;padding:5px 14px;font-weight:800">GROUP 0${spotGrp.groupNumber} SPOTLIGHT</span>
+              <span class="pill" style="background:${spotGrp.color};color:#FFFFFF;text-shadow:0 1px 2px rgba(0,0,0,0.28);font-size:15px;padding:5px 14px;font-weight:800">GROUP 0${spotGrp.groupNumber} SPOTLIGHT</span>
               <h1 style="font-size:clamp(24px,2.8vw,38px);color:var(--ink);margin:0">${esc(spotGrp.name)}</h1>
             </div>
             <div style="display:flex;gap:8px;align-items:center">
