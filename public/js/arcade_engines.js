@@ -165,7 +165,7 @@ function bindCatcherGame(root, q, mg, ctx, teamMeta) {
   const H = cv.height;
 
   const mascotSprite = new Image();
-  mascotSprite.src = teamMeta?.idle || '/assets/mascots/aivi_idle.webp';
+  mascotSprite.src = teamMeta?.icon || teamMeta?.idle || '/assets/icons/ai_insights.webp';
 
   mg._doneIds = mg._doneIds || [];
   const doneSet = new Set(mg._doneIds);
@@ -322,7 +322,7 @@ function bindCatcherGame(root, q, mg, ctx, teamMeta) {
         mg._doneIds.push(d.idx);
         if (d.target === 'BAD') {
           dodgedBad++;
-          pops.push({ x: d.x, y: H - 24, text: `Blocked ✓`, color: '#4057D6', life: 0.8 });
+          pops.push({ x: d.x, y: H - 24, text: `Blocked ✓`, color: '#1E40AF', life: 0.8 });
           setFeedback(root, `Clean dodge! Avoided: ${d.text}`, 'ok');
         } else {
           combo = 1;
@@ -367,14 +367,14 @@ function bindCatcherGame(root, q, mg, ctx, teamMeta) {
       g.fillStyle = '#FFFFFF';
       g.fill();
       g.lineWidth = 3;
-      g.strokeStyle = '#243047';
+      g.strokeStyle = '#0F172A';
       g.stroke();
 
       // Top indicator chip
       g.fillStyle = '#FFF2CE';
       drawRoundedRect(g, d.x - d.w / 2 + 8, d.y - 14, 26, 26, 8);
       g.fill();
-      g.fillStyle = '#243047';
+      g.fillStyle = '#0F172A';
       g.font = 'bold 14px "DM Sans", sans-serif';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
@@ -391,15 +391,15 @@ function bindCatcherGame(root, q, mg, ctx, teamMeta) {
     const bx = playerX;
     const by = catchY;
     drawRoundedRect(g, bx - 64, by + 4, 128, 30, 14);
-    g.fillStyle = teamMeta?.color || '#FFBE45';
+    g.fillStyle = teamMeta?.color || '#D97706';
     g.fill();
     g.lineWidth = 3.5;
-    g.strokeStyle = '#243047';
+    g.strokeStyle = '#0F172A';
     g.stroke();
     if (mascotSprite.complete && mascotSprite.naturalWidth) {
       g.drawImage(mascotSprite, bx - 24, by - 36, 48, 48);
     }
-    g.fillStyle = '#243047';
+    g.fillStyle = '#0F172A';
     g.font = '800 12px "Bricolage Grotesque", sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
@@ -418,9 +418,9 @@ function bindCatcherGame(root, q, mg, ctx, teamMeta) {
     if (hintLeft > 0) {
       g.globalAlpha = Math.min(1, hintLeft);
       drawRoundedRect(g, W / 2 - 145, 18, 290, 36, 18);
-      g.fillStyle = '#243047';
+      g.fillStyle = '#0F172A';
       g.fill();
-      g.fillStyle = '#FFBE45';
+      g.fillStyle = '#D97706';
       g.font = '800 14px "DM Sans", sans-serif';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
@@ -457,7 +457,7 @@ function bindRunnerGame(root, q, mg, ctx, teamMeta) {
   const H = cv.height;
 
   const mascotSprite = new Image();
-  mascotSprite.src = teamMeta?.celebrate || '/assets/mascots/attu_celebrate.webp';
+  mascotSprite.src = teamMeta?.icon || teamMeta?.celebrate || '/assets/icons/attendance.webp';
 
   const waves = q.waves || [];
   mg._choices = mg._choices || [];
@@ -600,7 +600,7 @@ function bindRunnerGame(root, q, mg, ctx, teamMeta) {
     }
 
     // Draw 3-Lane Highway
-    g.fillStyle = '#243047';
+    g.fillStyle = '#0F172A';
     g.fillRect(0, 0, W, H);
     for (let li = 0; li < 3; li++) {
       g.fillStyle = li === lane ? 'rgba(255,190,69,0.14)' : 'rgba(255,255,255,0.04)';
@@ -629,10 +629,10 @@ function bindRunnerGame(root, q, mg, ctx, teamMeta) {
         g.fillStyle = isRight ? '#DCF8EF' : isHit ? '#FFE7E2' : '#FFFFFF';
         g.fill();
         g.lineWidth = 3.5;
-        g.strokeStyle = isRight ? '#137D5F' : isHit ? '#BD4533' : (li === lane ? '#FFBE45' : '#4057D6');
+        g.strokeStyle = isRight ? '#137D5F' : isHit ? '#BD4533' : (li === lane ? '#D97706' : '#1E40AF');
         g.stroke();
 
-        g.fillStyle = '#243047';
+        g.fillStyle = '#0F172A';
         g.font = '800 13px "DM Sans", sans-serif';
         g.textAlign = 'center';
         g.textBaseline = 'middle';
@@ -655,9 +655,9 @@ function bindRunnerGame(root, q, mg, ctx, teamMeta) {
     if (hintLeft > 0) {
       g.globalAlpha = Math.min(1, hintLeft);
       drawRoundedRect(g, W / 2 - 150, H - 135, 300, 34, 17);
-      g.fillStyle = '#FFBE45';
+      g.fillStyle = '#D97706';
       g.fill();
-      g.fillStyle = '#243047';
+      g.fillStyle = '#0F172A';
       g.font = '800 13px "DM Sans", sans-serif';
       g.textAlign = 'center';
       g.textBaseline = 'middle';

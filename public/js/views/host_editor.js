@@ -325,7 +325,7 @@ export function renderGameEditorModal(editState, { mechanics = [], teams = [] } 
               <input id="ed-pillar" class="input ed-sm" value="${escapeHtml(g.pillar || '')}">
             </label>
             <label class="field-label" style="margin:0;font-size:12px">
-              Mascot Host
+              Pillar Group
               <select id="ed-team" class="select ed-sm">
                 ${teams.map((t) => `<option value="${t.index}" ${Number(g.teamIndex) === t.index ? 'selected' : ''}>${escapeHtml(t.mascot)} (${escapeHtml(t.pillar)})</option>`).join('')}
               </select>

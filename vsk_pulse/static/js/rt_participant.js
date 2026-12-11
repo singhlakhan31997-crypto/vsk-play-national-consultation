@@ -1,6 +1,6 @@
 /** VSK Roundtable Simplified Mobile Participant & Dual-Role Lead Team Workspace */
 import { escapeHtml } from './api.js';
-import { renderRoundtableRing, groupColors } from './rt_visuals.js';
+import { renderRoundtableRing, groupColors, groupIconUrl } from './rt_visuals.js';
 
 export function renderRtParticipant({ code, snap, entities, connected, timeLeft, local }) {
   // 1. No session code -> clean PIN entry
@@ -104,7 +104,7 @@ export function renderRtParticipant({ code, snap, entities, connected, timeLeft,
       <div style="background:linear-gradient(135deg,${pal.bg} 0%,#FFFFFF 115%);border-bottom:2px solid var(--line);padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div style="display:flex;gap:12px;align-items:center;min-width:0">
           <div style="width:52px;height:52px;border-radius:15px;background:#FFFFFF;border:2px solid var(--ink);box-shadow:0 2px 0 var(--ink);display:grid;place-items:center;flex-shrink:0">
-            <img src="/static/assets/mascots/${escapeHtml(grp.mascot)}_${activeQ?.status === 'active' ? 'celebrate' : 'idle'}.webp" alt="" style="width:42px;height:42px;object-fit:contain">
+            <img src="${groupIconUrl(grp)}" alt="${escapeHtml(grp.name)}" style="width:42px;height:42px;object-fit:contain">
           </div>
           <div style="min-width:0">
             <span class="badge" style="background:${pal.pill};color:${pal.ink};border-color:var(--ink)">Group ${String(grp.groupNumber).padStart(2, '0')} · ${escapeHtml(grp.name)}</span>

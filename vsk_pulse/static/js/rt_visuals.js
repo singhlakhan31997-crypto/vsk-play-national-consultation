@@ -25,6 +25,26 @@ const WRAP_MAP = {
   'Dadra & Nagar Haveli & Daman & Diu': 'Dadra & Nagar Haveli|& Daman & Diu',
 };
 
+const GROUP_ICON_MAP = {
+  1: 'attendance',
+  2: 'administration',
+  3: 'accreditation',
+  4: 'adaptive_learning',
+  5: 'assessment',
+  6: 'ai_insights',
+  attu: 'attendance',
+  admi: 'administration',
+  accu: 'accreditation',
+  adap: 'adaptive_learning',
+  assi: 'assessment',
+  aivi: 'ai_insights',
+};
+
+export function groupIconUrl(g) {
+  const key = GROUP_ICON_MAP[g?.mascot] || GROUP_ICON_MAP[g?.key] || GROUP_ICON_MAP[g?.groupNumber] || (g?.mascot) || 'attendance';
+  return `/static/assets/icons/${key}.webp`;
+}
+
 export function groupColors(gn) {
   return GROUP_PALETTE[gn] || GROUP_PALETTE[1];
 }
@@ -117,7 +137,8 @@ export function renderRoundtableRing(group, { stateCounts = {}, highlightEntity 
         <circle cx="210" cy="178" r="80" fill="none" stroke="#fff8ed" stroke-width="2"/>
         ${papers}
         <circle cx="210" cy="178" r="55" fill="#fffdf7" stroke="${color}" stroke-width="2"/>
-        <rect x="175" y="135" width="70" height="16" rx="8" fill="${color}"/>
+        <image href="${groupIconUrl(group)}" x="197" y="110" width="26" height="26"/>
+        <rect x="175" y="138" width="70" height="16" rx="8" fill="${color}"/>
         <text x="210" y="147" text-anchor="middle" font-size="10" font-weight="800" fill="#19263d">GROUP 0${gn}</text>
         ${titleLines.map((l, j) => `
           <text x="210" y="${titleLines.length === 1 ? 171 : 164 + j * 14}" text-anchor="middle" font-size="13" font-weight="800" fill="#19263d">${escapeHtml(l)}</text>

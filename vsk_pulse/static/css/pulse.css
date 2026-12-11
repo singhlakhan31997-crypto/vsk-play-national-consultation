@@ -3,43 +3,43 @@
    Refined VSK PLAY x Mentimeter Presentation Design System
    ========================================================================== */
 :root {
-  --navy: #131B33;
-  --ink: #243047;
-  --ink-soft: #52627E;
-  --ink-mut: #7A89A6;
-  --bg: #F3F6FE;
-  --ivory: #FFF6E5;
+  --navy: #0F172A;
+  --ink: #0F172A;
+  --ink-soft: #475569;
+  --ink-mut: #64748B;
+  --bg: #F4F6FA;
+  --ivory: #EEF2FF;
   --surface: #FFFFFF;
-  --surface-subtle: #F7F9FF;
-  --line: #E1E7F5;
-  --line-strong: #C7D2EC;
+  --surface-subtle: #F8FAFC;
+  --line: #CBD5E1;
+  --line-strong: #94A3B8;
 
-  --indigo: #4057D6;
-  --indigo-dark: #28399E;
-  --cobalt: #4057D6;
-  --cobalt-dark: #28399E;
-  --cobalt-soft: #EEF2FF;
+  --indigo: #1E40AF;
+  --indigo-dark: #1E3A8A;
+  --cobalt: #1E40AF;
+  --cobalt-dark: #1E3A8A;
+  --cobalt-soft: #EFF6FF;
 
   --marigold: #FFBE45;
   --marigold-dark: #B87A08;
   --amber: #B87A08;
   --amber-soft: #FFF5D2;
 
-  --mint: #26B88F;
-  --mint-dark: #137D5F;
-  --emerald: #137D5F;
-  --emerald-soft: #E5FBF3;
+  --mint: #059669;
+  --mint-dark: #065F46;
+  --emerald: #059669;
+  --emerald-soft: #D1FAE5;
 
-  --terracotta: #F47C68;
-  --terracotta-dark: #BD4533;
-  --crimson: #BD4533;
-  --crimson-soft: #FFEAE6;
+  --terracotta: #DC2626;
+  --terracotta-dark: #991B1B;
+  --crimson: #DC2626;
+  --crimson-soft: #FEE2E2;
 
-  --led-bg: #131B33;
-  --led-surface: #1B2645;
+  --led-bg: #0B1220;
+  --led-surface: #131C31;
 
-  --sh-soft: 0 10px 28px rgba(36, 48, 71, 0.08);
-  --sh-card: 0 5px 0 #DCE3F5;
+  --sh-soft: 0 10px 28px rgba(15, 23, 42, 0.08);
+  --sh-card: 0 5px 0 #CBD5E1;
   --font-display: "Bricolage Grotesque", Georgia, system-ui, sans-serif;
   --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
 }
@@ -210,7 +210,7 @@ a { color: inherit; }
 .dot-live.off { background: var(--terracotta); box-shadow: none; }
 
 /* Landing Page */
-.container { max-width: 1180px; margin: 0 auto; padding: 28px 24px 64px; }
+.container { max-width: 1180px; margin: 0 auto; padding: 12px 24px 56px; }
 .card {
   background: var(--surface);
   border: 2.5px solid var(--ink);
@@ -244,7 +244,7 @@ a { color: inherit; }
 .hero-join-box { position: relative; z-index: 2; background: #FFFFFF; color: var(--ink); border: 3px solid var(--ink); border-radius: 22px; box-shadow: 0 7px 0 var(--ink); padding: 24px; }
 .hero-join-box h2 { font-size: 22px; margin: 0 0 6px; }
 
-.modules-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.modules-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
 .module-card { background: var(--surface); border: 2.5px solid var(--line); border-radius: 22px; box-shadow: var(--sh-card); padding: 22px; display: flex; flex-direction: column; gap: 12px; transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease; }
 .module-card:hover { transform: translateY(-2px); border-color: var(--indigo); box-shadow: 0 7px 0 var(--indigo); }
 .module-card.featured { border: 3px solid var(--indigo); background: linear-gradient(180deg, #F6F8FF 0%, #FFFFFF 35%); box-shadow: 0 7px 0 var(--indigo); }
@@ -425,7 +425,7 @@ a { color: inherit; }
    ========================================================================== */
 .screen-shell {
   min-height: 100vh;
-  background: linear-gradient(155deg, #121A32 0%, #1B274C 55%, #162142 100%);
+  background: linear-gradient(155deg, #0B1220 0%, #172554 55%, #0F172A 100%);
   color: #FFFFFF;
   display: flex;
   flex-direction: column;

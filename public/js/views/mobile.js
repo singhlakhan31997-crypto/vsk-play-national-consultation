@@ -1,4 +1,4 @@
-import { spriteAnim, mascotImg, countdownOverlay, raceTrack } from '../components.js';
+import { spriteAnim, mascotImg, countdownOverlay, raceTrack, corpIcon } from '../components.js';
 import { boom, escapeHtml, vibrate } from '../fx.js';
 import { sfx } from '../audio.js';
 import { renderArcadeBody, bindArcadeGame } from '../arcade_engines.js';
@@ -194,7 +194,7 @@ export function renderMiniGameBody(q, mg, snap, timeLeft) {
         <p class="mg-feedback ${mg.feedbackKind}" id="mg-fb">${escapeHtml(mg.feedback)}</p>
         <div style="display:grid;grid-template-columns:1fr 1.6fr;gap:8px;margin-top:10px">
           <button type="button" class="btn btn-ghost btn-sm" id="lasso-clear">↺ Clear</button>
-          <button type="button" class="btn btn-sun" id="lasso-lock" ${mg.closed ? '' : 'disabled'}>🔒 Lock Cluster!</button>
+          <button type="button" class="btn btn-sun" id="lasso-lock" ${mg.closed ? '' : 'disabled'}>${corpIcon('lock', 15)} Lock Cluster!</button>
         </div>
         <p style="text-align:center;font-size:11px;color:var(--ink-mut);margin:6px 0 0;font-weight:700" id="mg-room-progress">
           ${snap.stats.submittedCurrent} / ${snap.stats.totalPlayers} squadmates finished
@@ -307,7 +307,7 @@ export function renderMobile({ snap, content, local, timeLeft, connected, soundE
           <div class="m-hud-right">
             <span class="dot-live ${connected ? '' : 'off'}"></span>
             <button type="button" class="btn btn-ghost btn-sm" style="min-height:34px;padding:4px 8px;font-size:12px" data-action="toggle-lang">${i18n.label()}</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-action="toggle-sound">${soundEnabled ? '🔊' : '🔇'}</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="toggle-sound">${corpIcon(soundEnabled ? 'volumeOn' : 'volumeOff', 15)}</button>
           </div>
         </div>
 
@@ -361,7 +361,7 @@ export function renderMobile({ snap, content, local, timeLeft, connected, soundE
         <div class="score-badge num">${me.totalScore.toLocaleString()} pts</div>
         <span class="dot-live ${connected ? '' : 'off'}" title="${connected ? 'Connected live' : 'Reconnecting'}"></span>
         <button type="button" class="btn btn-ghost btn-sm" style="min-height:34px;padding:4px 8px;font-size:11px" data-action="toggle-lang">${i18n.label()}</button>
-        <button type="button" class="btn btn-ghost btn-sm" style="min-height:34px;padding:4px 9px" data-action="toggle-sound">${soundEnabled ? '🔊' : '🔇'}</button>
+        <button type="button" class="btn btn-ghost btn-sm" style="min-height:34px;padding:4px 9px" data-action="toggle-sound">${corpIcon(soundEnabled ? 'volumeOn' : 'volumeOff', 15)}</button>
       </div>
     </div>
   `;
@@ -376,7 +376,7 @@ export function renderMobile({ snap, content, local, timeLeft, connected, soundE
     const teamData = snap.teams[me.teamIndex];
     bodyHtml = `
       <section class="squad-banner pop-in" style="background:linear-gradient(160deg, ${team.soft} 0%, #FFFFFF 80%);border-color:${team.dark};box-shadow:0 7px 0 ${team.dark}">
-        <span style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:${team.dark}">Your Mascot Squad</span>
+        <span style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:${team.dark}">Your 6A Pillar Squad</span>
         <div style="display:flex;justify-content:center;margin:8px 0">
           ${spriteAnim(team, 112)}
         </div>
@@ -562,12 +562,12 @@ export function renderMobile({ snap, content, local, timeLeft, connected, soundE
 
           <div class="r2-clue-card">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
-              <span style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--indigo)">🔍 Your Secret Field Clue (#${(r2.myClueIdx ?? 0) + 1})</span>
+              <span style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--indigo)">${corpIcon('search', 13)} Your Secret Field Clue (#${(r2.myClueIdx ?? 0) + 1})</span>
               <span class="num" style="font-size:11px;font-weight:800;color:var(--ink-mut)">${shared.length}/${c.cluesCount} shared</span>
             </div>
             <p style="margin:0 0 10px;font-size:13px;font-weight:600;color:var(--ink)">${escapeHtml(r2.myClueText || '')}</p>
             <button type="button" class="btn ${myShared ? 'btn-mint' : 'btn-primary'} btn-sm" id="r2-share-clue-btn" data-my-clue="${r2.myClueIdx ?? 0}" data-shared="${myShared ? '1' : '0'}" ${shared.length >= c.cluesCount && myShared ? 'disabled' : ''}>
-              ${myShared ? (shared.length >= c.cluesCount ? '✓ All Field Clues Uncovered' : '🔓 Unlock Extra Squad Clue') : '📢 Share My Clue to Squad'}
+              ${myShared ? (shared.length >= c.cluesCount ? `${corpIcon('check', 14)} All Field Clues Uncovered` : `${corpIcon('unlock', 14)} Unlock Extra Squad Clue`) : `${corpIcon('megaphone', 14)} Share My Clue to Squad`}
             </button>
           </div>
 
@@ -607,7 +607,7 @@ export function renderMobile({ snap, content, local, timeLeft, connected, soundE
     const r2 = snap.round2 || {};
     const c = r2.case;
     const ans = me.currentAnswer;
-    const badge = ans ? (ans.correct ? '🕵️ CASE CRACKED!' : '🔍 ALMOST THERE!') : '⏱ TIME EXPIRED';
+    const badge = ans ? (ans.correct ? 'CASE CRACKED!' : 'ALMOST THERE!') : 'TIME EXPIRED';
     bodyHtml = `
       <section class="card pop-in" style="border-color:${team.dark};background:linear-gradient(180deg, ${team.soft} 0%, #FFFFFF 45%)">
         <div style="display:flex;align-items:center;gap:14px">
@@ -632,8 +632,8 @@ export function renderMobile({ snap, content, local, timeLeft, connected, soundE
   } else {
     const myStanding = snap.leaderboard.find((x) => x.teamIndex === me.teamIndex);
     bodyHtml = `
-      <section class="squad-banner pop-in" style="background:linear-gradient(160deg, #FFF5D2 0%, #FFFFFF 80%);border-color:var(--marigold-dark);box-shadow:0 7px 0 var(--marigold-dark)">
-        <span style="font-size:12px;font-weight:800;text-transform:uppercase;color:var(--marigold-dark)">🏆 National Intelligence Finale</span>
+      <section class="squad-banner pop-in" style="background:linear-gradient(160deg, #FEF3C7 0%, #FFFFFF 80%);border-color:var(--marigold-dark);box-shadow:0 7px 0 var(--marigold-dark)">
+        <span style="font-size:12px;font-weight:800;text-transform:uppercase;color:var(--marigold-dark)">${corpIcon('trophy', 14)} National Intelligence Finale</span>
         <div style="display:flex;justify-content:center;margin:8px 0">${mascotImg(team, 'celebrate', 112, 'mascot-bob')}</div>
         <h2>${escapeHtml(team.name)} · #${myStanding?.rank || '–'} in India!</h2>
         <p style="font-weight:700;color:var(--ink-soft);margin:6px 0 0">Your Total Score: <b style="color:var(--indigo)">${me.totalScore.toLocaleString()} pts</b></p>

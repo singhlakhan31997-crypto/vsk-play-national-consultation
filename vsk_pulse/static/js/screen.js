@@ -68,7 +68,7 @@ export function renderScreen({ snap, connected, timeLeft }) {
 
         <div class="ai-hero-banner">
           <div class="ai-aivi-avatar">
-            <img src="/static/assets/mascots/aivi_celebrate.webp" alt="Aivi AI Insights">
+            <img src="/static/assets/icons/ai_insights.webp" alt="AI Insights">
           </div>
           <div>
             <span class="badge badge-amber" style="margin-bottom:6px">Consolidated Hall Conclusion</span>
@@ -183,8 +183,11 @@ export function renderScreen({ snap, connected, timeLeft }) {
     <div class="screen-shell">
       <header class="screen-header">
         <div style="display:flex;align-items:center;gap:14px">
-          <img src="/static/assets/vsk_play_logo.webp" alt="VSK PLAY" style="height:50px;width:auto;object-fit:contain">
-          <span class="badge" style="background:rgba(255,255,255,0.14);color:#E8EEFF;border-color:rgba(255,255,255,0.22)">VSK Pulse · National Consultation 2026</span>
+          <img src="/static/assets/national_consultation_2026.webp" alt="National Consultation 2026" style="height:56px;width:auto;object-fit:contain">
+          <span class="badge" style="background:rgba(255,255,255,0.14);color:#E8EEFF;border-color:rgba(255,255,255,0.22)">VSK Pulse</span>
+        </div>
+        <div style="flex:1;display:flex;justify-content:center;align-items:center">
+          <img src="/static/assets/official_logos_pill.webp" alt="MoE · NCERT · Govt of Assam" style="height:66px;width:auto;object-fit:contain;border-radius:99px;background:#FFF;padding:4px 16px">
         </div>
         <div style="display:flex;align-items:center;gap:10px">
           <span class="badge badge-live"><span class="dot-live ${connected ? '' : 'off'}"></span> ${snap.stats.participants} Live</span>

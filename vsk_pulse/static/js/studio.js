@@ -3,13 +3,14 @@ import { renderHeader } from './landing.js';
 import { renderResultsView } from './charts.js';
 import { renderWordCloud } from './wordcloud.js';
 
-function renderQuestionModal(editing, meta) {
+function renderQuestionModal(editing, meta, segments = []) {
   if (!editing) return '';
   const q = editing;
   const cfg = q.config || {};
   const types = meta?.questionTypes || [];
   const optsText = (cfg.options || []).join('\n');
   const needsOptions = ['single_choice', 'multiple_choice', 'ranking'].includes(q.qType);
+  const segSuggestions = Array.from(new Set(['Presentation 1', 'Presentation 2', 'Presentation 3', 'Presentation 4', ...segments]));
 
   return `
     <div class="modal-backdrop" id="q-modal-backdrop">
@@ -19,7 +20,14 @@ function renderQuestionModal(editing, meta) {
           <button type="button" class="btn btn-ghost btn-sm" id="q-modal-close">✕</button>
         </div>
         <form id="q-editor-form">
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
+            <label class="field-label">
+              Presentation / Block
+              <input id="qe-segment" list="qe-seg-list" class="input" maxlength="60" value="${escapeHtml(cfg.segment || 'Presentation 1')}" placeholder="Presentation 1">
+              <datalist id="qe-seg-list">
+                ${segSuggestions.map((s) => `<option value="${escapeHtml(s)}">`).join('')}
+              </datalist>
+            </label>
             <label class="field-label">
               Question Type
               <select id="qe-type" class="select">
@@ -27,7 +35,7 @@ function renderQuestionModal(editing, meta) {
               </select>
             </label>
             <label class="field-label">
-              Timer (seconds, 0 = no timer)
+              Timer (sec, 0 = none)
               <input id="qe-timer" type="number" min="0" max="600" class="input num" value="${Number(cfg.timerSec ?? 60)}">
             </label>
           </div>
@@ -111,7 +119,7 @@ function renderPreviewModal(previewQ) {
         <div class="preview-split">
           <div class="phone-frame">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-              <img src="/static/assets/mascots/aivi_idle.webp" alt="Aivi" style="width:28px;height:28px">
+              <img src="/static/assets/icons/ai_insights.webp" alt="AI & Insights" style="width:28px;height:28px">
               <strong style="font-size:12px">Mobile Participant View</strong>
             </div>
             <h3 style="font-size:16px;margin:0 0 6px">${escapeHtml(previewQ.prompt)}</h3>
@@ -127,6 +135,43 @@ function renderPreviewModal(previewQ) {
             <button type="button" class="btn btn-emerald btn-sm" id="preview-activate-btn" data-qid="${escapeHtml(previewQ.id)}">▶ Launch This Question Live</button>
           </div>
         </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderImportModal(open) {
+  if (!open) return '';
+  return `
+    <div class="modal-backdrop" id="imp-backdrop">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Upload Presentation Quiz Pack">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <h2 style="font-size:20px;margin:0">Upload Presentation Quiz Pack</h2>
+          <button type="button" class="btn btn-ghost btn-sm" id="imp-close">✕</button>
+        </div>
+        <p style="font-size:13px;color:var(--ink-soft);margin:0 0 12px">
+          Upload a single <b>.json</b>, <b>.docx</b>, <b>.txt</b>, or <b>.md</b> file containing all your Presentations and their quizzes. All presentation-wise slides will be created automatically in this room.
+        </p>
+        <form id="imp-form" style="display:grid;gap:12px">
+          <label class="field-label">
+            Select Document (.json / .docx / .txt / .md)
+            <input id="imp-file" type="file" accept=".json,.docx,.txt,.md" class="input" style="padding:8px">
+          </label>
+          <label class="field-label">
+            Or Paste Structured Text / JSON directly
+            <textarea id="imp-raw" class="textarea" rows="6" placeholder="# Presentation 1: Attendance&#10;Q: Which metric matters most?&#10;Type: single_choice&#10;- Daily Attendance&#10;- Weekly Alerts&#10;&#10;# Presentation 2: Assessment&#10;Q: Rate readiness&#10;Type: rating"></textarea>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;cursor:pointer">
+            <input type="checkbox" id="imp-replace"> Replace existing slides in this session
+          </label>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+            <button type="button" class="btn btn-ghost btn-sm" id="imp-dl-sample">⬇ Download Sample JSON</button>
+            <div style="display:flex;gap:8px">
+              <button type="button" class="btn btn-ghost" id="imp-cancel">Cancel</button>
+              <button type="submit" class="btn btn-primary">Import All Quizzes →</button>
+            </div>
+          </div>
+        </form>
       </div>
     </div>
   `;
@@ -164,8 +209,7 @@ export function renderStudio({ code, modKey, sessions, snap, meta, connected, ti
             <form id="create-session-form">
               <label class="field-label">Session Title *<input id="cs-title" class="input" value="VSK National Consultation — Plenary Feedback" required></label>
               <label style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;margin-bottom:8px"><input type="checkbox" id="cs-req-state" checked> Prompt participants for State / UT</label>
-              <label style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;margin-bottom:8px"><input type="checkbox" id="cs-req-name"> Require participant Name</label>
-              <label style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;margin-bottom:16px"><input type="checkbox" id="cs-preset" checked> Load 7-type Consultation Workshop Deck</label>
+              <label style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;margin-bottom:16px"><input type="checkbox" id="cs-req-name"> Require participant Name</label>
               <button type="submit" class="btn btn-sun btn-lg" style="width:100%">Create Session &amp; Open Studio →</button>
             </form>
           </section>
@@ -186,6 +230,7 @@ export function renderStudio({ code, modKey, sessions, snap, meta, connected, ti
                     <div style="display:flex;gap:6px">
                       <a class="btn btn-ghost btn-sm" target="_blank" href="/pulse/screen/${encodeURIComponent(s.code)}">Screen ↗</a>
                       <a class="btn btn-primary btn-sm" href="/pulse/studio/${encodeURIComponent(s.code)}">Open Studio</a>
+                      <button type="button" class="btn btn-crimson btn-sm" data-del-pulse="${escapeHtml(s.code)}" title="Delete session">Delete</button>
                     </div>
                   </div>
                 `).join('')}
@@ -202,7 +247,10 @@ export function renderStudio({ code, modKey, sessions, snap, meta, connected, ti
   }
 
   const st = snap.state;
-  const qs = snap.questions || [];
+  const allQs = snap.questions || [];
+  const segments = Array.from(new Set(allQs.map((q) => q.config?.segment).filter(Boolean)));
+  const activeSeg = local.activeSegment || 'ALL';
+  const qs = activeSeg === 'ALL' ? allQs : allQs.filter((q) => (q.config?.segment || 'General') === activeSeg);
   const activeQ = snap.activeQuestion;
   const ai = snap.aiReport;
   const rep = ai?.report;
@@ -224,14 +272,47 @@ export function renderStudio({ code, modKey, sessions, snap, meta, connected, ti
     <div class="studio-shell">
       <!-- Left Slide Rail -->
       <aside class="studio-rail">
-        <div class="panel-title">
-          <span>Slides (${qs.length})</span>
-          <button type="button" class="btn btn-primary btn-sm" id="add-q-btn">+ New Slide</button>
+        <div class="panel-title" style="gap:6px;flex-wrap:wrap">
+          <span>Slides (${allQs.length})</span>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="btn btn-ghost btn-sm" id="imp-open-btn" title="Upload single doc for all presentations">📤 Upload Doc</button>
+            <button type="button" class="btn btn-primary btn-sm" id="add-q-btn">+ New</button>
+          </div>
         </div>
+        ${segments.length ? `
+          <div style="display:flex;gap:6px;align-items:center;margin-bottom:10px">
+            <select id="seg-filter-select" class="select" style="flex:1;min-width:0;padding:7px 10px;font-size:13px;font-weight:700" aria-label="Filter by Presentation">
+              <option value="ALL" ${activeSeg === 'ALL' ? 'selected' : ''}>All Presentations (${allQs.length})</option>
+              ${segments.map((sg) => {
+                const cnt = allQs.filter((q) => q.config?.segment === sg).length;
+                return `<option value="${escapeHtml(sg)}" ${activeSeg === sg ? 'selected' : ''}>${escapeHtml(sg)} (${cnt})</option>`;
+              }).join('')}
+            </select>
+            ${activeSeg !== 'ALL' ? `
+              <button type="button" class="btn btn-ghost btn-icon" id="seg-rename-btn" title="Rename Presentation">✎</button>
+              <button type="button" class="btn btn-crimson btn-icon" id="seg-del-btn" title="Delete Presentation &amp; its slides">✕</button>
+            ` : ''}
+          </div>
+        ` : ''}
         <div class="slide-list">
-          ${qs.map((q, idx) => {
+          ${qs.map((q, listIdx) => {
+            const idx = allQs.findIndex((x) => x.id === q.id);
             const isSel = activeQ?.id === q.id;
+            const seg = q.config?.segment || '';
+            const prevSeg = listIdx > 0 ? (qs[listIdx - 1].config?.segment || '') : null;
+            const showGroupHeader = activeSeg === 'ALL' && seg && seg !== prevSeg;
+            const segIdx = segments.indexOf(seg);
             return `
+              ${showGroupHeader ? `
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;padding:7px 4px 3px;min-width:0;overflow:hidden;border-top:${listIdx > 0 ? '1px solid var(--line)' : 'none'};margin-top:${listIdx > 0 ? '6px' : '0'}">
+                  <span style="flex:1;min-width:0;font-size:11px;font-weight:800;color:var(--indigo);text-transform:uppercase;letter-spacing:.05em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(seg)}</span>
+                  <div style="display:flex;gap:3px;flex-shrink:0">
+                    <button type="button" class="btn btn-ghost btn-icon" style="width:22px;height:22px;font-size:11px" data-seg-move="${segIdx}:-1" ${segIdx <= 0 ? 'disabled' : ''} title="Move Presentation Up">↑</button>
+                    <button type="button" class="btn btn-ghost btn-icon" style="width:22px;height:22px;font-size:11px" data-seg-move="${segIdx}:1" ${segIdx >= segments.length - 1 ? 'disabled' : ''} title="Move Presentation Down">↓</button>
+                    <button type="button" class="btn btn-ghost btn-icon" style="width:22px;height:22px;font-size:11px" data-seg-rename="${escapeHtml(seg)}" title="Rename">✎</button>
+                    <button type="button" class="btn btn-crimson btn-icon" style="width:22px;height:22px;font-size:11px" data-seg-del="${escapeHtml(seg)}" title="Delete Presentation">✕</button>
+                  </div>
+                </div>` : ''}
               <div class="slide-card ${isSel ? 'selected' : ''} ${q.status === 'active' ? 'live' : ''}" data-q-select="${escapeHtml(q.id)}">
                 <div class="slide-head">
                   <span>${idx + 1}. ${escapeHtml(q.qType.replace('_', ' '))}</span>
@@ -348,7 +429,8 @@ export function renderStudio({ code, modKey, sessions, snap, meta, connected, ti
       </aside>
     </div>
 
-    ${renderQuestionModal(local.editingQ, meta)}
+    ${renderQuestionModal(local.editingQ, meta, segments)}
+    ${renderImportModal(local.showImport)}
     ${renderPreviewModal(local.previewQ)}
   `;
 }
@@ -371,11 +453,27 @@ export function bindStudio(root, ctx) {
       title: root.querySelector('#cs-title').value.trim(),
       requireState: root.querySelector('#cs-req-state').checked,
       requireName: root.querySelector('#cs-req-name').checked,
-      loadPreset: root.querySelector('#cs-preset').checked,
+      loadPreset: false,
     });
   });
 
   root.querySelector('#refresh-sessions-btn')?.addEventListener('click', () => ctx.loadSessions());
+  root.querySelectorAll('[data-del-pulse]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      const code = b.dataset.delPulse;
+      if (!confirm(`Delete Pulse session ${code} permanently?`)) return;
+      const res = await fetch(`/api/pulse/sessions/${encodeURIComponent(code)}`, {
+        method: 'DELETE',
+        headers: { 'X-Moderator-Key': ctx.modKey || localStorage.getItem('vsk_pulse_mod_key') || 'vsk2026' },
+      });
+      if (res.ok) {
+        toast(`Deleted session ${code}`);
+        ctx.loadSessions();
+      } else {
+        toast('Failed to delete session');
+      }
+    });
+  });
 
   root.querySelectorAll('[data-right-tab]').forEach((b) => {
     b.addEventListener('click', () => { ctx.local.rightTab = b.dataset.rightTab; ctx.rerender(); });
@@ -383,9 +481,162 @@ export function bindStudio(root, ctx) {
 
   const qs = ctx.snap?.questions || [];
   root.querySelector('#add-q-btn')?.addEventListener('click', () => {
-    ctx.local.editingQ = { qType: 'single_choice', prompt: '', description: '', config: { options: ['Option 1', 'Option 2'], timerSec: 60, allowEdit: true, profanityFilter: true } };
+    const defSeg = ctx.local.activeSegment && ctx.local.activeSegment !== 'ALL' ? ctx.local.activeSegment : 'Presentation 1';
+    ctx.local.editingQ = { qType: 'single_choice', prompt: '', description: '', config: { segment: defSeg, options: ['Option 1', 'Option 2'], timerSec: 60, allowEdit: true, profanityFilter: true } };
     ctx.rerender();
   });
+
+  root.querySelector('#seg-filter-select')?.addEventListener('change', (ev) => {
+    ctx.local.activeSegment = ev.target.value;
+    ctx.rerender();
+  });
+
+  const renameSeg = async (oldName) => {
+    const newName = prompt('Rename Presentation:', oldName)?.trim();
+    if (!newName || newName === oldName) return;
+    const key = ctx.modKey || sessionStorage.getItem('vsk-pulse-mod-key') || 'vsk2026';
+    try {
+      const res = await fetch(`/api/pulse/sessions/${encodeURIComponent(ctx.snap.code)}/segments/rename`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Moderator-Key': key },
+        body: JSON.stringify({ oldName, newName }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Rename failed.');
+      if (ctx.local.activeSegment === oldName) ctx.local.activeSegment = newName;
+      if (data.snapshot && ctx.snap) Object.assign(ctx.snap, data.snapshot);
+      toast(`Renamed to "${newName}"`);
+      ctx.rerender();
+    } catch (err) {
+      toast(err.message);
+    }
+  };
+  root.querySelector('#seg-rename-btn')?.addEventListener('click', () => renameSeg(ctx.local.activeSegment));
+  root.querySelectorAll('[data-seg-rename]').forEach((b) => b.addEventListener('click', () => renameSeg(b.dataset.segRename)));
+
+  const deleteSeg = async (name) => {
+    if (!confirm(`Delete "${name}" and all its slides?`)) return;
+    const key = ctx.modKey || sessionStorage.getItem('vsk-pulse-mod-key') || 'vsk2026';
+    try {
+      const res = await fetch(`/api/pulse/sessions/${encodeURIComponent(ctx.snap.code)}/segments/delete`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Moderator-Key': key },
+        body: JSON.stringify({ name }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Delete failed.');
+      if (ctx.local.activeSegment === name) ctx.local.activeSegment = 'ALL';
+      if (data.snapshot && ctx.snap) Object.assign(ctx.snap, data.snapshot);
+      toast(`Deleted "${name}"`);
+      ctx.rerender();
+    } catch (err) {
+      toast(err.message);
+    }
+  };
+  root.querySelector('#seg-del-btn')?.addEventListener('click', () => deleteSeg(ctx.local.activeSegment));
+  root.querySelectorAll('[data-seg-del]').forEach((b) => b.addEventListener('click', () => deleteSeg(b.dataset.segDel)));
+
+  root.querySelectorAll('[data-seg-move]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      const [idxStr, dirStr] = b.dataset.segMove.split(':');
+      const idx = Number(idxStr);
+      const dir = Number(dirStr);
+      const segs = Array.from(new Set((ctx.snap?.questions || []).map((q) => q.config?.segment).filter(Boolean)));
+      const swapIdx = idx + dir;
+      if (swapIdx < 0 || swapIdx >= segs.length) return;
+      [segs[idx], segs[swapIdx]] = [segs[swapIdx], segs[idx]];
+      const key = ctx.modKey || sessionStorage.getItem('vsk-pulse-mod-key') || 'vsk2026';
+      const res = await fetch(`/api/pulse/sessions/${encodeURIComponent(ctx.snap.code)}/segments/reorder`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Moderator-Key': key },
+        body: JSON.stringify({ order: segs }),
+      });
+      const data = await res.json();
+      if (res.ok && data.snapshot && ctx.snap) {
+        Object.assign(ctx.snap, data.snapshot);
+        ctx.rerender();
+      }
+    });
+  });
+
+  root.querySelector('#imp-open-btn')?.addEventListener('click', () => {
+    ctx.local.showImport = true;
+    ctx.rerender();
+  });
+  if (ctx.local.showImport) {
+    const closeImp = () => { ctx.local.showImport = false; ctx.rerender(); };
+    root.querySelector('#imp-close')?.addEventListener('click', closeImp);
+    root.querySelector('#imp-cancel')?.addEventListener('click', closeImp);
+    root.querySelector('#imp-backdrop')?.addEventListener('click', (ev) => { if (ev.target.id === 'imp-backdrop') closeImp(); });
+    root.querySelector('#imp-dl-sample')?.addEventListener('click', () => {
+      const sample = {
+        presentations: [
+          {
+            name: 'Presentation 1: Attendance',
+            questions: [
+              { qType: 'single_choice', prompt: 'Which attendance insight is most urgent in your State?', options: ['Early Dropout Alert', 'Teacher Attendance Sync', 'Block-level Dashboard'], timerSec: 60 },
+              { qType: 'yes_no', prompt: 'Are all blocks reporting daily attendance via VSK?', timerSec: 45 },
+            ],
+          },
+          {
+            name: 'Presentation 2: Assessment',
+            questions: [
+              { qType: 'rating', prompt: 'Rate your State assessment data readiness (1-5)', timerSec: 45 },
+              { qType: 'word_cloud', prompt: 'One word for improving learning assessments', timerSec: 60 },
+            ],
+          },
+        ],
+      };
+      const blob = new Blob([JSON.stringify(sample, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'vsk_pulse_presentations_template.json';
+      a.click();
+    });
+    root.querySelector('#imp-form')?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const fileEl = root.querySelector('#imp-file');
+      const rawTxt = root.querySelector('#imp-raw')?.value.trim() || '';
+      const replaceExisting = Boolean(root.querySelector('#imp-replace')?.checked);
+      const key = ctx.modKey || sessionStorage.getItem('vsk-pulse-mod-key') || 'vsk2026';
+      try {
+        let res;
+        if (fileEl?.files?.length) {
+          const f = fileEl.files[0];
+          const buf = await f.arrayBuffer();
+          const bytes = new Uint8Array(buf);
+          let bin = '';
+          for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+          const fileBase64 = btoa(bin);
+          res = await fetch(`/api/pulse/sessions/${encodeURIComponent(ctx.snap.code)}/import`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Moderator-Key': key },
+            body: JSON.stringify({ fileBase64, filename: f.name, replaceExisting }),
+          });
+        } else if (rawTxt) {
+          const bodyObj = rawTxt.startsWith('{') ? { ...JSON.parse(rawTxt), replaceExisting } : { rawText: rawTxt, replaceExisting };
+          res = await fetch(`/api/pulse/sessions/${encodeURIComponent(ctx.snap.code)}/import`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Moderator-Key': key },
+            body: JSON.stringify(bodyObj),
+          });
+        } else {
+          toast('Please select a file or paste quiz content.');
+          return;
+        }
+        const rawResp = await res.text();
+        let data = {};
+        try { data = JSON.parse(rawResp); } catch { throw new Error(rawResp || `HTTP ${res.status}`); }
+        if (!res.ok) throw new Error(data.error || 'Import failed.');
+        ctx.local.showImport = false;
+        if (data.snapshot && ctx.snap) Object.assign(ctx.snap, data.snapshot);
+        toast(`Imported ${data.imported} presentation slides!`);
+        ctx.rerender();
+      } catch (err) {
+        toast(err.message || 'Import failed.');
+      }
+    });
+  }
 
   root.querySelectorAll('[data-q-select]').forEach((el) => {
     el.addEventListener('click', (ev) => {
@@ -452,6 +703,7 @@ export function bindStudio(root, ctx) {
       const prompt = root.querySelector('#qe-prompt').value.trim();
       const description = root.querySelector('#qe-desc').value.trim();
       const cfg = {
+        segment: (root.querySelector('#qe-segment')?.value || '').trim() || 'Presentation 1',
         timerSec: Number(root.querySelector('#qe-timer')?.value || 0),
         allowEdit: Boolean(root.querySelector('#qe-allow-edit')?.checked),
         profanityFilter: Boolean(root.querySelector('#qe-profanity')?.checked),

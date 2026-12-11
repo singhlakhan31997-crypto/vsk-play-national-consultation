@@ -1,6 +1,7 @@
 import { sfx } from './audio.js';
 import { boom, celebrateScreen, toast, vibrate } from './fx.js';
 import { SessionClient } from './net.js';
+import { arcadeHref } from './components.js';
 import { i18n } from './i18n.js';
 import { renderLanding, bindLanding } from './views/landing.js';
 import { renderMobile, bindMobile, initMiniGameState } from './views/mobile.js';
@@ -274,7 +275,7 @@ const actions = {
       });
       if (!res.ok) throw new Error(await res.text());
       const data = await res.json();
-      location.href = `/?view=host&room=${encodeURIComponent(data.code)}`;
+      location.href = arcadeHref(`?view=host&room=${encodeURIComponent(data.code)}`);
     } catch (err) {
       toast(err.message);
     }
@@ -336,6 +337,7 @@ function render() {
     } else {
       appEl.innerHTML = renderLanding({ content: state.content, soundEnabled: sfx.enabled });
       bindLanding(appEl);
+      return;
     }
     return;
   }
@@ -512,7 +514,7 @@ appEl.addEventListener('click', async (ev) => {
             <div class="card" style="max-width:460px;margin:0 auto">
               <h2 style="font-size:26px">Room Not Found</h2>
               <p style="color:var(--ink-soft)">${err.message}</p>
-              <a class="btn" href="/">Back to Entrance</a>
+              <a class="btn" href="${arcadeHref()}">Back to Entrance</a>
             </div>
           </main>
         `;

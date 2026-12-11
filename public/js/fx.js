@@ -2,7 +2,7 @@
  * Tactile game juice: confetti explosions, mobile haptics & toast notifications.
  */
 
-const PALETTE = ['#FFBE45', '#26B88F', '#8A6EE8', '#F47C68', '#39A3E8', '#89C22B', '#4057D6'];
+const PALETTE = ['#D97706', '#059669', '#4F46E5', '#E11D48', '#0284C7', '#4D7C0F', '#1E40AF'];
 
 export function boom(x, y, count = 26) {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;

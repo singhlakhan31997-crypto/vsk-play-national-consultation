@@ -1620,6 +1620,19 @@ async def api_host_rooms(req: web.Request) -> web.Response:
     return web.json_response({"rooms": out})
 
 
+async def api_host_rooms_delete(req: web.Request) -> web.Response:
+    require_host(req)
+    code = req.match_info["code"].upper()
+    with DB:
+        for tbl in ("answers", "reactions", "events", "team_round_scores", "players"):
+            try:
+                DB.execute(f"DELETE FROM {tbl} WHERE room=?", (code,))
+            except Exception:
+                pass
+        DB.execute("DELETE FROM rooms WHERE code=?", (code,))
+    return web.json_response({"ok": True, "deleted": code})
+
+
 async def api_create(req: web.Request) -> web.Response:
     require_host(req)
     body = await req.json()
@@ -1691,7 +1704,9 @@ async def api_room(req: web.Request) -> web.Response:
         return web.json_response(build_snapshot(code, cfg, view=view, player=player))
 
     if op == "qr" and req.method == "GET":
-        join_url = f"{public_origin(req)}/?room={code}"
+        ref = req.headers.get("Referer", "")
+        prefix = "/arcade" if "/arcade" in ref else ""
+        join_url = f"{public_origin(req)}{prefix}/?room={code}" if prefix else f"{public_origin(req)}/?room={code}"
         qr = qrcode.QRCode(border=2, box_size=10, error_correction=qrcode.constants.ERROR_CORRECT_M)
         qr.add_data(join_url)
         qr.make(fit=True)
@@ -2188,6 +2203,7 @@ def create_app() -> web.Application:
     app.router.add_post("/api/create", api_create)
     app.router.add_get("/api/host/library", api_host_library)
     app.router.add_get("/api/host/rooms", api_host_rooms)
+    app.router.add_delete("/api/host/rooms/{code}", api_host_rooms_delete)
     app.router.add_post("/api/host/library", api_host_library)
     app.router.add_post("/api/host/library/reset", api_host_library_reset)
     app.router.add_delete("/api/host/library/{gid}", api_host_library_delete)

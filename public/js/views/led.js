@@ -1,4 +1,4 @@
-import { spriteAnim, mascotImg, countdownOverlay, raceTrack } from '../components.js';
+import { spriteAnim, mascotImg, countdownOverlay, raceTrack, corpIcon, arcadeHref } from '../components.js';
 import { escapeHtml } from '../fx.js';
 import { i18n } from '../i18n.js';
 
@@ -22,43 +22,43 @@ function renderLedMissionPreview(q) {
   }
   if (q.type === 'lasso') {
     return `
-      <div style="margin-top:12px;background:#F4F7FF;border:2.5px solid var(--line);border-radius:18px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:14px">
+      <div style="margin-top:12px;background:#F8FAFC;border:2.5px solid var(--line);border-radius:18px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:14px">
         <div>
           <b style="display:block;font-size:17px">${escapeHtml(q.radarTitle || 'District Survey Radar')}</b>
           <small style="color:var(--ink-soft);font-weight:600">Phones are circling the hidden ${escapeHtml(q.targetHint || 'cluster')} while avoiding decoys.</small>
         </div>
-        <span class="pill" style="background:#FFE7E2;border-color:var(--terracotta-dark);color:var(--terracotta-dark)">Draw Loop</span>
+        <span class="pill" style="background:#FEE2E2;border-color:var(--terracotta-dark);color:var(--terracotta-dark)">Draw Loop</span>
       </div>
     `;
   }
   if (q.type === 'catcher') {
     return `
-      <div style="margin-top:12px;background:#EEF4FF;border:2.5px solid var(--indigo);border-radius:18px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:14px">
+      <div style="margin-top:12px;background:#EFF6FF;border:2.5px solid var(--indigo);border-radius:18px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:14px">
         <div>
-          <b style="display:block;font-size:17px">🧺 Arcade Packet Catcher (${(q.items || []).length} Packets)</b>
+          <b style="display:flex;align-items:center;gap:6px;font-size:17px">${corpIcon('shield', 18)} Arcade Packet Catcher (${(q.items || []).length} Packets)</b>
           <small style="color:var(--ink-soft);font-weight:600">Delegates slide their mascot shield on phones — catch safe aggregates, dodge DPDP leaks!</small>
         </div>
-        <span class="pill" style="background:#FFF2CE;border-color:var(--marigold-dark);color:var(--marigold-dark)">Live Arcade</span>
+        <span class="pill" style="background:#FEF3C7;border-color:var(--marigold-dark);color:var(--marigold-dark)">Live Arcade</span>
       </div>
     `;
   }
   if (q.type === 'runner') {
     return `
-      <div style="margin-top:12px;background:#243047;color:#FFF;border:2.5px solid var(--indigo);border-radius:18px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:14px">
+      <div style="margin-top:12px;background:#0F172A;color:#FFF;border:2.5px solid var(--indigo);border-radius:18px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:14px">
         <div>
-          <b style="display:block;font-size:17px">🏃 3-Lane Vidya Dash (${(q.waves || []).length} Checkpoints)</b>
-          <small style="color:#CFD9FF;font-weight:600">Swiping across highway lanes to dash through DPDP-compliant portals!</small>
+          <b style="display:flex;align-items:center;gap:6px;font-size:17px">${corpIcon('bolt', 18)} 3-Lane Vidya Dash (${(q.waves || []).length} Checkpoints)</b>
+          <small style="color:#CBD5E1;font-weight:600">Swiping across highway lanes to dash through DPDP-compliant portals!</small>
         </div>
-        <span class="pill" style="background:#DCF8EF;border-color:var(--mint-dark);color:var(--mint-dark)">3-Lane Run</span>
+        <span class="pill" style="background:#D1FAE5;border-color:var(--mint-dark);color:var(--mint-dark)">3-Lane Run</span>
       </div>
     `;
   }
   if (q.type === 'whack') {
     const threats = (q.items || []).filter((x) => x.target === 'THREAT').length;
     return `
-      <div style="margin-top:12px;background:#FFE7E2;border:2.5px solid var(--terracotta-dark);border-radius:18px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:14px">
+      <div style="margin-top:12px;background:#FEE2E2;border:2.5px solid var(--terracotta-dark);border-radius:18px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:14px">
         <div>
-          <b style="display:block;font-size:17px">💥 Breach Buster Reflex (${threats} Active Threats)</b>
+          <b style="display:flex;align-items:center;gap:6px;font-size:17px">${corpIcon('shield', 18)} Breach Buster Reflex (${threats} Active Threats)</b>
           <small style="color:var(--ink-soft);font-weight:600">Phones smash incoming DPDP leaks &amp; phishing traps across 6 Vidya Valley ports!</small>
         </div>
         <span class="pill" style="background:#FFF;border-color:var(--terracotta-dark);color:var(--terracotta-dark)">Reflex Smash</span>
@@ -169,7 +169,7 @@ function renderLedRevealSummary(q) {
 export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) {
   const cfg = snap.config;
   const roundMeta = content.rounds[cfg.round] || content.rounds[0];
-  const joinUrl = `${location.origin}/?room=${snap.code}`;
+  const joinUrl = `${location.origin}${arcadeHref(`?room=${encodeURIComponent(snap.code)}`)}`;
 
   if (cfg.round === 1 && cfg.phase === 'countdown') {
     return `${countdownOverlay(timeLeft, content.teams)}`;
@@ -189,7 +189,7 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
               <span class="kicker-pill">Arrival Plaza · ${modeTag}</span>
               <h1 style="font-size:clamp(30px,3.2vw,44px);margin-top:6px">Hello, India!</h1>
             </div>
-            <div class="led-pill num">🌍 ${snap.stats.uniqueStates} / 36 States &amp; UTs</div>
+            <div class="led-pill num" style="display:inline-flex;align-items:center;gap:6px"><img src="/assets/icons/location.webp" alt="" style="width:20px;height:20px;object-fit:contain"> ${snap.stats.uniqueStates} / 36 States &amp; UTs</div>
           </div>
 
           <div class="led-teams-grid">
@@ -240,13 +240,14 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
         </div>
 
         <div class="led-qr-card">
-          <span style="font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--indigo)">📱 Scan on Your Phone to Join</span>
+          <span style="font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--indigo);display:inline-flex;align-items:center;gap:6px"><img src="/assets/icons/qr.webp" alt="" style="width:20px;height:20px;object-fit:contain"> Scan on Your Phone to Join</span>
           <div class="led-qr-box">
             <img src="/api/${encodeURIComponent(snap.code)}/qr" alt="Join QR Code">
           </div>
           <div class="led-code-big num">${escapeHtml(snap.code)}</div>
           <p style="margin:0;font-weight:700;font-size:15px;color:var(--ink-soft);word-break:break-all">${escapeHtml(joinUrl)}</p>
           <div style="display:flex;gap:12px;align-items:center;background:var(--bg);padding:10px 16px;border-radius:14px;border:2px solid var(--line);width:100%;justify-content:center">
+            <img src="/assets/icons/group.webp" alt="" style="width:26px;height:26px;object-fit:contain">
             <b class="num" style="font-family:var(--font-display);font-size:28px;color:var(--indigo)">${snap.stats.totalPlayers}</b>
             <span style="font-weight:700;font-size:14px;color:var(--ink-soft)">Delegates Connected</span>
           </div>
@@ -383,14 +384,14 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
       <div class="led-world-card" style="padding:22px 26px;text-align:center;justify-content:space-around">
         <img class="led-env-bg" src="/assets/env/grand_finale.webp" alt="" style="opacity:0.3">
         <div style="position:relative;z-index:2">
-          <span class="kicker-pill" style="background:var(--marigold);color:var(--ink);border-color:#FFF">${escapeHtml(i18n.t('r1WinnersTitle'))}</span>
+          <span class="kicker-pill" style="background:var(--marigold);color:#FFF;border-color:#FFF">${escapeHtml(i18n.t('r1WinnersTitle'))}</span>
           <h1 style="font-size:clamp(32px,4.1vw,54px);margin:8px 0 14px">Vidya Valley Round 1 Winners!</h1>
 
           <div class="podium-wrap">
             ${ordered.map((entry) => {
               const meta = content.teams[entry.teamIndex];
               const cls = entry.rank === 1 ? 'first' : entry.rank === 2 ? 'second' : 'third';
-              const medal = entry.rank === 1 ? '🥇 1st Place' : entry.rank === 2 ? '🥈 2nd Place' : '🥉 3rd Place';
+              const medal = entry.rank === 1 ? `${corpIcon('trophy', 15)} 1st Place` : entry.rank === 2 ? `${corpIcon('award', 15)} 2nd Place` : `${corpIcon('award', 15)} 3rd Place`;
               return `
                 <div class="podium-step ${cls} pop-in" style="border-color:${meta.dark}">
                   <b style="font-size:14px;color:${meta.dark}">${medal}</b>
@@ -414,13 +415,13 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
 
           ${mvps.length ? `
             <div class="podium-runners" style="margin-top:8px">
-              <span style="font-size:12px;font-weight:800;color:#FFE28A;text-transform:uppercase">★ Top Delegates:</span>
-              ${mvps.map((m, i) => `<span class="runner-chip" style="background:#FFF8DF;border-color:var(--marigold-dark)">${i === 0 ? '👑' : '⭐'} ${escapeHtml(m.name)} (${escapeHtml(m.state)}) · <b class="num">${m.score}</b></span>`).join('')}
+              <span style="font-size:12px;font-weight:800;color:#FDE68A;text-transform:uppercase">${corpIcon('crown', 13)} Top Delegates:</span>
+              ${mvps.map((m, i) => `<span class="runner-chip" style="background:#FEF3C7;border-color:var(--marigold-dark)">${i === 0 ? corpIcon('crown', 13) : corpIcon('award', 13)} ${escapeHtml(m.name)} (${escapeHtml(m.state)}) · <b class="num">${m.score}</b></span>`).join('')}
             </div>
           ` : ''}
 
           <div style="margin-top:14px;display:inline-flex;align-items:center;gap:12px;background:#FFFFFF;color:var(--ink);padding:10px 22px;border-radius:99px;border:3px solid var(--ink);font-weight:800">
-            <span>🏆 ${escapeHtml(i18n.t('r1HoldingSub'))}</span>
+            <span>${corpIcon('trophy', 16)} ${escapeHtml(i18n.t('r1HoldingSub'))}</span>
           </div>
           <div class="sticker-stage" id="led-sticker-stage"></div>
         </div>
@@ -581,13 +582,13 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
       <div class="led-world-card" style="padding:22px 26px;text-align:center;justify-content:space-around">
         <img class="led-env-bg" src="/assets/env/grand_finale.webp" alt="" style="opacity:0.32">
         <div style="position:relative;z-index:2">
-          <span class="kicker-pill" style="background:var(--marigold);color:var(--ink);border-color:#FFF">🏆 Grand National Intelligence Finale</span>
+          <span class="kicker-pill" style="background:var(--marigold);color:#FFF;border-color:#FFF">${corpIcon('trophy', 15)} Grand National Intelligence Finale</span>
           <h1 style="font-size:clamp(32px,4.2vw,54px);margin:8px 0 14px">National Conclave Champions!</h1>
           <div class="podium-wrap">
             ${ordered.map((entry) => {
               const meta = content.teams[entry.teamIndex];
               const cls = entry.rank === 1 ? 'first' : entry.rank === 2 ? 'second' : 'third';
-              const medal = entry.rank === 1 ? '🥇 Grand Champion' : entry.rank === 2 ? '🥈 2nd Place' : '🥉 3rd Place';
+              const medal = entry.rank === 1 ? `${corpIcon('trophy', 15)} Grand Champion` : entry.rank === 2 ? `${corpIcon('award', 15)} 2nd Place` : `${corpIcon('award', 15)} 3rd Place`;
               return `
                 <div class="podium-step ${cls} pop-in" style="border-color:${meta.dark}">
                   <b style="font-size:14px;color:${meta.dark}">${medal}</b>
@@ -609,8 +610,8 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
           ` : ''}
           ${mvps.length ? `
             <div class="podium-runners" style="margin-top:8px">
-              <span style="font-size:12px;font-weight:800;color:#FFE28A;text-transform:uppercase">★ Conclave MVPs:</span>
-              ${mvps.map((m, i) => `<span class="runner-chip" style="background:#FFF8DF;border-color:var(--marigold-dark)">${i === 0 ? '👑' : '⭐'} ${escapeHtml(m.name)} (${escapeHtml(m.state)}) · <b class="num">${m.score}</b></span>`).join('')}
+              <span style="font-size:12px;font-weight:800;color:#FDE68A;text-transform:uppercase">${corpIcon('crown', 13)} Conclave MVPs:</span>
+              ${mvps.map((m, i) => `<span class="runner-chip" style="background:#FEF3C7;border-color:var(--marigold-dark)">${i === 0 ? corpIcon('crown', 13) : corpIcon('award', 13)} ${escapeHtml(m.name)} (${escapeHtml(m.state)}) · <b class="num">${m.score}</b></span>`).join('')}
             </div>
           ` : ''}
           <div class="sticker-stage" id="led-sticker-stage"></div>
@@ -623,15 +624,15 @@ export function renderLed({ snap, content, timeLeft, connected, soundEnabled }) 
     <div class="led-stage">
       <div class="led-topbar">
         <div class="led-brand">
-          <img src="/assets/vsk_play_logo.webp" class="led-logo" alt="VSK PLAY">
+          <img src="/assets/official_logos_pill.webp" alt="MoE · NCERT · Govt of Assam" style="height:72px;width:auto;object-fit:contain;border-radius:99px;background:#FFF;padding:4px 16px">
           <span class="led-pill" style="font-size:14px;padding:6px 14px;color:#E6ECFF">${escapeHtml(roundMeta.title)}</span>
         </div>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
           <div class="led-pill"><span class="dot-live ${connected ? '' : 'off'}"></span> Room <b class="num">${escapeHtml(snap.code)}</b></div>
-          <div class="led-pill num">👥 ${snap.stats.totalPlayers} · 🗺️ ${snap.stats.uniqueStates}/36</div>
-          <button type="button" class="btn btn-ghost btn-sm" data-action="toggle-lang">${i18n.label()}</button>
-          <button type="button" class="btn btn-ghost btn-sm" data-action="fullscreen">⛶ Fullscreen</button>
-          <button type="button" class="btn btn-ghost btn-sm" data-action="toggle-sound">${soundEnabled ? '🔊' : '🔇'}</button>
+          <div class="led-pill num">${corpIcon('users', 15)} ${snap.stats.totalPlayers} · ${corpIcon('map', 15)} ${snap.stats.uniqueStates}/36</div>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="toggle-lang">${corpIcon('globe', 15)} ${i18n.label()}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="fullscreen">${corpIcon('maximize', 15)} Fullscreen</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="toggle-sound">${corpIcon(soundEnabled ? 'volumeOn' : 'volumeOff', 15)}</button>
         </div>
       </div>
       <div class="led-main">${stageHtml}</div>

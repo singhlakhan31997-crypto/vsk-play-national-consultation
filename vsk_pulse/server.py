@@ -32,6 +32,8 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 from ai_engine import synthesize_responses
 from database import Database
 from rt_routes import register_rt_routes
+from rt2_routes import register_rt2_routes
+from pledge_routes import register_pledge_routes
 
 BASE = Path(__file__).resolve().parent
 load_dotenv(BASE / ".env")
@@ -149,12 +151,15 @@ async def security_middleware(req: web.Request, handler: Any) -> web.Response:
     if req.path.startswith("/api/"):
         ip = req.remote or "local"
         if not req.headers.get("X-Sim-Client"):
-            check_rate_limit(f"ip:{ip}", limit=240, window_s=60.0)
+            check_rate_limit(f"ip:{ip}", limit=1500, window_s=60.0)
     writes_room_data = (
         req.method in {"POST", "PUT", "PATCH", "DELETE"}
         and req.path.startswith("/api/")
         and req.path != "/api/pulse/sim/run"
         and not req.path.endswith("/transcribe")
+        and "/presentations/" not in req.path
+        and not req.path.endswith("/import-doc")
+        and not req.path.endswith("/master-import-doc")
     )
     if writes_room_data:
         await req.read()
@@ -738,6 +743,9 @@ async def api_resolve_code(req: web.Request) -> web.Response:
     rt_row = await db_one("SELECT code FROM rt_sessions WHERE code=?", code)
     if rt_row:
         return web.json_response({"found": True, "module": "roundtable", "url": f"/rt/join/{code}"})
+    pledge_row = await db_one("SELECT code FROM pledge_sessions WHERE code=?", code)
+    if pledge_row:
+        return web.json_response({"found": True, "module": "pledge", "url": f"/pledge/play/{code}"})
     # Also check standalone VSK Arcade instance without touching its codebase
     import urllib.request
     host = req.headers.get("Host", "127.0.0.1:8090")
@@ -771,6 +779,16 @@ async def api_list_sessions(req: web.Request) -> web.Response:
     return web.json_response({"sessions": rows_out})
 
 
+async def api_delete_session(req: web.Request) -> web.Response:
+    require_moderator(req)
+    code = req.match_info["code"].upper()
+    async with DB.write():
+        for tbl in ("pulse_responses", "pulse_ai_reports", "pulse_questions", "participants"):
+            await DB.execute(f"DELETE FROM {tbl} WHERE session_code=?", (code,))
+        await DB.execute("DELETE FROM sessions WHERE code=?", (code,))
+    return web.json_response({"ok": True, "deleted": code})
+
+
 async def api_create_session(req: web.Request) -> web.Response:
     require_moderator(req)
     body = await req.json()
@@ -800,9 +818,7 @@ async def api_create_session(req: web.Request) -> web.Response:
         (code, "evt-guwahati-2026", "pulse", title, json.dumps(state), json.dumps(settings), 1 if is_sim else 0, now, now),
     )
 
-    if body.get("loadPreset", True):
-        for idx, pq in enumerate(build_preset_questions()):
-            await insert_question(code, pq["q_type"], pq["prompt"], pq["description"], pq["config"], idx)
+    # Hardcoded preset quizzes disabled — sessions start empty for user/doc-uploaded quizzes.
 
     await audit_log(code, "moderator", "mod", "session_created", {"title": title, "isSimulation": is_sim})
     return web.json_response({"code": code, "session": await build_session_snapshot(code, view="studio")})
@@ -879,6 +895,249 @@ async def api_questions_crud(req: web.Request) -> web.Response:
     await audit_log(code, "moderator", "mod", "question_created", {"qid": row["id"], "qType": q_type})
     await broadcast_session(code)
     return web.json_response({"question": row, "snapshot": await build_session_snapshot(code, view="studio")})
+
+
+def _parse_text_quiz_pack(raw_text: str) -> list[dict[str, Any]]:
+    """Parse structured Markdown/TXT/DOCX lines into presentation-grouped questions."""
+    valid_types = {"single_choice", "multiple_choice", "word_cloud", "open_text", "rating", "ranking", "yes_no"}
+    items: list[dict[str, Any]] = []
+    cur_seg = "Presentation 1"
+    cur_q: dict[str, Any] | None = None
+
+    def flush_q() -> None:
+        nonlocal cur_q
+        if cur_q and cur_q.get("prompt"):
+            if cur_q["qType"] in ("single_choice", "multiple_choice", "ranking") and not cur_q["config"].get("options"):
+                cur_q["config"]["options"] = ["Option A", "Option B", "Option C"]
+            items.append(cur_q)
+        cur_q = None
+
+    for raw_line in raw_text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        # Presentation / Section header: "# Presentation 1", "## Session 2: AI", "[Presentation 3]"
+        if line.startswith("#") or (line.startswith("[") and line.endswith("]")):
+            flush_q()
+            hdr = line.lstrip("#").strip().strip("[]").strip()
+            if hdr:
+                cur_seg = hdr[:60]
+            continue
+        if line.lower().startswith("presentation:") or line.lower().startswith("segment:"):
+            flush_q()
+            cur_seg = line.split(":", 1)[1].strip()[:60] or cur_seg
+            continue
+
+        # New question: "Q: ..." or "Q1: ..." or "1. ..."
+        q_match = re.match(r"^(?:Q\d*\s*[:.\-]\s*|\d+[.)]\s+)(.+)$", line, re.IGNORECASE)
+        if q_match:
+            flush_q()
+            cur_q = {
+                "qType": "single_choice",
+                "prompt": q_match.group(1).strip()[:280],
+                "description": "",
+                "config": {"segment": cur_seg, "options": []},
+            }
+            continue
+
+        if cur_q is None:
+            continue
+
+        low = line.lower()
+        if low.startswith("type:"):
+            qt = line.split(":", 1)[1].strip().lower().replace(" ", "_")
+            if qt in valid_types:
+                cur_q["qType"] = qt
+        elif low.startswith("desc:") or low.startswith("description:"):
+            cur_q["description"] = line.split(":", 1)[1].strip()[:280]
+        elif low.startswith("timer:"):
+            try:
+                cur_q["config"]["timerSec"] = max(0, min(600, int(re.sub(r"\D", "", line.split(":", 1)[1]) or 0)))
+            except ValueError:
+                pass
+        elif low.startswith("options:"):
+            opts = [o.strip() for o in re.split(r"[|;,]", line.split(":", 1)[1]) if o.strip()]
+            cur_q["config"]["options"].extend(opts)
+        elif re.match(r"^(?:[-*•]|[A-Da-d][.)])\s+(.+)$", line):
+            opt = re.sub(r"^(?:[-*•]|[A-Da-d][.)])\s+", "", line).strip()
+            if opt:
+                cur_q["config"]["options"].append(opt)
+
+    flush_q()
+    return items
+
+
+async def api_import_questions(req: web.Request) -> web.Response:
+    require_moderator(req)
+    code = req.match_info["code"].upper()
+    await get_session(code)
+
+    replace_existing = False
+    parsed_items: list[dict[str, Any]] = []
+    valid_types = {"single_choice", "multiple_choice", "word_cloud", "open_text", "rating", "ranking", "yes_no"}
+
+    ctype = (req.content_type or "").lower()
+    if "multipart/form-data" in ctype:
+        post = await req.post()
+        replace_existing = str(post.get("replaceExisting") or "").strip().lower() in ("1", "true", "yes")
+        file_field = post.get("file")
+        require(file_field is not None and hasattr(file_field, "file"), "No file uploaded.")
+        filename = (getattr(file_field, "filename", "") or "").lower()
+        file_bytes = file_field.file.read()
+
+        require(len(file_bytes) > 0, "Uploaded file is empty.")
+        if filename.endswith(".json"):
+            data = json.loads(file_bytes.decode("utf-8"))
+        elif filename.endswith(".docx"):
+            import docx
+            doc = docx.Document(io.BytesIO(file_bytes))
+            raw_text = "\n".join(p.text for p in doc.paragraphs if p.text.strip())
+            parsed_items = _parse_text_quiz_pack(raw_text)
+            data = None
+        else:
+            parsed_items = _parse_text_quiz_pack(file_bytes.decode("utf-8", errors="replace"))
+            data = None
+    else:
+        data = await req.json()
+        replace_existing = bool(data.get("replaceExisting", False))
+        if isinstance(data.get("fileBase64"), str):
+            import base64
+            file_bytes = base64.b64decode(data["fileBase64"])
+            filename = str(data.get("filename") or "").lower()
+            if filename.endswith(".json"):
+                data = json.loads(file_bytes.decode("utf-8"))
+            elif filename.endswith(".docx"):
+                import docx
+                doc = docx.Document(io.BytesIO(file_bytes))
+                raw_text = "\n".join(p.text for p in doc.paragraphs if p.text.strip())
+                parsed_items = _parse_text_quiz_pack(raw_text)
+                data = None
+            else:
+                parsed_items = _parse_text_quiz_pack(file_bytes.decode("utf-8", errors="replace"))
+                data = None
+        elif isinstance(data.get("rawText"), str):
+            parsed_items = _parse_text_quiz_pack(data["rawText"])
+            data = None
+
+    if data is not None:
+        if isinstance(data.get("presentations"), list):
+            for pres in data["presentations"]:
+                seg = sanitize_text(pres.get("name") or pres.get("title") or "Presentation 1", 60)
+                for q in pres.get("questions") or []:
+                    qt = str(q.get("qType") or q.get("type") or "single_choice").lower()
+                    if qt not in valid_types:
+                        qt = "single_choice"
+                    cfg = dict(q.get("config") or {})
+                    if q.get("options") and not cfg.get("options"):
+                        cfg["options"] = [str(o) for o in q["options"]]
+                    if q.get("timerSec") is not None:
+                        cfg["timerSec"] = int(q["timerSec"])
+                    cfg["segment"] = seg
+                    parsed_items.append({
+                        "qType": qt,
+                        "prompt": sanitize_text(q.get("prompt") or q.get("question") or "", 280),
+                        "description": sanitize_text(q.get("description") or "", 280),
+                        "config": cfg,
+                    })
+        elif isinstance(data.get("questions"), list):
+            for q in data["questions"]:
+                qt = str(q.get("qType") or q.get("type") or "single_choice").lower()
+                if qt not in valid_types:
+                    qt = "single_choice"
+                cfg = dict(q.get("config") or {})
+                if q.get("segment") and not cfg.get("segment"):
+                    cfg["segment"] = sanitize_text(q["segment"], 60)
+                if q.get("options") and not cfg.get("options"):
+                    cfg["options"] = [str(o) for o in q["options"]]
+                parsed_items.append({
+                    "qType": qt,
+                    "prompt": sanitize_text(q.get("prompt") or q.get("question") or "", 280),
+                    "description": sanitize_text(q.get("description") or "", 280),
+                    "config": cfg,
+                })
+
+    parsed_items = [it for it in parsed_items if len(it.get("prompt") or "") >= 3]
+    require(len(parsed_items) > 0, "No valid questions found in the uploaded document.")
+
+    if replace_existing:
+        await DB.execute("DELETE FROM pulse_questions WHERE session_code=?", (code,))
+        sess = await get_session(code)
+        sess["state"]["active_q_id"] = ""
+        sess["state"]["screen_mode"] = "lobby"
+        await save_session_state(code, sess["state"])
+
+    for it in parsed_items:
+        await insert_question(code, it["qType"], it["prompt"], it.get("description", ""), it.get("config", {}))
+
+    await audit_log(code, "moderator", "mod", "questions_imported", {"count": len(parsed_items), "replace": replace_existing})
+    await broadcast_session(code)
+    return web.json_response({"ok": True, "imported": len(parsed_items), "snapshot": await build_session_snapshot(code, view="studio")})
+
+
+async def api_rename_segment(req: web.Request) -> web.Response:
+    require_moderator(req)
+    code = req.match_info["code"].upper()
+    await get_session(code)
+    body = await req.json()
+    old_name = str(body.get("oldName") or "").strip()
+    new_name = sanitize_text(body.get("newName") or "", 60)
+    require(bool(old_name) and len(new_name) >= 2, "Valid presentation name is required.")
+
+    q_rows = await db_rows("SELECT id, config_json FROM pulse_questions WHERE session_code=?", code)
+    updated = 0
+    for qr in q_rows:
+        cfg = json.loads(qr["config_json"] or "{}")
+        if (cfg.get("segment") or "General") == old_name:
+            cfg["segment"] = new_name
+            await DB.execute("UPDATE pulse_questions SET config_json=? WHERE id=?", (json.dumps(cfg), qr["id"]))
+            updated += 1
+
+    await audit_log(code, "moderator", "mod", "segment_renamed", {"old": old_name, "new": new_name, "count": updated})
+    await broadcast_session(code)
+    return web.json_response({"ok": True, "updated": updated, "snapshot": await build_session_snapshot(code, view="studio")})
+
+
+async def api_reorder_segments(req: web.Request) -> web.Response:
+    require_moderator(req)
+    code = req.match_info["code"].upper()
+    await get_session(code)
+    body = await req.json()
+    order = [str(x) for x in (body.get("order") or [])]
+    q_rows = await db_rows("SELECT id, config_json, order_index FROM pulse_questions WHERE session_code=? ORDER BY order_index ASC", code)
+    rank_map = {name: i for i, name in enumerate(order)}
+    sorted_rows = sorted(
+        q_rows,
+        key=lambda r: (
+            rank_map.get(json.loads(r["config_json"] or "{}").get("segment") or "General", len(order)),
+            int(r["order_index"]),
+        ),
+    )
+    for new_idx, qr in enumerate(sorted_rows):
+        await DB.execute("UPDATE pulse_questions SET order_index=? WHERE id=?", (new_idx, qr["id"]))
+    await audit_log(code, "moderator", "mod", "segments_reordered", {"order": order})
+    await broadcast_session(code)
+    return web.json_response({"ok": True, "snapshot": await build_session_snapshot(code, view="studio")})
+
+
+async def api_delete_segment(req: web.Request) -> web.Response:
+    require_moderator(req)
+    code = req.match_info["code"].upper()
+    sess = await get_session(code)
+    body = await req.json()
+    seg_name = str(body.get("name") or "").strip()
+    require(bool(seg_name), "Presentation name is required.")
+    q_rows = await db_rows("SELECT id, config_json FROM pulse_questions WHERE session_code=?", code)
+    del_ids = [qr["id"] for qr in q_rows if (json.loads(qr["config_json"] or "{}").get("segment") or "General") == seg_name]
+    for qid in del_ids:
+        await DB.execute("DELETE FROM pulse_questions WHERE id=?", (qid,))
+        if sess["state"].get("active_q_id") == qid:
+            sess["state"]["active_q_id"] = ""
+            sess["state"]["timer_end"] = 0
+            sess["state"]["screen_mode"] = "lobby"
+    await save_session_state(code, sess["state"])
+    await audit_log(code, "moderator", "mod", "segment_deleted", {"name": seg_name, "count": len(del_ids)})
+    await broadcast_session(code)
+    return web.json_response({"ok": True, "deleted": len(del_ids), "snapshot": await build_session_snapshot(code, view="studio")})
 
 
 async def api_question_item(req: web.Request) -> web.Response:
@@ -1408,10 +1667,15 @@ def create_app() -> web.Application:
     app.router.add_get("/api/resolve/{code}", api_resolve_code)
     app.router.add_get("/api/pulse/sessions", api_list_sessions)
     app.router.add_post("/api/pulse/sessions", api_create_session)
+    app.router.add_delete("/api/pulse/sessions/{code}", api_delete_session)
     app.router.add_get("/api/pulse/sessions/{code}/qr", api_session_qr)
     app.router.add_get("/api/pulse/sessions/{code}/state", api_session_state)
     app.router.add_post("/api/pulse/sessions/{code}/join", api_join_session)
     app.router.add_post("/api/pulse/sessions/{code}/questions", api_questions_crud)
+    app.router.add_post("/api/pulse/sessions/{code}/import", api_import_questions)
+    app.router.add_post("/api/pulse/sessions/{code}/segments/rename", api_rename_segment)
+    app.router.add_post("/api/pulse/sessions/{code}/segments/reorder", api_reorder_segments)
+    app.router.add_post("/api/pulse/sessions/{code}/segments/delete", api_delete_segment)
     app.router.add_post("/api/pulse/sessions/{code}/questions/reorder", api_questions_reorder)
     app.router.add_route("*", "/api/pulse/sessions/{code}/questions/{qid}", api_question_item)
     app.router.add_post("/api/pulse/sessions/{code}/questions/{qid}/duplicate", api_question_duplicate)
@@ -1443,11 +1707,37 @@ def create_app() -> web.Application:
         "create_pulse_session": _create_pulse_session_from_rt,
     })
 
+    register_rt2_routes(app, {
+        "DB": DB,
+        "make_qr_svg": make_qr_svg,
+        "MOD_KEY": MOD_KEY,
+    })
+
+    def _public_origin(req: web.Request) -> str:
+        proto = req.headers.get("X-Forwarded-Proto", req.scheme or "http")
+        host = req.headers.get("X-Forwarded-Host") or req.headers.get("Host") or f"{BIND}:{PORT}"
+        return f"{proto}://{host}"
+
+    register_pledge_routes(app, {
+        "DB": DB,
+        "db_one": db_one,
+        "db_rows": db_rows,
+        "fail": fail,
+        "require": require,
+        "require_moderator": require_moderator,
+        "is_moderator": is_moderator,
+        "check_rate_limit": check_rate_limit,
+        "STATES_UTS": STATES_UTS,
+        "gen_code": lambda n=6: secrets.token_hex((n + 1) // 2).upper()[:n],
+        "public_origin": _public_origin,
+    })
+
     app.router.add_static("/static", STATIC_DIR)
 
     # Mount VSK Arcade on /arcade so a single Render service hosts Roundtable, Pulse & Arcade
     arcade_root = BASE.parent
     if (arcade_root / "server.py").exists() and (arcade_root / "public").exists():
+        os.environ.setdefault("VSK_HOST_KEY", MOD_KEY)
         import importlib.util
         spec = importlib.util.spec_from_file_location("vsk_arcade_server", str(arcade_root / "server.py"))
         if spec and spec.loader:
@@ -1455,11 +1745,32 @@ def create_app() -> web.Application:
             spec.loader.exec_module(arcade_srv)
             app.router.add_get("/arcade", arcade_srv.index)
             app.router.add_get("/arcade/", arcade_srv.index)
+            app.router.add_get("/arcade/ws/{code}", arcade_srv.ws_handler)
+            async def _arcade_short_redirect(req: web.Request) -> web.Response:
+                parts = [p for p in req.path.strip("/").split("/") if p]
+                mode = parts[0].lower() if parts else ""
+                code = parts[1].upper() if len(parts) > 1 else ""
+                if mode == "led":
+                    loc = f"/arcade?view=led&room={code}" if code else "/arcade?view=led"
+                elif mode in ("stats", "analytics"):
+                    loc = f"/arcade?view=analytics&room={code}" if code else "/arcade?view=analytics"
+                elif mode in ("play", "join") and code:
+                    loc = f"/arcade?room={code}"
+                else:
+                    loc = "/arcade"
+                raise web.HTTPFound(loc)
+            app.router.add_get("/led/{code}", _arcade_short_redirect)
+            app.router.add_get("/stats/{code}", _arcade_short_redirect)
+            app.router.add_get("/analytics/{code}", _arcade_short_redirect)
+            app.router.add_get("/play/{code}", _arcade_short_redirect)
+            app.on_startup.append(arcade_srv.on_startup)
+            app.on_cleanup.append(arcade_srv.on_cleanup)
             app.router.add_get("/data/content.json", arcade_srv.content_handler)
             app.router.add_get("/api/info", arcade_srv.api_info)
             app.router.add_post("/api/create", arcade_srv.api_create)
             app.router.add_get("/api/host/library", arcade_srv.api_host_library)
             app.router.add_get("/api/host/rooms", arcade_srv.api_host_rooms)
+            app.router.add_delete("/api/host/rooms/{code}", arcade_srv.api_host_rooms_delete)
             app.router.add_post("/api/host/library", arcade_srv.api_host_library)
             app.router.add_post("/api/host/library/reset", arcade_srv.api_host_library_reset)
             app.router.add_delete("/api/host/library/{gid}", arcade_srv.api_host_library_delete)

@@ -81,7 +81,7 @@ export function renderParticipant({ code, snap, meta, connected, local }) {
     <div style="display:flex;justify-content:space-between;align-items:center;background:#FFFFFF;border:2.5px solid var(--line);border-radius:18px;box-shadow:0 4px 0 #D4DCF0;padding:8px 12px">
       <div style="display:flex;align-items:center;gap:10px;min-width:0">
         <div style="width:40px;height:40px;border-radius:12px;background:#EEF7D5;border:2px solid var(--ink);display:grid;place-items:center;flex-shrink:0">
-          <img src="/static/assets/mascots/aivi_idle.webp" alt="Aivi" style="width:32px;height:32px;object-fit:contain">
+          <img src="/static/assets/icons/ai_insights.webp" alt="AI & Insights" style="width:32px;height:32px;object-fit:contain">
         </div>
         <div style="min-width:0">
           <strong style="font-family:var(--font-display);font-size:15px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(snap.me.displayName)}</strong>
@@ -144,7 +144,7 @@ export function renderParticipant({ code, snap, meta, connected, local }) {
       <main class="mobile-shell">
         ${header}
         <section class="panel" style="text-align:center;padding:28px 20px;border-color:var(--mint-dark);background:linear-gradient(180deg, #E5FBF3 0%, #FFFFFF 70%)">
-          <img src="/static/assets/mascots/aivi_celebrate.webp" alt="Aivi" style="width:84px;height:84px;object-fit:contain;margin:0 auto 8px">
+          <img src="/static/assets/icons/ai_insights.webp" alt="AI & Insights" style="width:84px;height:84px;object-fit:contain;margin:0 auto 8px">
           <span class="badge badge-live" style="margin-bottom:10px">✓ Response Recorded</span>
           <h2 style="font-size:22px;margin:0 0 8px">Thank you!</h2>
           <p style="color:var(--ink-soft);margin:0 0 16px;font-size:14px">

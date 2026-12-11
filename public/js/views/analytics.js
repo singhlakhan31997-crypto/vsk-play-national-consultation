@@ -1,4 +1,4 @@
-import { topBar, mascotImg, kpiRing } from '../components.js';
+import { topBar, mascotImg, kpiRing, corpIcon } from '../components.js';
 import { escapeHtml } from '../fx.js';
 
 /**
@@ -20,7 +20,7 @@ export function renderAnalytics({ snap, content, connected, soundEnabled }) {
       code: snap.code,
       connected,
       soundEnabled,
-      rightSlot: `<span class="pill" style="background:#E2F8F1;border-color:var(--mint-dark);color:var(--mint-dark)">Live Analytics</span>`,
+      rightSlot: `<span class="pill" style="background:#D1FAE5;border-color:var(--mint-dark);color:var(--mint-dark)">Live Analytics</span>`,
     })}
     <main class="console-wrap">
       <div class="kpi-strip">
@@ -59,7 +59,7 @@ export function renderAnalytics({ snap, content, connected, soundEnabled }) {
         <div style="display:grid;gap:18px">
           <section class="card">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-              <h2 style="font-size:22px">Mixed-State Mascot Squad Balance &amp; Performance</h2>
+              <h2 style="font-size:22px">Mixed-State Squad Balance &amp; Performance</h2>
               <span style="font-size:12px;font-weight:700;color:var(--ink-soft)">Server-Authoritative</span>
             </div>
             <table class="data-table">
@@ -134,7 +134,7 @@ export function renderAnalytics({ snap, content, connected, soundEnabled }) {
 
         <aside style="display:grid;gap:18px">
           <section class="card">
-            <h3 style="font-size:19px;margin-bottom:10px">★ Top Individual Delegates (MVP)</h3>
+            <h3 style="font-size:19px;margin-bottom:10px;display:flex;align-items:center;gap:8px">${corpIcon('award', 18)} Top Individual Delegates (MVP)</h3>
             ${(snap.mvpList || []).length ? `
               <div style="display:grid;gap:8px">
                 ${(snap.mvpList || []).map((m, idx) => {
@@ -142,7 +142,7 @@ export function renderAnalytics({ snap, content, connected, soundEnabled }) {
                   return `
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:12px;background:var(--bg);border:1.5px solid ${idx === 0 ? 'var(--marigold-dark)' : 'var(--line)'}">
                       <div style="display:flex;align-items:center;gap:8px;min-width:0">
-                        <b class="num" style="width:20px">${idx === 0 ? '👑' : `#${idx + 1}`}</b>
+                        <b class="num" style="width:20px">${idx === 0 ? corpIcon('crown', 15) : `#${idx + 1}`}</b>
                         ${mascotImg(tMeta, 'idle', 26)}
                         <div style="min-width:0">
                           <b style="display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(m.name)}</b>

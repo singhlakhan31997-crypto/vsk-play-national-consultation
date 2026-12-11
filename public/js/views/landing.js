@@ -1,4 +1,4 @@
-import { topBar, mascotImg } from '../components.js';
+import { topBar, mascotImg, arcadeHref } from '../components.js';
 import { escapeHtml } from '../fx.js';
 import { i18n } from '../i18n.js';
 
@@ -8,7 +8,7 @@ import { i18n } from '../i18n.js';
  */
 export function renderLanding({ content, soundEnabled }) {
   return `
-    ${topBar({ content, soundEnabled, rightSlot: `<a class="btn btn-ghost btn-sm" href="/?view=host">${i18n.t('moderatorDesk')}</a>` })}
+    ${topBar({ content, soundEnabled, rightSlot: `<a class="btn btn-ghost btn-sm" href="${arcadeHref('?view=host')}">${i18n.t('moderatorDesk')}</a>` })}
     <main class="landing-wrap">
       <section class="landing-hero pop-in">
         <div>
@@ -17,11 +17,11 @@ export function renderLanding({ content, soundEnabled }) {
           <p>${i18n.t('heroSub')}</p>
           <div style="display:flex;gap:12px;flex-wrap:wrap">
             <a class="btn btn-sun" href="#join-card">${i18n.t('joinLiveRoom')}</a>
-            <a class="btn btn-ghost" href="/?view=host">${i18n.t('hostSession')}</a>
+            <a class="btn btn-ghost" href="${arcadeHref('?view=host')}">${i18n.t('hostSession')}</a>
           </div>
         </div>
         <div class="landing-art">
-          <img src="/assets/env/meet_friends.webp" alt="VSK PLAY mascots in Vidya Valley">
+          <img src="/assets/env/meet_friends.webp" alt="VSK PLAY 6A Pillars in Vidya Valley">
         </div>
       </section>
 
@@ -44,7 +44,7 @@ export function renderLanding({ content, soundEnabled }) {
           <h2 style="font-size:28px;margin:4px 0 8px">Control &amp; Big Screen</h2>
           <p style="color:var(--ink-soft);margin:0 0 16px">Open the Moderator Control Centre to create a live room, launch the 16:9 LED Presentation, and monitor the Live Analytics Dashboard.</p>
           <div style="display:grid;gap:10px">
-            <a class="btn btn-mint" href="/?view=host">Open Moderator Control Centre →</a>
+            <a class="btn btn-mint" href="${arcadeHref('?view=host')}">Open Moderator Control Centre →</a>
             <div style="font-size:13px;color:var(--ink-soft);font-weight:600">
               Tip: Every session links 4 real-time views: Mobile Controller, Auditorium LED, Moderator Desk, and Live Analytics.
             </div>
@@ -56,8 +56,8 @@ export function renderLanding({ content, soundEnabled }) {
         ${content.teams.map((t) => `
           <div class="mascot-chip" style="border-color:${t.color};background:linear-gradient(180deg, ${t.soft} 0%, #FFFFFF 55%)">
             ${mascotImg(t, 'idle', 70, 'mascot-bob')}
-            <b>${escapeHtml(t.mascot)}</b>
-            <small>${escapeHtml(t.pillar)}</small>
+            <b>${escapeHtml(t.name)}</b>
+            <small>${escapeHtml(t.tagline)}</small>
           </div>
         `).join('')}
       </section>
@@ -75,7 +75,7 @@ export function bindLanding(root) {
         alert('Enter the 6-character hex room code (e.g. A4F91C).');
         return;
       }
-      location.href = `/?room=${encodeURIComponent(code)}`;
+      location.href = arcadeHref(`?room=${encodeURIComponent(code)}`);
     });
   }
 }

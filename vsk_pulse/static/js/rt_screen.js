@@ -1,6 +1,6 @@
 /** VSK Roundtable 16:9 Visual Auditorium Display (7 Modes with Circular Seating) */
 import { escapeHtml } from './api.js';
-import { renderRoundtableRing, shortEntity, groupColors } from './rt_visuals.js';
+import { renderRoundtableRing, shortEntity, groupColors, groupIconUrl } from './rt_visuals.js';
 
 export function renderRtScreen({ snap, connected, timeLeft }) {
   if (!snap) {
@@ -103,7 +103,7 @@ export function renderRtScreen({ snap, connected, timeLeft }) {
             <div style="background:linear-gradient(180deg,${pal.bg} 0%,#FFFFFF 35%);border:2.5px solid var(--ink);border-radius:18px;padding:14px 16px;box-shadow:0 4px 0 var(--ink);display:grid;gap:8px">
               <div style="display:flex;justify-content:space-between;align-items:center">
                 <div style="display:flex;align-items:center;gap:8px">
-                  <img src="/static/assets/mascots/${escapeHtml(g.mascot)}_celebrate.webp" alt="" style="width:40px;height:40px;object-fit:contain">
+                  <img src="${groupIconUrl(g)}" alt="${escapeHtml(g.name)}" style="width:40px;height:40px;object-fit:contain">
                   <strong>G${String(g.groupNumber).padStart(2, '0')} · ${escapeHtml(g.name)}</strong>
                 </div>
                 <span class="badge ${g.aiStatus === 'done' ? 'badge-live' : g.aiStatus === 'failed' ? 'badge-amber' : 'badge-cobalt'}">AI: ${escapeHtml(g.aiStatus)}</span>
@@ -124,7 +124,7 @@ export function renderRtScreen({ snap, connected, timeLeft }) {
             <div style="background:#FFFFFF;border:2.5px solid var(--ink);border-radius:18px;padding:16px;box-shadow:0 4px 0 var(--ink);display:grid;gap:8px">
               <div style="display:flex;justify-content:space-between;align-items:center">
                 <span class="badge badge-cobalt">Slot #${g.groupNumber}</span>
-                <img src="/static/assets/mascots/${escapeHtml(g.mascot)}_idle.webp" alt="" style="width:38px;height:38px;object-fit:contain">
+                <img src="${groupIconUrl(g)}" alt="${escapeHtml(g.name)}" style="width:38px;height:38px;object-fit:contain">
               </div>
               <strong style="font-size:18px">${escapeHtml(g.name)}</strong>
               <div style="font-size:13px;color:var(--ink-soft)">Lead: <b>${escapeHtml(g.leadEntity)}</b> · AB: ${escapeHtml(g.autonomousBody)}</div>
@@ -339,7 +339,7 @@ export function renderRtScreen({ snap, connected, timeLeft }) {
       <div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:10px">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
           <div style="display:flex;gap:10px;align-items:center">
-            <img src="/static/assets/mascots/${escapeHtml(g.mascot)}_celebrate.webp" alt="" style="width:40px;height:40px;object-fit:contain">
+            <img src="${groupIconUrl(g)}" alt="${escapeHtml(g.name)}" style="width:40px;height:40px;object-fit:contain">
             <span class="badge" style="background:${pal.pill};color:${pal.ink};border-color:var(--ink)">GROUP ${String(g.groupNumber).padStart(2, '0')} · ${escapeHtml(g.name.toUpperCase())} · LEAD: ${escapeHtml(g.leadEntity.toUpperCase())}</span>
           </div>
           <span class="badge badge-amber num" style="font-size:13px">Slide ${si + 1} of ${totalSlides}</span>

@@ -1,4 +1,4 @@
-import { topBar, mascotImg } from '../components.js';
+import { topBar, mascotImg, corpIcon, arcadeHref } from '../components.js';
 import { escapeHtml, toast } from '../fx.js';
 import { buildStarterGame, collectEditorFormIntoGame, renderGameEditorModal } from './host_editor.js';
 import { initMiniGameState, renderMiniGameBody, bindInteractiveMission } from './mobile.js';
@@ -131,14 +131,14 @@ export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled, local 
   });
 
   return `
-    ${topBar({ content, soundEnabled, rightSlot: `<a class="btn btn-ghost btn-sm" href="/">Participant Entrance</a>` })}
+    ${topBar({ content, soundEnabled, rightSlot: `<a class="btn btn-ghost btn-sm" href="/">← Back</a>` })}
     <main class="console-wrap">
       <section class="card" style="padding:14px 18px;margin-bottom:16px">
         <div class="host-auth-bar">
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:1">
-            <span class="pill" style="background:var(--ivory)">🔑 Moderator Access</span>
+            <span class="pill" style="background:var(--ivory)">${corpIcon('key', 14)} Moderator Access</span>
             <input id="host-key-input" name="vsk_mod_key" autocomplete="new-password" type="password" class="input" style="max-width:220px;min-height:42px;padding:8px 12px" value="${escapeHtml(h.key)}" placeholder="Enter Moderator Key">
-            <button type="button" class="btn btn-sm ${h.loaded ? 'btn-mint' : 'btn-sun'}" id="host-unlock-btn">${h.loaded ? '✓ Library Synced' : '🔓 Unlock & Sync'}</button>
+            <button type="button" class="btn btn-sm ${h.loaded ? 'btn-mint' : 'btn-sun'}" id="host-unlock-btn">${h.loaded ? `${corpIcon('check', 14)} Library Synced` : `${corpIcon('unlock', 14)} Unlock & Sync`}</button>
           </div>
           <form id="host-recover-form" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <input id="host-recover-code" class="input" maxlength="6" placeholder="Room PIN (e.g. A4F91C)" style="width:185px;min-height:42px;padding:8px 12px;text-transform:uppercase">
@@ -148,9 +148,9 @@ export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled, local 
       </section>
 
       <div class="host-tabs">
-        <button type="button" class="host-tab ${h.tab === 'launch' ? 'active' : ''}" data-host-tab="launch">🚀 Launch Session</button>
-        <button type="button" class="host-tab ${h.tab === 'zone' ? 'active' : ''}" data-host-tab="zone">🎛️ Custom Game Zone (${h.playlist.length})</button>
-        <button type="button" class="host-tab ${h.tab === 'library' ? 'active' : ''}" data-host-tab="library">🎮 Game Library (${h.games.length} Games)</button>
+        <button type="button" class="host-tab ${h.tab === 'launch' ? 'active' : ''}" data-host-tab="launch">${corpIcon('rocket', 15)} Launch Session</button>
+        <button type="button" class="host-tab ${h.tab === 'zone' ? 'active' : ''}" data-host-tab="zone">${corpIcon('sliders', 15)} Custom Game Zone (${h.playlist.length})</button>
+        <button type="button" class="host-tab ${h.tab === 'library' ? 'active' : ''}" data-host-tab="library">${corpIcon('bolt', 15)} Game Library (${h.games.length} Games)</button>
       </div>
 
       ${h.tab === 'launch' ? `
@@ -214,7 +214,7 @@ export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled, local 
               ${casesList.length ? `
                 <div style="background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:12px">
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-                    <b style="font-size:12px;text-transform:uppercase;color:var(--indigo)">🕵️ Round 2 District Cases (${h.r2Cases.length} selected)</b>
+                    <b style="font-size:12px;text-transform:uppercase;color:var(--indigo)">${corpIcon('search', 13)} Round 2 District Cases (${h.r2Cases.length} selected)</b>
                     <small style="color:var(--ink-soft);font-weight:700">1–6 cases</small>
                   </div>
                   <div style="display:flex;flex-wrap:wrap;gap:6px">
@@ -230,7 +230,7 @@ export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled, local 
                   </div>
                 </div>
               ` : ''}
-              <button type="submit" class="btn btn-sun btn-lg" style="width:100%">🚀 Create Live Room →</button>
+              <button type="submit" class="btn btn-sun btn-lg" style="width:100%">${corpIcon('rocket', 18)} Create Live Room →</button>
             </form>
           </section>
 
@@ -239,13 +239,13 @@ export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled, local 
             <div>
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
                 <b style="font-size:16px">Queued Games (${h.playlist.length})</b>
-                <span class="pill num" style="padding:2px 9px;font-size:12px">⏱ ${mins}m ${secs}s</span>
+                <span class="pill num" style="padding:2px 9px;font-size:12px">${corpIcon('clock', 13)} ${mins}m ${secs}s</span>
               </div>
               <div style="display:flex;flex-wrap:wrap;gap:6px">
                 ${h.playlist.map((g, idx) => `<span class="tag-chip">${idx + 1}. ${escapeHtml(g.title)} · ${g.duration}s</span>`).join('')}
               </div>
             </div>
-            <button type="button" class="btn btn-ghost btn-sm" data-host-tab="zone">🎛️ Customize Games in Game Zone →</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-host-tab="zone">${corpIcon('sliders', 14)} Customize Games in Game Zone →</button>
             ${lanInfo?.lanIps?.length ? `<div style="background:#FFF;border:2px solid var(--line);border-radius:12px;padding:10px;font-size:12px"><b>LAN Venue Host URL:</b><br><code>http://${escapeHtml(lanInfo.lanIps[0])}:${lanInfo.port}/?view=host</code></div>` : ''}
           </aside>
         </div>
@@ -264,8 +264,8 @@ export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled, local 
                 const statusTxt = rm.round === 0
                   ? 'Lobby'
                   : rm.round === 1
-                    ? (rm.phase === 'podium' ? '🏆 R1 Winners Held' : `R1 · ${rm.phase}`)
-                    : `🕵️ R2 · ${rm.phase}`;
+                    ? (rm.phase === 'podium' ? 'R1 Winners Held' : `R1 · ${rm.phase}`)
+                    : `R2 · ${rm.phase}`;
                 return `
                   <div class="past-room-row">
                     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
@@ -274,8 +274,9 @@ export function renderHostDesk({ content, hostKey, lanInfo, soundEnabled, local 
                       <span style="font-size:13px;font-weight:700;color:var(--ink-soft)">${rm.playersCount} players · ${rm.uniqueStates} states${rm.topTeam ? ` · Top: <b style="color:var(--indigo)">${escapeHtml(rm.topTeam)}</b>` : ''}</span>
                     </div>
                     <div style="display:flex;gap:8px;flex-wrap:wrap">
-                      <a class="btn btn-ghost btn-sm" href="/?view=host&room=${encodeURIComponent(rm.code)}">Resume Room →</a>
-                      ${rm.round <= 1 ? `<button type="button" class="btn btn-mint btn-sm" data-past-r2="${escapeHtml(rm.code)}">🕵️ Resume at Round 2 →</button>` : ''}
+                      <a class="btn btn-ghost btn-sm" href="${arcadeHref(`?view=host&room=${encodeURIComponent(rm.code)}`)}">Resume Room →</a>
+                      ${rm.round <= 1 ? `<button type="button" class="btn btn-mint btn-sm" data-past-r2="${escapeHtml(rm.code)}">${corpIcon('search', 14)} Resume at Round 2 →</button>` : ''}
+                      <button type="button" class="btn btn-coral btn-sm" data-del-room="${escapeHtml(rm.code)}" title="Delete Room">${corpIcon('trash', 14)}</button>
                     </div>
                   </div>
                 `;
@@ -449,10 +450,10 @@ export function renderHostRoom({ snap, content, timeLeft, connected, soundEnable
   const cfg = snap.config;
   const q = snap.question;
   const roundMeta = content.rounds[cfg.round] || content.rounds[0];
-  const joinUrl = `${location.origin}/?room=${snap.code}`;
-  const ledUrl = `/?view=led&room=${encodeURIComponent(snap.code)}`;
-  const analyticsUrl = `/?view=analytics&room=${encodeURIComponent(snap.code)}`;
-  const mobileUrl = `/?room=${encodeURIComponent(snap.code)}`;
+  const joinUrl = `${location.origin}${arcadeHref(`?room=${encodeURIComponent(snap.code)}`)}`;
+  const ledUrl = arcadeHref(`?view=led&room=${encodeURIComponent(snap.code)}`);
+  const analyticsUrl = arcadeHref(`?view=analytics&room=${encodeURIComponent(snap.code)}`);
+  const mobileUrl = arcadeHref(`?room=${encodeURIComponent(snap.code)}`);
   const roomPlaylist = snap.playlist || [];
 
   const r2 = snap.round2 || {};
@@ -469,7 +470,7 @@ export function renderHostRoom({ snap, content, timeLeft, connected, soundEnable
         : 'Grand Championship Finale';
 
   return `
-    ${topBar({ content, code: snap.code, connected, soundEnabled, rightSlot: `<a class="btn btn-ghost btn-sm" href="/?view=host">← Game Library</a><span class="pill" style="background:var(--ivory)">Moderator Desk</span>` })}
+    ${topBar({ content, code: snap.code, connected, soundEnabled, rightSlot: `<a class="btn btn-ghost btn-sm" href="${arcadeHref('?view=host')}">← Game Library</a><span class="pill" style="background:var(--ivory)">Moderator Desk</span>` })}
     <main class="console-wrap">
       <div class="kpi-strip">
         <div class="kpi-card"><small>Participants</small><b class="num">${snap.stats.totalPlayers}</b></div>
@@ -642,12 +643,12 @@ export function renderHostRoom({ snap, content, timeLeft, connected, soundEnable
           <p style="font-size:12px;color:var(--ink-soft);word-break:break-all;margin:0 0 14px">${escapeHtml(joinUrl)}</p>
 
           <div style="display:grid;gap:10px">
-            <a class="btn btn-sun" target="_blank" rel="noopener" href="/led/${encodeURIComponent(snap.code)}">📺 Auditorium LED (/led/${escapeHtml(snap.code)}) ↗</a>
-            <a class="btn btn-mint" target="_blank" rel="noopener" href="/stats/${encodeURIComponent(snap.code)}">📊 Analytics (/stats/${escapeHtml(snap.code)}) ↗</a>
-            <a class="btn btn-ghost" target="_blank" rel="noopener" href="/play/${encodeURIComponent(snap.code)}">📱 Player Join (/play/${escapeHtml(snap.code)}) ↗</a>
+            <a class="btn btn-sun" target="_blank" rel="noopener" href="${ledUrl}">📺 Auditorium LED ↗</a>
+            <a class="btn btn-mint" target="_blank" rel="noopener" href="${analyticsUrl}">📊 Analytics ↗</a>
+            <a class="btn btn-ghost" target="_blank" rel="noopener" href="${mobileUrl}">📱 Player Join ↗</a>
           </div>
 
-          ${lanInfo?.lanIps?.length ? `<p style="font-size:12px;color:var(--ink-soft);margin-top:12px">LAN Wi-Fi URL: <code>http://${escapeHtml(lanInfo.lanIps[0])}:${lanInfo.port}/?room=${escapeHtml(snap.code)}</code></p>` : ''}
+          ${lanInfo?.lanIps?.length ? `<p style="font-size:12px;color:var(--ink-soft);margin-top:12px">LAN Wi-Fi URL: <code>http://${escapeHtml(lanInfo.lanIps[0])}:${lanInfo.port}${arcadeHref(`?room=${escapeHtml(snap.code)}`)}</code></p>` : ''}
         </aside>
       </div>
       ${renderGameEditorModal(h.editing, { mechanics: h.mechanics, teams: content.teams })}
@@ -912,7 +913,27 @@ export function bindHost(root, ctx) {
         });
         if (!res.ok) throw new Error(await res.text());
         sessionStorage.setItem('vsk-host-key', k);
-        location.href = `/?view=host&room=${encodeURIComponent(code)}`;
+        location.href = arcadeHref(`?view=host&room=${encodeURIComponent(code)}`);
+      } catch (err) {
+        toast(err.message);
+      }
+    });
+  });
+
+  root.querySelectorAll('[data-del-room]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      const code = b.dataset.delRoom;
+      const k = getKey();
+      if (!k) { toast('Enter your Moderator Key first.'); return; }
+      if (!confirm(`Delete Arcade room ${code} permanently?`)) return;
+      try {
+        const res = await fetch(`/api/host/rooms/${encodeURIComponent(code)}`, {
+          method: 'DELETE',
+          headers: { 'X-Host': k },
+        });
+        if (!res.ok) throw new Error(await res.text());
+        toast(`Deleted room ${code}`);
+        await refreshPastRooms();
       } catch (err) {
         toast(err.message);
       }
@@ -996,6 +1017,26 @@ export function bindHost(root, ctx) {
         h.playlist = h.playlist.filter((g) => g.id !== b.dataset.libDel);
         await syncLibraryFromServer(false);
         toast('Removed from Game Library.');
+      } catch (err) {
+        toast(err.message);
+      }
+    });
+  });
+
+  root.querySelectorAll('[data-del-room]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      const code = b.dataset.delRoom;
+      const k = getKey();
+      if (!k) { toast('Enter your Moderator Key first.'); return; }
+      if (!confirm(`Delete Arcade room ${code} permanently?`)) return;
+      try {
+        const res = await fetch(`/api/host/rooms/${encodeURIComponent(code)}`, {
+          method: 'DELETE',
+          headers: { 'X-Host': k },
+        });
+        if (!res.ok) throw new Error(await res.text());
+        toast(`Deleted room ${code}`);
+        await refreshPastRooms();
       } catch (err) {
         toast(err.message);
       }
@@ -1249,7 +1290,7 @@ export function bindHost(root, ctx) {
         return;
       }
       sessionStorage.setItem('vsk-host-key', k);
-      location.href = `/?view=host&room=${encodeURIComponent(code)}`;
+      location.href = arcadeHref(`?view=host&room=${encodeURIComponent(code)}`);
     });
   }
   root.querySelectorAll('[data-host-act]').forEach((btn) => {

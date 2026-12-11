@@ -63,7 +63,8 @@ export class SessionClient {
     if (this.view === 'host' && this.hostKey) qs.set('host_key', this.hostKey);
 
     try {
-      this.ws = new WebSocket(`${proto}//${location.host}/ws/${encodeURIComponent(this.code)}?${qs}`);
+      const wsBase = location.pathname.startsWith('/arcade') ? '/arcade/ws/' : '/ws/';
+      this.ws = new WebSocket(`${proto}//${location.host}${wsBase}${encodeURIComponent(this.code)}?${qs}`);
     } catch {
       this.scheduleReconnect();
       return;

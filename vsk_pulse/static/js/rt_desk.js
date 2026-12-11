@@ -1,6 +1,6 @@
 /** VSK Roundtable Simplified Stage-Based Moderator Desk */
 import { escapeHtml } from './api.js';
-import { renderRoundtableRing, groupColors } from './rt_visuals.js';
+import { renderRoundtableRing, groupColors, groupIconUrl } from './rt_visuals.js';
 
 const STAGES = [
   { id: 'setup', label: '1. Setup' },
@@ -205,7 +205,7 @@ export function renderRtDesk({ modKey, sessions, code, snap, connected, timeLeft
             <article class="card" style="display:grid;gap:10px;padding:16px;background:linear-gradient(180deg,${pal.bg} 0%,#FFFFFF 38%)">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
                 <div style="display:flex;align-items:center;gap:8px">
-                  <img src="/static/assets/mascots/${escapeHtml(g.mascot)}_idle.webp" alt="" style="width:34px;height:34px;object-fit:contain">
+                  <img src="${groupIconUrl(g)}" alt="${escapeHtml(g.name)}" style="width:34px;height:34px;object-fit:contain">
                   <strong>G${String(g.groupNumber).padStart(2, '0')} · ${escapeHtml(g.name)}</strong>
                 </div>
                 <span class="badge ${g.aiStatus === 'done' ? 'badge-live' : g.aiStatus === 'failed' ? 'badge-amber' : 'badge-cobalt'}">AI: ${escapeHtml(g.aiStatus)}</span>
@@ -251,7 +251,7 @@ export function renderRtDesk({ modKey, sessions, code, snap, connected, timeLeft
             <article class="card" style="display:grid;gap:10px;padding:16px;background:linear-gradient(180deg,${pal.bg} 0%,#FFFFFF 38%)">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
                 <div style="display:flex;align-items:center;gap:8px">
-                  <img src="/static/assets/mascots/${escapeHtml(g.mascot)}_celebrate.webp" alt="" style="width:34px;height:34px;object-fit:contain">
+                  <img src="${groupIconUrl(g)}" alt="${escapeHtml(g.name)}" style="width:34px;height:34px;object-fit:contain">
                   <strong>G${String(g.groupNumber).padStart(2, '0')} · ${escapeHtml(g.name)}</strong>
                 </div>
                 <span class="badge ${g.presStatus === 'approved' ? 'badge-live' : 'badge-amber'}">${escapeHtml(g.presStatus)}</span>

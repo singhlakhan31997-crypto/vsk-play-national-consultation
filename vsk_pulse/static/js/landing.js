@@ -3,13 +3,11 @@ import { toast } from './api.js';
 export function renderHeader({ rightHtml = '', showHomeLink = false, simEnabled = false } = {}) {
   return `
     <header class="topbar">
-      <a class="brand" href="/">
-        <img src="/static/assets/vsk_play_logo.webp" class="brand-logo" alt="VSK PLAY">
-        <div class="brand-text">
-          <strong>VSK PLAY</strong>
-          <small>National Consultation 2026 · Guwahati, Assam</small>
-        </div>
-      </a>
+      <div style="flex:1;display:flex;justify-content:center;align-items:center">
+        <a href="/" style="display:inline-flex;align-items:center">
+          <img src="/static/assets/official_logos_pill.webp" alt="Ministry of Education · NCERT · Government of Assam" style="height:78px;width:auto;max-width:100%;object-fit:contain;border-radius:99px;border:1px solid #E2E8F0;background:#FFF;padding:5px 18px;box-shadow:0 3px 12px rgba(15,23,42,0.08)">
+        </a>
+      </div>
       <nav class="nav-actions" aria-label="Platform navigation">
         ${showHomeLink ? `<a class="btn btn-ghost btn-sm" href="/">← VSK PLAY Home</a>` : ''}
         ${rightHtml}
@@ -21,9 +19,7 @@ export function renderHeader({ rightHtml = '', showHomeLink = false, simEnabled 
 
 export function renderLanding(meta) {
   const simEnabled = Boolean(meta?.simEnabled);
-  const mascots = ['attu', 'assi', 'admi', 'accu', 'adap', 'aivi'];
-  const isLocal = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
-  const arcadeUrl = isLocal ? `http://${location.hostname}:8080` : 'https://vskplay.onrender.com';
+  const arcadeUrl = '/arcade';
 
   return `
     ${renderHeader({ simEnabled })}
@@ -31,15 +27,14 @@ export function renderLanding(meta) {
       <section class="hero-section" aria-labelledby="hero-heading">
         <img class="hero-bg-art" src="/static/assets/env/arrival_plaza.webp" alt="">
         <div style="position:relative;z-index:2">
-          <span class="hero-kicker">National Consultation 2026 · Guwahati, Assam</span>
-          <h1 id="hero-heading">One Platform. Three Interactive Experiences.</h1>
+          <div style="margin-bottom:14px">
+            <img src="/static/assets/national_consultation_2026.webp" alt="National Consultation 2026" style="height:86px;width:auto;object-fit:contain;display:block">
+          </div>
+          <h1 id="hero-heading">One Platform. Four Interactive Experiences.</h1>
           <p>
             Built for 200–300 education officials participating together — choose your module below to launch a Moderator Studio or join live from your mobile.
           </p>
-          <div class="hero-mascots-row" aria-label="VSK Companions">
-            ${mascots.map((m) => `<img src="/static/assets/mascots/${m}_idle.webp" alt="${m}">`).join('')}
-          </div>
-          <div style="display:flex;gap:12px;flex-wrap:wrap">
+          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:16px">
             <a class="btn btn-sun btn-lg" href="#modules">Choose Module Below ↓</a>
           </div>
         </div>
@@ -63,32 +58,13 @@ export function renderLanding(meta) {
         <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:16px;flex-wrap:wrap;gap:8px">
           <div>
             <h2 id="modules-heading" style="font-size:26px;margin:0">Select a VSK PLAY Module</h2>
-            <p style="margin:4px 0 0;color:var(--ink-soft);font-size:14px">Each module opens its own dedicated Moderator Studio and Participant flow.</p>
           </div>
         </div>
 
         <div class="modules-grid">
           <article class="module-card">
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              <div class="module-icon" aria-hidden="true">
-                <img src="/static/assets/icons/mod_arcade.webp" alt="VSK Arcade" style="width:80px;height:80px;object-fit:contain">
-              </div>
-              <span class="badge badge-live"><span class="dot-live"></span> Active</span>
-            </div>
-            <h3>VSK Arcade</h3>
-            <p>Gamified 6A team challenges, interactive mini-games, and Suryapur district investigation rounds.</p>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-              <a class="btn btn-sun" target="_blank" rel="noopener" href="${arcadeUrl}/?view=host">Moderator Desk</a>
-              <a class="btn btn-ghost" target="_blank" rel="noopener" href="${arcadeUrl}/">Join Game</a>
-            </div>
-          </article>
-
-          <article class="module-card">
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              <div class="module-icon" aria-hidden="true">
-                <img src="/static/assets/icons/mod_pulse.webp" alt="VSK Pulse" style="width:80px;height:80px;object-fit:contain">
-              </div>
-              <span class="badge badge-live"><span class="dot-live"></span> Active</span>
+            <div style="display:flex;justify-content:flex-start;align-items:center">
+              <img src="/static/assets/icon_pulse.webp" alt="VSK Pulse" style="width:84px;height:84px;object-fit:contain">
             </div>
             <h3>VSK Pulse</h3>
             <p>Live polling across 7 formats, Unicode word clouds, response walls, and moderator-approved AI synthesis.</p>
@@ -99,17 +75,38 @@ export function renderLanding(meta) {
           </article>
 
           <article class="module-card">
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              <div class="module-icon" aria-hidden="true">
-                <img src="/static/assets/icons/mod_roundtable.webp" alt="VSK Roundtable" style="width:80px;height:80px;object-fit:contain">
-              </div>
-              <span class="badge badge-live"><span class="dot-live"></span> Active</span>
+            <div style="display:flex;justify-content:flex-start;align-items:center">
+              <img src="/static/assets/icon_roundtable.webp" alt="VSK Roundtable" style="width:84px;height:84px;object-fit:contain">
             </div>
             <h3>VSK Roundtable</h3>
-            <p>Collaborative 6A working group discussions across 36 States/UTs with live contributions, AI-powered recommendations and presentation synthesis.</p>
+            <p>Collaborative 6-group consultation across 36 States/UTs with live suggestions, coordinator review, and synchronised presentations.</p>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-              <a class="btn btn-sun" href="/rt/desk">Moderator Desk</a>
-              <a class="btn btn-ghost" href="/rt/join">Join Roundtable</a>
+              <a class="btn btn-sun" href="/rt2/moderator">Moderator Console</a>
+              <a class="btn btn-ghost" href="/rt2">Open Roundtable</a>
+            </div>
+          </article>
+
+          <article class="module-card">
+            <div style="display:flex;justify-content:flex-start;align-items:center">
+              <img src="/static/assets/icon_arcade.webp" alt="VSK Arcade" style="width:84px;height:84px;object-fit:contain">
+            </div>
+            <h3>VSK Arcade</h3>
+            <p>Gamified 6A team challenges, interactive mini-games, and Suryapur district investigation rounds.</p>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <a class="btn btn-sun" href="${arcadeUrl}?view=host">Moderator Desk</a>
+              <a class="btn btn-ghost" href="#join-code-input" onclick="document.getElementById('join-code-input')?.focus();return false;">Join Game</a>
+            </div>
+          </article>
+
+          <article class="module-card">
+            <div style="display:flex;justify-content:flex-start;align-items:center">
+              <img src="/static/assets/icons/accreditation.webp" alt="VSK Pledge" style="width:84px;height:84px;object-fit:contain">
+            </div>
+            <h3>VSK Pledge</h3>
+            <p>Collective commitments from 41 States, UTs &amp; autonomous bodies showcased live on an Adaptive Living Mosaic.</p>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <a class="btn btn-sun" href="/pledge/moderator">Moderator Panel</a>
+              <a class="btn btn-ghost" href="/pledge">Open Pledge</a>
             </div>
           </article>
         </div>
