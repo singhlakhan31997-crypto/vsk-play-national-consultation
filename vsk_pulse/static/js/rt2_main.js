@@ -483,6 +483,7 @@ async function runModerator(initialCode) {
             <button class="btn btn-sm ${s.displayMode === 'joining' ? '' : 'btn-ghost'}" data-dmode="joining">01 · Joining QR</button>
             <button class="btn btn-sm ${s.displayMode === 'progress' ? '' : 'btn-ghost'}" data-dmode="progress">02 · Live Progress</button>
             <button class="btn btn-sm ${s.displayMode === 'presentation' ? '' : 'btn-ghost'}" data-dmode="presentation">03 · Presentation</button>
+            <button class="btn btn-sm ${s.displayMode === 'banner' ? '' : 'btn-ghost'}" data-dmode="banner">04 · Event Banner</button>
             <span style="flex:1"></span>
             <label class="btn btn-sm btn-ghost" style="cursor:${s.questionsLocked ? 'not-allowed' : 'pointer'};margin:0;${s.questionsLocked ? 'opacity:0.5;pointer-events:none' : ''}">${ico('upload', 14)} Import (.docx/.txt)<input type="file" id="mc-doc-in" accept=".docx,.txt" style="display:none" ${s.questionsLocked ? 'disabled' : ''}></label>
             <a class="btn btn-sm btn-ghost" href="/api/rt2/sessions/${s.code}/export/xlsx?modKey=${encodeURIComponent(modKey)}">${ico('download', 14)} Excel</a>
@@ -1893,6 +1894,15 @@ async function runDisplay(code) {
     const st = state.stats;
     const ap = state.activePresentation;
     let bodyHtml = '';
+
+    if (s.displayMode === 'banner') {
+      APP.innerHTML = `
+        <div style="position:fixed;inset:0;background:#090B24;display:flex;align-items:center;justify-content:center;overflow:hidden;margin:0;padding:0">
+          <img src="/static/assets/rt/event_banner.webp" alt="Event Banner" style="width:100vw;height:100dvh;object-fit:contain;display:block">
+        </div>
+      `;
+      return;
+    }
 
     if (s.displayMode === 'presentation' && ap?.slides?.length) {
       const idx = Math.min(s.activeSlideIdx, ap.slides.length - 1);
