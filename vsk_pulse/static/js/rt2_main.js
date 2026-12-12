@@ -441,6 +441,7 @@ async function runModerator(initialCode) {
               <button class="btn btn-sm ${s.leadCanPresent ? 'btn-green' : 'btn-ghost'}" id="mc-lead-pres" title="Allow Lead State delegates to control slides directly from their screen">Lead Slide Control: ${s.leadCanPresent ? 'ON' : 'OFF'}</button>
               <button class="btn btn-sm ${s.fullPresView ? 'btn-green' : 'btn-ghost'}" id="mc-full-pres" title="Hide auditorium headers/margins during presentation so only the full PPT slide is shown">Full PPT View: ${s.fullPresView ? 'ON' : 'OFF'}</button>
               <button class="btn btn-sm ${s.questionsLocked ? 'btn-gold' : 'btn-ghost'}" id="mc-lock-q" title="Lock finalized questions so they cannot be edited or overwritten">${ico('lock', 14)} ${s.questionsLocked ? 'Questions Locked' : 'Lock Questions'}</button>
+              <button class="btn btn-sm ${s.collectName ? 'btn-gold' : 'btn-ghost'}" id="mc-collect-name" title="Show or hide Name &amp; Designation on participant join screen">Name/Desig: ${s.collectName ? 'ON' : 'OFF'}</button>
               <button class="btn btn-sm btn-ghost" id="mc-regen-pres">New Presenter Code</button>
             </div>
           </div>
@@ -638,6 +639,8 @@ async function runModerator(initialCode) {
     if (fullPresBtn) fullPresBtn.onclick = () => ctrl({ fullPresView: !s.fullPresView });
     const lockQBtn = document.getElementById('mc-lock-q');
     if (lockQBtn) lockQBtn.onclick = () => ctrl({ questionsLocked: !s.questionsLocked });
+    const collectNameBtn = document.getElementById('mc-collect-name');
+    if (collectNameBtn) collectNameBtn.onclick = () => ctrl({ collectName: !s.collectName });
     document.getElementById('mc-regen-pres').onclick = () => ctrl({ regeneratePresenterCode: true });
     const spPrev = document.getElementById('mc-slide-prev');
     const spNext = document.getElementById('mc-slide-next');
@@ -989,12 +992,12 @@ async function runParticipant(code) {
                 ${seed.entities.map((e) => `<option value="${esc(e.name)}">${esc(e.name)}</option>`).join('')}
               </select>
             </label>
-            <label class="field-label">Organisation / Department
-              <input class="input" id="pt-org" placeholder="e.g. Samagra Shiksha / SCERT / KVS">
-            </label>
             ${s.collectName ? `
-              <label class="field-label">Participant Name *
-                <input class="input" id="pt-name" required placeholder="Enter your full name">
+              <label class="field-label">Name &amp; Designation *
+                <input class="input" id="pt-name" required placeholder="Enter your name &amp; designation">
+              </label>
+              <label class="field-label">Organisation / Department
+                <input class="input" id="pt-org" placeholder="e.g. Samagra Shiksha / SCERT / KVS">
               </label>
             ` : ''}
             <button type="submit" class="btn btn-lg" ${s.joiningOpen ? '' : 'disabled'}>${s.joiningOpen ? 'Join Roundtable →' : 'Joining Closed'}</button>
@@ -1033,8 +1036,8 @@ async function runParticipant(code) {
           method: 'POST',
           body: JSON.stringify({
             entityName: document.getElementById('pt-entity').value,
-            organisation: document.getElementById('pt-org').value,
-            displayName: s.collectName ? document.getElementById('pt-name').value : '',
+            organisation: s.collectName ? (document.getElementById('pt-org')?.value || '') : '',
+            displayName: s.collectName ? (document.getElementById('pt-name')?.value || '') : '',
           }),
         });
         token = res.token;

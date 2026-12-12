@@ -1298,6 +1298,12 @@ async def api_session_control(req: web.Request) -> web.Response:
     elif act == "toggle_lock":
         st["questions_locked"] = not bool(st.get("questions_locked", False))
 
+    elif act == "toggle_require_name":
+        settings = dict(sess.get("settings") or {})
+        settings["requireName"] = not bool(settings.get("requireName", False))
+        async with DB.write():
+            await DB.execute("UPDATE pulse_sessions SET settings_json=? WHERE code=?", (json.dumps(settings), code))
+
     elif act == "screen_mode":
         mode = body.get("mode", "question")
         require(mode in ("lobby", "question", "results", "ai_conclusion"), "Invalid screen mode.")

@@ -370,6 +370,7 @@ export function renderStudio({ code, modKey, sessions, snap, meta, connected, ti
               `).join('')}
             </div>
             <button type="button" class="btn btn-sm ${st.results_visible ? 'btn-ghost' : 'btn-sun'}" data-ctrl="toggle_results" title="Show or hide live results on the Auditorium screen">${st.results_visible ? '👁 Results Shown' : '🙈 Results Hidden'}</button>
+            <button type="button" class="btn btn-sm ${snap.settings?.requireName ? 'btn-amber' : 'btn-ghost'}" id="toggle-name-btn" data-ctrl="toggle_require_name" title="Show or hide Name &amp; Designation on participant join screen">${snap.settings?.requireName ? '👤 Name/Desig: ON' : '👤 Name/Desig: OFF'}</button>
           </div>
         </div>
       </section>

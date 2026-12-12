@@ -60,14 +60,16 @@ export function renderParticipant({ code, snap, meta, connected, local }) {
                 ${states.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('')}
               </select>
             </label>
-            <label class="field-label">
-              Name / Designation ${reqName ? '*' : '(optional)'}
-              <input id="p-name" class="input" maxlength="48" placeholder="e.g. State MIS Lead" ${reqName ? 'required' : ''}>
-            </label>
-            <label class="field-label">
-              Institution / Department (optional)
-              <input id="p-inst" class="input" maxlength="80" placeholder="e.g. SCERT / Samagra Shiksha">
-            </label>
+            ${reqName ? `
+              <label class="field-label">
+                Name / Designation *
+                <input id="p-name" class="input" maxlength="48" placeholder="e.g. Rajesh Kumar, State MIS Lead" required>
+              </label>
+              <label class="field-label">
+                Institution / Department (optional)
+                <input id="p-inst" class="input" maxlength="80" placeholder="e.g. SCERT / Samagra Shiksha">
+              </label>
+            ` : ''}
             <button type="submit" class="btn btn-primary btn-lg" style="width:100%">Join Consultation →</button>
           </form>
         </section>
