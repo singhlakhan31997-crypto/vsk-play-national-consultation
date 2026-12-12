@@ -181,6 +181,9 @@ export function renderPledgeModerator(ctx) {
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
               <strong style="font-family:var(--font-display);font-size:16px;color:var(--pl-navy)">Pledge Wall Controls (Live Sync)</strong>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="pl-btn pl-btn-sm ${snap.wallConfig?.collectName ? 'pl-btn-mustard' : 'pl-btn-ghost'}" id="pl-wc-collect-name" title="Show or hide Name field on participant mobile form">
+                  ${snap.wallConfig?.collectName ? '👤 Collect Name: ON' : '👤 Collect Name: OFF'}
+                </button>
                 <button type="button" class="pl-btn pl-btn-sm ${snap.paused ? 'pl-btn-teal' : 'pl-btn-ghost'}" data-pl-cmd="${snap.paused ? 'resume' : 'pause'}">
                   ${snap.paused ? '▶ Resume Wall' : '⏸ Pause Wall'}
                 </button>
@@ -349,7 +352,7 @@ export function bindPledgeModerator(root, ctx) {
     return;
   }
 
-  const pushWallConfig = async () => {
+  const pushWallConfig = async (overrides = {}) => {
     const dirs = [0, 1, 2].map((i) => {
       const b = root.querySelector(`[data-wc-dir="${i}"]`);
       return Number(b?.dataset.dir || (i % 2 === 0 ? 1 : -1));
@@ -367,8 +370,10 @@ export function bindPledgeModerator(root, ctx) {
       typographyScale: Number(root.querySelector('#pl-wc-tscale')?.value || 1.0),
       showAuthor: Boolean(root.querySelector('#pl-wc-author')?.checked),
       showState: Boolean(root.querySelector('#pl-wc-state')?.checked),
+      collectName: Boolean(snap?.wallConfig?.collectName),
       showQrOverlay: Boolean(root.querySelector('#pl-wc-qr')?.checked),
       longPledgeSpotlight: Boolean(root.querySelector('#pl-wc-long')?.checked),
+      ...overrides,
     };
     try {
       const res = await fetch(`/api/pledge/sessions/${encodeURIComponent(code)}/settings`, {
@@ -404,7 +409,11 @@ export function bindPledgeModerator(root, ctx) {
     });
   });
   const wcApplyBtn = root.querySelector('#pl-wc-apply');
-  if (wcApplyBtn) wcApplyBtn.addEventListener('click', pushWallConfig);
+  if (wcApplyBtn) wcApplyBtn.addEventListener('click', () => pushWallConfig());
+  const wcCollectNameBtn = root.querySelector('#pl-wc-collect-name');
+  if (wcCollectNameBtn) {
+    wcCollectNameBtn.addEventListener('click', () => pushWallConfig({ collectName: !Boolean(snap?.wallConfig?.collectName) }));
+  }
 
   const settingsForm = root.querySelector('#pl-settings-form');
   if (settingsForm) {

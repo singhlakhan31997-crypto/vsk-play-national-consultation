@@ -59,6 +59,7 @@ DEFAULT_WALL_CONFIG: dict[str, Any] = {
     "density": "balanced",
     "showState": True,
     "showAuthor": True,
+    "collectName": False,
     "showQrOverlay": True,
     "layoutMode": "auto",
     "longPledgeSpotlight": True,
@@ -95,6 +96,7 @@ def _merge_wall_config(raw_json: str | None, patch: dict[str, Any] | None = None
     cfg["layoutMode"] = cfg["layoutMode"] if cfg.get("layoutMode") in ("auto", "lanes_1", "lanes_2", "lanes_3") else "auto"
     cfg["showState"] = bool(cfg.get("showState", True))
     cfg["showAuthor"] = bool(cfg.get("showAuthor", True))
+    cfg["collectName"] = bool(cfg.get("collectName", False))
     cfg["showQrOverlay"] = bool(cfg.get("showQrOverlay", True))
     cfg["longPledgeSpotlight"] = bool(cfg.get("longPledgeSpotlight", True))
     return cfg
@@ -370,7 +372,8 @@ def register_pledge_routes(app: web.Application, helpers: dict[str, Any]) -> Non
 
         pid = f"plg_{secrets.token_hex(8)}"
         mod_status = "approved" if sess["auto_approve"] else "pending"
-        author_name = re.sub(r"[\x00-\x1f\x7f]", "", str(body.get("authorName") or "")).strip()[:80]
+        wcfg = _merge_wall_config(sess.get("settings_json"))
+        author_name = re.sub(r"[\x00-\x1f\x7f]", "", str(body.get("authorName") or "")).strip()[:80] if wcfg.get("collectName") else ""
         now = time.time()
 
         async with DB.write():
