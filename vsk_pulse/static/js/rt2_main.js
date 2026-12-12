@@ -37,7 +37,7 @@ function topbar(title, rightHtml = '', backHref = '', backLabel = '') {
 // ── 0. Hub / Entry Landing ────────────────────────────────────────────────────
 function renderHub() {
   APP.innerHTML = `
-    ${topbar('National Consultation 3.0', '', '/', 'VSK PLAY Home')}
+    ${topbar('National Consultation', '', '/', 'VSK PLAY Home')}
     <main class="rt2-wrap" style="max-width:780px">
       <section class="card" style="padding:26px">
         <span class="pill pill-blue" style="margin-bottom:10px">Collaborative Roundtable &amp; Live Presentation Platform</span>
@@ -83,7 +83,7 @@ async function runModerator(initialCode) {
   let state = null;
   let selectedGroup = 1;
   let createCfg = {
-    title: 'National Consultation 3.0',
+    title: 'National Consultation',
     collectName: false,
     collectDesignation: false,
     voiceEnabled: true,
@@ -393,7 +393,11 @@ async function runModerator(initialCode) {
       try {
         const res = await api('/api/rt2/sessions', {
           method: 'POST',
-          body: JSON.stringify({ ...createCfg, modKey }),
+          body: JSON.stringify({
+            ...createCfg,
+            title: (document.getElementById('cr-title')?.value || createCfg.title).trim(),
+            modKey,
+          }),
         });
         code = res.code;
         history.replaceState(null, '', `/rt2/moderator/${code}`);
@@ -436,7 +440,10 @@ async function runModerator(initialCode) {
                 <div class="num" style="font-size:11px;font-weight:800;letter-spacing:.08em;margin-top:2px">${s.code}</div>
               </div>
               <div>
-                <h2 style="font-size:20px;margin-bottom:2px">${esc(s.title)} — Command Centre</h2>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:2px">
+                  <h2 style="font-size:20px;margin:0">${esc(s.title)} — Command Centre</h2>
+                  <button type="button" class="btn btn-ghost btn-sm" id="mc-rename-sess" style="padding:3px 8px;font-size:11px">✏️ Rename</button>
+                </div>
                 <div style="font-size:12px;color:var(--ink-soft);margin-bottom:4px">
                   Join URL: <b style="color:var(--indigo)">${esc(location.origin)}/rt2/play/${s.code}</b>
                   <button type="button" class="btn btn-ghost btn-sm" id="mc-copy-join" style="padding:2px 8px;font-size:11px;margin-left:4px">Copy Link</button>
@@ -641,6 +648,13 @@ async function runModerator(initialCode) {
       copyJoinBtn.onclick = () => {
         navigator.clipboard?.writeText(`${location.origin}/rt2/play/${s.code}`);
         toast('Participant join link copied!');
+      };
+    }
+    const renameSessBtn = document.getElementById('mc-rename-sess');
+    if (renameSessBtn) {
+      renameSessBtn.onclick = () => {
+        const nextTitle = prompt('Rename Roundtable Session:', s.title || '')?.trim();
+        if (nextTitle) ctrl({ title: nextTitle });
       };
     }
     document.getElementById('mc-join').onclick = () => ctrl({ joiningOpen: !s.joiningOpen });

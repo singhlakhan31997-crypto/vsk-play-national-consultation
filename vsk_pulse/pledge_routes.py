@@ -1,4 +1,4 @@
-"""VSK Pledge — National Consultation 3.0 Backend Routes, WebSocket Hub & Exports."""
+"""VSK Pledge — National Consultation Backend Routes, WebSocket Hub & Exports."""
 from __future__ import annotations
 
 import csv
@@ -280,7 +280,7 @@ def register_pledge_routes(app: web.Application, helpers: dict[str, Any]) -> Non
     async def api_create_session(req: web.Request) -> web.Response:
         require_moderator(req)
         body = await req.json() if req.can_read_body else {}
-        title = str(body.get("title") or "National Consultation 3.0 — Collective Pledge").strip()[:160]
+        title = str(body.get("title") or "National Consultation — Collective Pledge").strip()[:160]
         auto_approve = 1 if body.get("autoApprove", True) else 0
         max_chars = max(200, min(3000, int(body.get("maxChars") or 1500)))
         reading_wpm = max(80, min(300, int(body.get("readingWpm") or 150)))

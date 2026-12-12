@@ -839,6 +839,19 @@ async def api_create_session(req: web.Request) -> web.Response:
     return web.json_response({"code": code, "session": await build_session_snapshot(code, view="studio")})
 
 
+async def api_rename_pulse_session(req: web.Request) -> web.Response:
+    require_moderator(req)
+    code = req.match_info["code"].upper()
+    await get_session(code)
+    body = await req.json()
+    title = sanitize_text(body.get("title") or "", 120)
+    require(len(title) >= 2, "Session title is required.")
+    async with DB.write():
+        await DB.execute("UPDATE sessions SET title=?, updated_at=? WHERE code=?", (title, time.time(), code))
+    await broadcast_session(code)
+    return web.json_response({"ok": True, "title": title})
+
+
 def make_qr_svg(url: str) -> bytes:
     img = qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage, box_size=8, border=2)
     buf = io.BytesIO()
@@ -1716,6 +1729,7 @@ def create_app() -> web.Application:
     app.router.add_get("/api/resolve/{code}", api_resolve_code)
     app.router.add_get("/api/pulse/sessions", api_list_sessions)
     app.router.add_post("/api/pulse/sessions", api_create_session)
+    app.router.add_post("/api/pulse/sessions/{code}/rename", api_rename_pulse_session)
     app.router.add_delete("/api/pulse/sessions/{code}", api_delete_session)
     app.router.add_get("/api/pulse/sessions/{code}/qr", api_session_qr)
     app.router.add_get("/api/pulse/sessions/{code}/state", api_session_state)

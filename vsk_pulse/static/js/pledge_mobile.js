@@ -25,7 +25,7 @@ export function renderPledgeMobile(ctx) {
             <img src="/static/assets/icons/accreditation.webp" alt="VSK Pledge" style="width:36px;height:36px;object-fit:contain">
             <div>
               <strong style="font-family:var(--font-display);font-size:17px;color:var(--pl-navy)">VSK Pledge</strong>
-              <div style="font-size:12px;color:var(--pl-ink-soft)">National Consultation 3.0</div>
+              <div style="font-size:12px;color:var(--pl-ink-soft)">National Consultation</div>
             </div>
           </div>
           <a class="pl-btn pl-btn-ghost pl-btn-sm" href="/">← Home</a>
@@ -108,7 +108,7 @@ export function renderPledgeMobile(ctx) {
           <img src="/static/assets/icons/accreditation.webp" alt="VSK Pledge" style="width:34px;height:34px;object-fit:contain">
           <div>
             <strong style="font-family:var(--font-display);font-size:16px;color:var(--pl-navy)">VSK Pledge</strong>
-            <div style="font-size:12px;color:var(--pl-ink-soft)">National Consultation 3.0 · <span class="num">${esc(code)}</span></div>
+            <div style="font-size:12px;color:var(--pl-ink-soft)">National Consultation · <span class="num">${esc(code)}</span></div>
           </div>
         </div>
         <span class="pl-badge ${closed ? 'pl-badge-red' : 'pl-badge-teal'}">${closed ? 'Closed' : 'Open'}</span>

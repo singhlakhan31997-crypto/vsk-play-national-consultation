@@ -229,7 +229,7 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
 
     async def api_seed(request: web.Request) -> web.Response:
         return web.json_response({
-            "eventTitle": seed.get("eventTitle", "National Consultation 3.0"),
+            "eventTitle": seed.get("eventTitle", "National Consultation"),
             "entities": entity_list,
             "groups": [
                 {
@@ -258,7 +258,7 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
             code = _gen_code(6)
 
         now = time.time()
-        title = (body.get("title") or "National Consultation 3.0").strip()[:140]
+        title = (body.get("title") or "National Consultation").strip()[:140]
         collect_name = 1 if body.get("collectName") else 0
         voice_enabled = 1 if body.get("voiceEnabled", True) else 0
         allow_edit = 1 if body.get("allowEdit", True) else 0
@@ -842,6 +842,7 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
         fields: list[str] = []
         vals: list[Any] = []
         mapping = {
+            "title": "title",
             "status": "status",
             "collectName": "collect_name",
             "voiceEnabled": "voice_enabled",

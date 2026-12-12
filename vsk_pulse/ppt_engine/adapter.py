@@ -297,7 +297,7 @@ def build_rt_engine_payload(
     return {
         "demo": False,
         "approved": approved,
-        "event_date": _sanitize_text(session.get("event_name") or "National Consultation 3.0"),
+        "event_date": _sanitize_text(session.get("event_name") or "National Consultation"),
         "group": {
             "number": int(group["groupNumber"]),
             "theme": _sanitize_text(group.get("name") or group.get("theme") or f"Group {group['groupNumber']}"),
@@ -342,7 +342,7 @@ def build_screen_slides_from_payload(payload: dict[str, Any]) -> list[dict[str, 
             "theme": grp["theme"],
             "lead": grp["lead"],
             "partner": grp.get("partner", "—"),
-            "eventDate": payload.get("event_date", "National Consultation 3.0"),
+            "eventDate": payload.get("event_date", "National Consultation"),
             "bullets": [
                 f"Presented by: {grp['lead']}",
                 f"Autonomous Body Partner: {grp.get('partner', '—')}",

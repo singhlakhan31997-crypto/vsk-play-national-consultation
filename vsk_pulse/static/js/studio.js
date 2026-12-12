@@ -264,6 +264,7 @@ export function renderStudio({ code, modKey, sessions, snap, meta, connected, ti
     ${renderHeader({
       showHomeLink: true,
       rightHtml: `
+        <button type="button" class="btn btn-ghost btn-sm" id="pulse-rename-btn" title="Rename this Pulse session">✏️ Rename</button>
         <a class="btn btn-ghost btn-sm" href="/pulse/studio">All Sessions</a>
         <a class="btn btn-sun btn-sm" target="_blank" href="/pulse/screen/${encodeURIComponent(snap.code)}">Auditorium Screen ↗</a>
         <a class="btn btn-ghost btn-sm" target="_blank" href="/pulse/join/${encodeURIComponent(snap.code)}">Participant View ↗</a>
@@ -732,6 +733,25 @@ export function bindStudio(root, ctx) {
       ctx.rerender();
     });
   }
+
+  root.querySelector('#pulse-rename-btn')?.addEventListener('click', async () => {
+    const nextTitle = prompt('Rename Pulse Session:', ctx.snap?.title || '')?.trim();
+    if (!nextTitle) return;
+    try {
+      const key = ctx.modKey || sessionStorage.getItem('vsk-pulse-mod-key') || 'vsk2026';
+      const res = await fetch(`/api/pulse/sessions/${encodeURIComponent(ctx.snap.code)}/rename`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Moderator-Key': key },
+        body: JSON.stringify({ title: nextTitle }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Rename failed.');
+      toast('Session renamed');
+      await ctx.refreshState();
+    } catch (err) {
+      toast(err.message);
+    }
+  });
 
   root.querySelectorAll('[data-ctrl]').forEach((b) => b.addEventListener('click', () => ctx.control(b.dataset.ctrl)));
   root.querySelectorAll('[data-screen-mode]').forEach((b) => b.addEventListener('click', () => ctx.control('screen_mode', { mode: b.dataset.screenMode })));

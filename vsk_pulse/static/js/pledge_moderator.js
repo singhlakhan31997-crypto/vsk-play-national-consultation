@@ -39,7 +39,7 @@ export function renderPledgeModerator(ctx) {
             <img src="/static/assets/icons/accreditation.webp" alt="VSK Pledge" style="width:36px;height:36px;object-fit:contain">
             <div>
               <strong style="font-family:var(--font-display);font-size:19px;color:var(--pl-navy)">VSK Pledge — Moderator Console</strong>
-              <div style="font-size:12px;color:var(--pl-ink-soft)">National Consultation 3.0 · Adaptive Living Mosaic</div>
+              <div style="font-size:12px;color:var(--pl-ink-soft)">National Consultation · Living Wall</div>
             </div>
           </div>
           <a class="pl-btn pl-btn-ghost pl-btn-sm" href="/">← VSK PLAY Home</a>
@@ -50,7 +50,7 @@ export function renderPledgeModerator(ctx) {
             <h2 style="margin:0;font-family:var(--font-display);font-size:20px;color:var(--pl-navy)">Create Pledge Session</h2>
             <form id="pl-create-form" style="display:grid;gap:12px">
               <label style="font-size:13px;font-weight:700">Session Title
-                <input id="pl-new-title" class="pl-input" value="National Consultation 3.0 — Collective Pledge" required>
+                <input id="pl-new-title" class="pl-input" value="National Consultation — Collective Pledge" required>
               </label>
               <label style="font-size:13px;font-weight:700">Max Characters per Pledge
                 <input id="pl-new-chars" type="number" min="200" max="3000" class="pl-input" value="1500">
@@ -114,7 +114,10 @@ export function renderPledgeModerator(ctx) {
         <div style="display:flex;align-items:center;gap:12px">
           <img src="/static/assets/icons/accreditation.webp" alt="VSK Pledge" style="width:36px;height:36px;object-fit:contain">
           <div>
-            <strong style="font-family:var(--font-display);font-size:18px;color:var(--pl-navy)">${esc(snap.title)}</strong>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <strong style="font-family:var(--font-display);font-size:18px;color:var(--pl-navy)">${esc(snap.title)}</strong>
+              <button type="button" class="pl-btn pl-btn-ghost pl-btn-sm" style="padding:3px 8px;font-size:11px" data-pl-sess-rename="${esc(code)}" data-title="${esc(snap.title)}">✏️ Rename</button>
+            </div>
             <div style="font-size:12px;color:var(--pl-ink-soft)">Session <b class="num">${esc(code)}</b> · Status: <b>${snap.status.toUpperCase()}</b></div>
           </div>
         </div>
@@ -280,28 +283,31 @@ export function bindPledgeModerator(root, ctx) {
     return;
   }
 
+  root.querySelectorAll('[data-pl-sess-rename]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const scode = btn.dataset.plSessRename;
+      const nextTitle = prompt('Rename Pledge Session:', btn.dataset.title || '')?.trim();
+      if (!nextTitle) return;
+      const res = await fetch(`/api/pledge/sessions/${encodeURIComponent(scode)}/rename`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Moderator-Key': modKey },
+        body: JSON.stringify({ title: nextTitle }),
+      });
+      if (res.ok) {
+        const s = ctx.sessions.find((x) => x.code === scode);
+        if (s) s.title = nextTitle;
+        if (ctx.snap && ctx.snap.code === scode) ctx.snap.title = nextTitle;
+        toast('Session renamed');
+        if (code) await refreshState();
+        else rerender();
+      } else {
+        toast('Could not rename session');
+      }
+    });
+  });
+
   const createForm = root.querySelector('#pl-create-form');
   if (createForm) {
-    root.querySelectorAll('[data-pl-sess-rename]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const scode = btn.dataset.plSessRename;
-        const nextTitle = prompt('Rename Pledge Session:', btn.dataset.title || '')?.trim();
-        if (!nextTitle) return;
-        const res = await fetch(`/api/pledge/sessions/${encodeURIComponent(scode)}/rename`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-Moderator-Key': modKey },
-          body: JSON.stringify({ title: nextTitle }),
-        });
-        if (res.ok) {
-          const s = ctx.sessions.find((x) => x.code === scode);
-          if (s) s.title = nextTitle;
-          toast('Session renamed');
-          rerender();
-        } else {
-          toast('Could not rename session');
-        }
-      });
-    });
 
     root.querySelectorAll('[data-pl-sess-del]').forEach((btn) => {
       btn.addEventListener('click', async () => {

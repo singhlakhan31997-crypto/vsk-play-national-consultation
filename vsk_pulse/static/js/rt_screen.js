@@ -170,11 +170,11 @@ export function renderRtScreen({ snap, connected, timeLeft }) {
               <div style="font-size:30px;font-weight:800;color:#FFFFFF;margin-top:2px">${escapeHtml(leadName)}</div>
               ${supportingLine ? `<div style="font-size:15px;font-weight:600;color:#DCE4FF;line-height:1.35">With ${escapeHtml(supportingLine)}</div>` : ''}
             </div>
-            <div style="font-size:16px;color:#E4EAFF">${escapeHtml(sl.eventDate || 'National Consultation 3.0')}</div>
+            <div style="font-size:16px;color:#E4EAFF">${escapeHtml(sl.eventDate || 'National Consultation')}</div>
           </div>
           <div style="align-self:flex-end;background:#FFFFFF;border-top-left-radius:300px;border-top-right-radius:300px;padding:24px 26px 28px;display:flex;flex-direction:column;align-items:center;gap:22px;box-shadow:0 12px 32px rgba(10,20,60,0.22);width:440px;margin-bottom:-26px;z-index:1">
             <div style="width:380px;height:380px;border-radius:50%;background:linear-gradient(160deg,#4E63D6 0%,#7788F5 100%);display:flex;align-items:center;justify-content:center;padding:12px">
-              <img src="/static/assets/rt/cover_nc3_badge.png" alt="National Consultation 3.0 2026" style="width:100%;height:auto;object-fit:contain">
+              <img src="/static/assets/rt/cover_nc3_badge.png" alt="National Consultation 2026" style="width:100%;height:auto;object-fit:contain">
             </div>
             <div style="background:linear-gradient(90deg,#3D54AE,#677AE8);color:#FFFFFF;padding:13px 28px;border-radius:999px;font-weight:700;font-size:20px;text-align:center;min-width:310px">Group ${String(g.groupNumber).padStart(2, '0')} | ${escapeHtml(g.name)}</div>
           </div>

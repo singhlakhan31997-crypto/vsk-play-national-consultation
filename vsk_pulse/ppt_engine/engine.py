@@ -165,7 +165,7 @@ def build_presentation(
         elif t == "[Name]":
             replace(sh, _clean(group["lead"]))
         elif t.startswith("[DD Month"):
-            replace(sh, _clean(data.get("event_date", "National Consultation 3.0")))
+            replace(sh, _clean(data.get("event_date", "National Consultation")))
     txt(cover, 0.72, 3.25, 6.5, 0.55, theme, 28, WHITE, True)
     supporting = [m for m in (group.get("members") or []) if _clean(m) != _clean(group["lead"])]
     if supporting:
@@ -184,7 +184,7 @@ def build_presentation(
             txt(s, 0.60, 1.78, 12.0, 0.42, sub, 14, MUTED, min_size=11)
         rect(s, 0.60, 6.98, 12.10, 0.025, PURPLE)
         prefix = "ILLUSTRATIVE SAMPLE  ·  " if demo else ("DRAFT  ·  " if not approved else "")
-        footer = f"{prefix}{_clean(data.get('event_date', 'National Consultation 3.0'))}  ·  Vidya Samiksha Kendra"
+        footer = f"{prefix}{_clean(data.get('event_date', 'National Consultation'))}  ·  Vidya Samiksha Kendra"
         txt(s, 0.60, 7.06, 11.1, 0.28, footer[:115], 11, MUTED, auto_fit=False)
         txt(s, 12.0, 7.05, 0.65, 0.30, str(len(p.slides)), 12, NAVY, True, PP_ALIGN.RIGHT, auto_fit=False)
         return s
