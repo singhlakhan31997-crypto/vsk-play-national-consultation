@@ -307,7 +307,18 @@ def process_uploaded_presentation(
         try:
             with tempfile.TemporaryDirectory() as tmp:
                 subprocess.run(
-                    [soffice, "--headless", "--convert-to", "pdf", "--outdir", tmp, str(orig_path)],
+                    [
+                        soffice,
+                        "--headless",
+                        "--norestore",
+                        "--nolockcheck",
+                        f"-env:UserInstallation=file://{tmp}/lo_profile",
+                        "--convert-to",
+                        "pdf",
+                        "--outdir",
+                        tmp,
+                        str(orig_path),
+                    ],
                     check=True,
                     timeout=90,
                     stdout=subprocess.PIPE,
