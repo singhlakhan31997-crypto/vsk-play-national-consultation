@@ -118,7 +118,9 @@ def _render_pptx_fallback_pngs(
     urls: list[str] = []
 
     def _slide_bg_rgb(slide) -> tuple[int, int, int]:
-        for src in (slide, getattr(slide, "slide_layout", None), getattr(slide, "slide_master", None)):
+        layout = getattr(slide, "slide_layout", None)
+        master = getattr(layout, "slide_master", None) if layout else getattr(slide, "slide_master", None)
+        for src in (slide, layout, master):
             if not src:
                 continue
             try:
@@ -130,6 +132,29 @@ def _render_pptx_fallback_pngs(
             except Exception:
                 pass
         return (255, 255, 255)
+
+    def _apply_bg_image(img: Image.Image, slide) -> None:
+        layout = getattr(slide, "slide_layout", None)
+        master = getattr(layout, "slide_master", None) if layout else getattr(slide, "slide_master", None)
+        r_ns = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed"
+        a_ns = "{http://schemas.openxmlformats.org/drawingml/2006/main}blip"
+        for src in (slide, layout, master):
+            if not src:
+                continue
+            try:
+                bg_el = getattr(src.background, "_element", None)
+                if bg_el is None:
+                    continue
+                blip = bg_el.find(f".//{a_ns}")
+                if blip is not None:
+                    rid = blip.get(r_ns)
+                    if rid and hasattr(src, "part"):
+                        rel = src.part.related_part(rid)
+                        pic = Image.open(io.BytesIO(rel.blob)).convert("RGB").resize((W, H), Image.Resampling.LANCZOS)
+                        img.paste(pic, (0, 0))
+                        return
+            except Exception:
+                continue
 
     def _draw_shape(img: Image.Image, draw: ImageDraw.ImageDraw, shape, ox: float, oy: float, bg_rgb: tuple[int, int, int]) -> None:
         if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
@@ -224,7 +249,22 @@ def _render_pptx_fallback_pngs(
     for idx, slide in enumerate(prs.slides, 1):
         bg_rgb = _slide_bg_rgb(slide)
         img = Image.new("RGB", (W, H), bg_rgb)
+        _apply_bg_image(img, slide)
         draw = ImageDraw.Draw(img)
+
+        layout = getattr(slide, "slide_layout", None)
+        master = getattr(layout, "slide_master", None) if layout else None
+        for layer in (master, layout):
+            if not layer:
+                continue
+            for sh in getattr(layer, "shapes", []):
+                try:
+                    if getattr(sh, "is_placeholder", False):
+                        continue
+                    _draw_shape(img, draw, sh, 0.0, 0.0, bg_rgb)
+                except Exception:
+                    continue
+
         for shape in slide.shapes:
             try:
                 _draw_shape(img, draw, shape, 0.0, 0.0, bg_rgb)
