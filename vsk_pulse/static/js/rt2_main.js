@@ -92,6 +92,7 @@ async function runModerator(initialCode) {
 
   let lastCtrlAt = 0;
   let wsRefreshTimer = null;
+  let pptUploading = false;
 
   async function refresh() {
     if (!code) {
@@ -625,12 +626,21 @@ async function runModerator(initialCode) {
                 </div>
                 <form id="ppt-upload-form" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
                   <input type="file" id="ppt-file-in" accept=".pdf,.pptx,.ppt" required style="font-size:13px">
-                  <button type="submit" class="btn btn-sm">${ico('upload', 14)} Upload PPT / PDF</button>
+                  <button type="submit" id="ppt-upload-btn" class="btn btn-sm">${ico('upload', 14)} Upload PPT / PDF</button>
                   ${grp.presentation.slideCount ? `
                     <button type="button" class="btn btn-sm btn-green" id="ppt-publish-btn">${ico('check', 14)} Publish &amp; Present on Stage</button>
                     <button type="button" class="btn btn-sm btn-red" id="ppt-delete-btn">${ico('trash', 14)} Delete PPT</button>
                   ` : ''}
                 </form>
+              </div>
+              <div id="ppt-upload-progress" style="display:none;margin-top:12px;padding:10px 12px;border-radius:10px;background:#FFF;border:1px solid var(--line)">
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;margin-bottom:6px">
+                  <span id="ppt-prog-label">Uploading presentation...</span>
+                  <span id="ppt-prog-pct" class="num" style="color:var(--indigo)">0%</span>
+                </div>
+                <div style="height:8px;border-radius:99px;background:#E2E8F0;overflow:hidden">
+                  <div id="ppt-prog-bar" style="height:100%;width:0%;background:var(--indigo);transition:width 0.2s ease"></div>
+                </div>
               </div>
               ${grp.presentation.slides?.length ? `
                 <div style="display:flex;gap:8px;overflow-x:auto;margin-top:12px;padding-bottom:4px">
@@ -861,22 +871,78 @@ async function runModerator(initialCode) {
     });
     const upForm = document.getElementById('ppt-upload-form');
     if (upForm) {
-      upForm.onsubmit = async (e) => {
+      upForm.onsubmit = (e) => {
         e.preventDefault();
         const f = document.getElementById('ppt-file-in').files[0];
-        if (!f) return;
+        if (!f || pptUploading) return;
         const fd = new FormData();
         fd.append('file', f);
-        toast('Converting presentation slides...');
-        try {
-          await api(`/api/rt2/sessions/${s.code}/presentations/${grp.groupNumber}`, {
-            method: 'POST',
-            headers: { 'X-Mod-Key': modKey },
-            body: fd,
-          });
-          toast('Presentation slides ready!');
-          refresh();
-        } catch (err) { toast(err.message); }
+
+        const progBox = document.getElementById('ppt-upload-progress');
+        const progLbl = document.getElementById('ppt-prog-label');
+        const progPct = document.getElementById('ppt-prog-pct');
+        const progBar = document.getElementById('ppt-prog-bar');
+        const upBtn = document.getElementById('ppt-upload-btn');
+
+        const setProg = (pct, label, color = 'var(--indigo)') => {
+          const p = Math.max(0, Math.min(100, Math.round(pct)));
+          if (progBox) progBox.style.display = 'block';
+          if (progLbl) progLbl.textContent = label;
+          if (progPct) { progPct.textContent = `${p}%`; progPct.style.color = color; }
+          if (progBar) { progBar.style.width = `${p}%`; progBar.style.background = color; }
+          if (upBtn) upBtn.textContent = `Processing ${p}%…`;
+        };
+
+        pptUploading = true;
+        if (upBtn) upBtn.disabled = true;
+        setProg(2, `Uploading ${f.name}…`);
+
+        let convTimer = null;
+        let convPct = 55;
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', `/api/rt2/sessions/${s.code}/presentations/${grp.groupNumber}`);
+        xhr.setRequestHeader('X-Mod-Key', modKey);
+
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable && ev.total > 0) {
+            const pct = Math.max(5, Math.min(55, (ev.loaded / ev.total) * 55));
+            setProg(pct, `Uploading ${f.name}…`);
+          }
+        };
+        xhr.upload.onload = () => {
+          convPct = 56;
+          setProg(convPct, 'Converting slides & saving to cloud…');
+          convTimer = setInterval(() => {
+            if (convPct < 93) {
+              convPct += convPct < 75 ? 4 : 1.5;
+              setProg(convPct, 'Converting slides & saving to cloud…');
+            }
+          }, 350);
+        };
+        xhr.onload = () => {
+          clearInterval(convTimer);
+          let res = {};
+          try { res = JSON.parse(xhr.responseText || '{}'); } catch {}
+          if (xhr.status >= 200 && xhr.status < 300) {
+            setProg(100, `Ready! ${res.slideCount || ''} slides converted.`, '#15803d');
+            toast('Presentation slides ready!');
+            setTimeout(() => {
+              pptUploading = false;
+              refresh();
+            }, 500);
+          } else {
+            pptUploading = false;
+            if (upBtn) { upBtn.disabled = false; upBtn.textContent = 'Upload PPT / PDF'; }
+            setProg(100, `Upload failed: ${res.error || `HTTP ${xhr.status}`}`, '#dc2626');
+          }
+        };
+        xhr.onerror = () => {
+          clearInterval(convTimer);
+          pptUploading = false;
+          if (upBtn) { upBtn.disabled = false; upBtn.textContent = 'Upload PPT / PDF'; }
+          setProg(100, 'Network error while uploading presentation. Please retry.', '#dc2626');
+        };
+        xhr.send(fd);
       };
     }
     const delBtn = document.getElementById('ppt-delete-btn');
@@ -913,6 +979,7 @@ async function runModerator(initialCode) {
         renderControl();
         return;
       }
+      if (pptUploading) return;
       const qPanel = document.getElementById('grp-q-panel');
       if (qPanel && qPanel.style.display !== 'none') return;
       if (Date.now() - lastCtrlAt < 700) return;
@@ -966,6 +1033,7 @@ async function runParticipant(code) {
 
   let lastCtrlAt = 0;
   let wsRefreshTimer = null;
+  let pptUploading = false;
 
   async function refresh() {
     await flushOfflineQueue();
@@ -1652,6 +1720,7 @@ async function runCoordinator(code, groupNum) {
 
   let lastCtrlAt = 0;
   let wsRefreshTimer = null;
+  let pptUploading = false;
 
   async function refresh() {
     try {
@@ -1808,6 +1877,7 @@ async function runDisplay(code) {
 
   let lastCtrlAt = 0;
   let wsRefreshTimer = null;
+  let pptUploading = false;
 
   async function refresh() {
     state = await api(`/api/rt2/sessions/${code}/state?role=display`);
@@ -1999,6 +2069,7 @@ async function runPresenter(code) {
 
   let lastCtrlAt = 0;
   let wsRefreshTimer = null;
+  let pptUploading = false;
 
   async function refresh() {
     if (!pcode) {
