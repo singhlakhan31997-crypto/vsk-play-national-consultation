@@ -25,6 +25,7 @@ RUN pip install --no-cache-dir -r vsk_requirements.txt \
 COPY --chown=appuser:appuser . .
 
 USER appuser
+WORKDIR /app/vsk_pulse
 EXPOSE 10000
 
-CMD ["python", "-m", "vsk_pulse.server"]
+CMD ["python", "server.py"]
