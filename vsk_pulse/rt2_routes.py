@@ -832,8 +832,6 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
         sess = await _get_session(code)
         if not sess or not _check_mod(request, sess):
             return web.json_response({"error": "Unauthorized"}, status=403)
-        if json.loads(sess.get("config_json") or "{}").get("questionsLocked"):
-            return web.json_response({"error": "Questions are locked by Moderator. Unlock first to edit."}, status=403)
         body = await request.json()
         fields: list[str] = []
         vals: list[Any] = []
@@ -1151,8 +1149,6 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
         sess = await _get_session(code)
         if not sess or not _check_mod(request, sess):
             return web.json_response({"error": "Unauthorized"}, status=403)
-        if json.loads(sess.get("config_json") or "{}").get("questionsLocked"):
-            return web.json_response({"error": "Questions are locked by Moderator. Unlock first to edit."}, status=403)
         body = await request.json()
         status = body.get("status") if body.get("status") in ("ready", "under_review", "published") else "published"
         async with DB.write():

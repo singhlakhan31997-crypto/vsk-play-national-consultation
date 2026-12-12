@@ -612,12 +612,16 @@ async function runModerator(initialCode) {
     `;
 
     const ctrl = async (patch) => {
-      await api(`/api/rt2/sessions/${s.code}/control`, {
-        method: 'POST',
-        headers: { 'X-Mod-Key': modKey },
-        body: JSON.stringify(patch),
-      });
-      refresh();
+      try {
+        await api(`/api/rt2/sessions/${s.code}/control`, {
+          method: 'POST',
+          headers: { 'X-Mod-Key': modKey },
+          body: JSON.stringify(patch),
+        });
+        refresh();
+      } catch (err) {
+        toast(err.message || 'Action failed');
+      }
     };
     document.getElementById('mc-qr').onclick = () => ctrl({ showQr: !s.showQr });
     const copyJoinBtn = document.getElementById('mc-copy-join');
