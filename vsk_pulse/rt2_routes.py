@@ -329,7 +329,7 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
             return web.json_response({"error": "Invalid Moderator Key"}, status=403)
         code = request.match_info["code"].upper()
         async with DB.write():
-            for tbl in ("rt2_suggestions", "rt2_participants", "rt2_presentations", "rt2_question_versions", "rt2_groups"):
+            for tbl in ("rt2_slide_files", "rt2_events", "rt2_suggestions", "rt2_participants", "rt2_presentations", "rt2_question_versions", "rt2_groups"):
                 await DB.execute(f"DELETE FROM {tbl} WHERE session_code = ?", (code,))
             await DB.execute("DELETE FROM rt2_sessions WHERE code = ?", (code,))
         return web.json_response({"ok": True, "deleted": code})
