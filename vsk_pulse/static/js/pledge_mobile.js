@@ -1,4 +1,5 @@
 /** VSK Pledge — Participant Mobile Interface */
+import { voiceSlotHtml, bindVoiceSlot } from './voice_helper.js';
 
 function esc(s) {
   return String(s ?? '')
@@ -157,6 +158,7 @@ export function renderPledgeMobile(ctx) {
               <span id="pl-char-counter" class="num" style="font-size:12px;font-weight:700;color:${textLen > maxChars ? '#B91C1C' : 'var(--pl-ink-soft)'}">${textLen} / ${maxChars}</span>
             </div>
             <textarea id="pl-text-area" class="pl-textarea" rows="6" maxlength="${maxChars}" placeholder="Write your commitment in English, Hindi, or any Indian language…" ${closed ? 'disabled' : ''}>${esc(local.draftText || '')}</textarea>
+            ${voiceSlotHtml('pl', closed)}
           </div>
 
           ${local.errorMsg ? `
@@ -253,6 +255,12 @@ export function bindPledgeMobile(root, ctx) {
         counter.style.color = ta.value.length > snap.maxChars ? '#B91C1C' : 'var(--pl-ink-soft)';
       }
       try { localStorage.setItem(`vsk-pledge-draft:${code}`, ta.value); } catch { /* ignore */ }
+    });
+    bindVoiceSlot(root, {
+      prefix: 'pl',
+      inputSelector: '#pl-text-area',
+      maxLen: snap?.maxChars || 1500,
+      notify: (msg) => { local.errorMsg = msg; rerender(); },
     });
   }
 

@@ -1,4 +1,5 @@
 import { escapeHtml, toast } from './api.js';
+import { voiceSlotHtml, bindVoiceSlot } from './voice_helper.js';
 
 function draftKey(code, qid) {
   return `vsk-pulse-draft:${code}:${qid}`;
@@ -255,6 +256,7 @@ export function renderParticipant({ code, snap, meta, connected, local }) {
         Enter 1–3 words (English or Hindi Unicode)
         <input id="p-word-input" class="input" maxlength="64" value="${escapeHtml(word)}" placeholder="e.g. Accountability / पारदर्शिता" style="font-size:17px;font-weight:700;text-align:center">
       </label>
+      ${voiceSlotHtml('pw')}
     `;
   } else if (t === 'open_text') {
     const maxLen = Number(cfg.maxLength || 280);
@@ -267,6 +269,7 @@ export function renderParticipant({ code, snap, meta, connected, local }) {
         </span>
         <textarea id="p-text-input" class="textarea" maxlength="${maxLen}" placeholder="Write clearly for collective synthesis…">${escapeHtml(txt)}</textarea>
       </label>
+      ${voiceSlotHtml('pt')}
     `;
   }
 
@@ -382,6 +385,8 @@ export function bindParticipant(root, ctx) {
     const cc = root.querySelector('#p-char-count');
     if (cc) cc.textContent = `${ev.target.value.length} / ${q.config?.maxLength || 280}`;
   });
+  bindVoiceSlot(root, { prefix: 'pw', inputSelector: '#p-word-input', maxLen: 64, notify: toast });
+  bindVoiceSlot(root, { prefix: 'pt', inputSelector: '#p-text-input', maxLen: Number(q.config?.maxLength || 280), notify: toast });
 
   root.querySelector('#p-submit-btn')?.addEventListener('click', async () => {
     let payload = {};
