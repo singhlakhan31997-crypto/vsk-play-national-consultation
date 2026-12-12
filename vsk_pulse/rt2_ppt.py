@@ -69,19 +69,25 @@ def _is_dark(rgb: tuple[int, int, int]) -> bool:
     return (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) < 140
 
 
-def _render_pdf_to_pngs(pdf_path: Path, out_dir: Path, url_prefix: str, ver: int) -> list[str]:
+def _clear_old_slides(out_dir: Path) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
-    for old in out_dir.glob("slide_*.png"):
-        old.unlink(missing_ok=True)
+    for pat in ("slide_*.png", "slide_*.webp"):
+        for old in out_dir.glob(pat):
+            old.unlink(missing_ok=True)
+
+
+def _render_pdf_to_pngs(pdf_path: Path, out_dir: Path, url_prefix: str, ver: int) -> list[str]:
+    _clear_old_slides(out_dir)
 
     urls: list[str] = []
     doc = fitz.open(str(pdf_path))
     try:
-        mat = fitz.Matrix(1.8, 1.8)
+        mat = fitz.Matrix(1.6, 1.6)
         for i, page in enumerate(doc, 1):
             pix = page.get_pixmap(matrix=mat, alpha=False)
-            fname = f"slide_{i:02d}.png"
-            pix.save(str(out_dir / fname))
+            im = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+            fname = f"slide_{i:02d}.webp"
+            im.save(str(out_dir / fname), format="WEBP", quality=86, method=4)
             urls.append(f"{url_prefix}/{fname}?v={ver}")
     finally:
         doc.close()
@@ -96,10 +102,8 @@ def _render_pptx_fallback_pngs(
     lead_entity: str,
     ver: int,
 ) -> list[str]:
-    """Visual PPTX-to-PNG renderer using python-pptx + Pillow when LibreOffice is unavailable."""
-    out_dir.mkdir(parents=True, exist_ok=True)
-    for old in out_dir.glob("slide_*.png"):
-        old.unlink(missing_ok=True)
+    """Visual PPTX-to-WebP renderer using python-pptx + Pillow when LibreOffice is unavailable."""
+    _clear_old_slides(out_dir)
 
     prs = Presentation(str(pptx_path))
     sw_emu = float(prs.slide_width or 12192000)
@@ -222,10 +226,13 @@ def _render_pptx_fallback_pngs(
         img = Image.new("RGB", (W, H), bg_rgb)
         draw = ImageDraw.Draw(img)
         for shape in slide.shapes:
-            _draw_shape(img, draw, shape, 0.0, 0.0, bg_rgb)
+            try:
+                _draw_shape(img, draw, shape, 0.0, 0.0, bg_rgb)
+            except Exception:
+                continue
 
-        fname = f"slide_{idx:02d}.png"
-        img.save(str(out_dir / fname), format="PNG")
+        fname = f"slide_{idx:02d}.webp"
+        img.save(str(out_dir / fname), format="WEBP", quality=86, method=4)
         urls.append(f"{url_prefix}/{fname}?v={ver}")
 
     return urls

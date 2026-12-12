@@ -621,7 +621,7 @@ async function runModerator(initialCode) {
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
                 <div>
                   <h4 style="font-size:16px">Group Presentation (${esc(grp.presentation.status.toUpperCase())})</h4>
-                  <small style="color:var(--ink-soft)">${grp.presentation.slideCount ? `${grp.presentation.slideCount} slides ready (${esc(grp.presentation.filename)})` : 'No PPTX or PDF uploaded yet.'}</small>
+                  <small style="color:var(--ink-soft)">${grp.presentation.slideCount ? `${grp.presentation.slideCount} slides ready (${esc(grp.presentation.filename)})` : 'No PPTX or PDF uploaded yet.'} · Tip: Upload <b>.pdf</b> for 100% exact charts/layout.</small>
                 </div>
                 <form id="ppt-upload-form" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
                   <input type="file" id="ppt-file-in" accept=".pdf,.pptx,.ppt" required style="font-size:13px">

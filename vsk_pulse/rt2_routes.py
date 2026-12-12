@@ -223,7 +223,8 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
             fpath.write_bytes(raw)
         except Exception:
             pass
-        return web.Response(body=raw, content_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+        ct = "image/webp" if fname.lower().endswith(".webp") else "image/png"
+        return web.Response(body=raw, content_type=ct, headers={"Cache-Control": "public, max-age=86400"})
 
     # ── Seed & Session Creation ─────────────────────────────────────────────────
 
@@ -1108,9 +1109,10 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
 
         now = time.time()
         slides_dir = RT2_SLIDES_DIR / code / f"g{gnum:02d}"
+        slide_files = sorted(list(slides_dir.glob("slide_*.webp")) + list(slides_dir.glob("slide_*.png")))
         slide_blobs = [
-            (png.name, base64.b64encode(png.read_bytes()).decode("ascii"))
-            for png in sorted(slides_dir.glob("slide_*.png"))
+            (code, gnum, sf.name, base64.b64encode(sf.read_bytes()).decode("ascii"))
+            for sf in slide_files
         ]
         async with DB.write():
             await DB.execute(
@@ -1127,10 +1129,10 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
                 (code, gnum, filename, ftype, str(orig_path), len(slide_urls), json.dumps(slide_urls), now),
             )
             await DB.execute("DELETE FROM rt2_slide_files WHERE session_code = ? AND group_num = ?", (code, gnum))
-            for fname, b64 in slide_blobs:
-                await DB.execute(
+            if slide_blobs:
+                await DB.executemany(
                     "INSERT INTO rt2_slide_files (session_code, group_num, filename, data_b64) VALUES (?, ?, ?, ?)",
-                    (code, gnum, fname, b64),
+                    slide_blobs,
                 )
             if sess["active_pres_group"] == gnum:
                 await DB.execute(
