@@ -531,29 +531,24 @@ async function runModerator(initialCode) {
           `;
         })()}
 
-        <h3 style="font-size:17px;margin-bottom:10px">Six Groups Overview (Click any group for details &amp; PPT)</h3>
-        <div class="grid-6" style="margin-bottom:18px">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:6px;margin-bottom:-2px;position:relative;z-index:2;padding:0 4px">
           ${groups.map((g) => {
             const isSel = g.groupNumber === selectedGroup;
             return `
-            <button type="button" class="group-card ${isSel ? 'active' : ''}" data-pick-group="${g.groupNumber}" style="border-top:5px solid ${g.color};background:${isSel ? `${g.color}24` : `${g.color}0D`};${isSel ? `border-color:${g.color};box-shadow:0 6px 18px ${g.color}26` : ''}">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:4px">
-                <small style="font-weight:800;color:${g.color}">GROUP 0${g.groupNumber}${isSel ? ' · ACTIVE' : ''}</small>
-                <span class="pill ${g.coordinatorOnline ? 'pill-live' : ''}" style="font-size:11px">${g.coordinatorOnline ? 'Coord Online' : 'Coord Offline'}</span>
+            <button type="button" data-pick-group="${g.groupNumber}" style="text-align:left;cursor:pointer;padding:9px 11px;border-radius:12px 12px 0 0;border:2px solid ${isSel ? g.color : '#E2E8F0'};border-bottom:${isSel ? `2px solid ${g.color}18` : '2px solid transparent'};border-top:4px solid ${g.color};background:${isSel ? `${g.color}1A` : '#F8FAFC'};transition:all 0.15s ease">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:2px">
+                <small style="font-weight:800;font-size:11px;color:${g.color}">G0${g.groupNumber}${isSel ? ' · ACTIVE' : ''}</small>
+                <span style="width:7px;height:7px;border-radius:50%;background:${g.coordinatorOnline ? '#10B981' : '#CBD5E1'}" title="${g.coordinatorOnline ? 'Coordinator Online' : 'Coordinator Offline'}"></span>
               </div>
-              <b style="font-size:17px;display:block;margin-bottom:6px">${esc(g.name)}</b>
-              <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--ink-soft)">
-                <span>Joined: <b class="num">${g.participantsJoined}</b></span>
-                <span>Suggestions: <b class="num">${g.suggestionsCount}</b></span>
-                <span><b class="num">${g.respondedPct}%</b> resp.</span>
-              </div>
+              <div style="font-weight:800;font-size:13px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(g.name)}</div>
+              <div style="font-size:11px;color:var(--ink-soft);margin-top:2px" class="num">${g.participantsJoined} joined · ${g.suggestionsCount} sugg</div>
             </button>
           `;
           }).join('')}
         </div>
 
         ${grp ? `
-          <section class="card" style="background:linear-gradient(180deg, ${grp.color}16 0%, #FFFFFF 130px);border:2px solid ${grp.color};border-top:6px solid ${grp.color}">
+          <section class="card" style="background:linear-gradient(180deg, ${grp.color}18 0%, #FFFFFF 130px);border:2px solid ${grp.color};border-radius:0 14px 14px 14px">
             <div style="display:flex;justify-content:space-between;align-items:start;flex-wrap:wrap;gap:12px;margin-bottom:14px">
               <div>
                 <span class="pill" style="background:${grp.color}22;color:${grp.color};border:1px solid ${grp.color}55;font-weight:800;margin-bottom:6px">ACTIVE WORKSPACE · GROUP 0${grp.groupNumber} (${esc(grp.name)})</span>
