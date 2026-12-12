@@ -433,14 +433,14 @@ async function runModerator(initialCode) {
         </div>
 
         <section class="card" style="margin-bottom:16px">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:14px;margin-bottom:12px">
             <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
               <div style="background:#FFF;padding:6px;border-radius:12px;border:2px solid var(--ink);text-align:center;flex-shrink:0">
-                <img src="/api/rt2/sessions/${s.code}/qr.svg" alt="Join QR" style="width:88px;height:88px;display:block">
+                <img src="/api/rt2/sessions/${s.code}/qr.svg" alt="Join QR" style="width:84px;height:84px;display:block">
                 <div class="num" style="font-size:11px;font-weight:800;letter-spacing:.08em;margin-top:2px">${s.code}</div>
               </div>
               <div>
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:2px">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">
                   <h2 style="font-size:20px;margin:0">${esc(s.title)} — Command Centre</h2>
                   <button type="button" class="btn btn-ghost btn-sm" id="mc-rename-sess" style="padding:3px 8px;font-size:11px">✏️ Rename</button>
                 </div>
@@ -448,32 +448,42 @@ async function runModerator(initialCode) {
                   Join URL: <b style="color:var(--indigo)">${esc(location.origin)}/rt2/play/${s.code}</b>
                   <button type="button" class="btn btn-ghost btn-sm" id="mc-copy-join" style="padding:2px 8px;font-size:11px;margin-left:4px">Copy Link</button>
                 </div>
-                <small style="color:var(--ink-soft)">Presenter Access Code: <b class="num" style="color:var(--blue);font-size:14px">${esc(s.presenterCode)}</b></small>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <small style="color:var(--ink-soft)">Presenter Code: <b class="num" style="color:var(--blue);font-size:14px">${esc(s.presenterCode)}</b></small>
+                  <button class="btn btn-sm btn-ghost" id="mc-regen-pres" style="padding:2px 8px;font-size:11px">New Code</button>
+                </div>
               </div>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-sm btn-red" id="mc-end-btn">End &amp; Archive</button>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;padding:10px 0;border-top:1px solid var(--line-soft)">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+              <b style="font-size:11px;text-transform:uppercase;color:var(--ink-soft);margin-right:2px">Access:</b>
               <button class="btn btn-sm ${s.showQr ? 'btn-green' : 'btn-ghost'}" id="mc-qr">${ico('qr', 14)} ${s.showQr ? 'QR Visible' : 'QR Hidden'}</button>
               <button class="btn btn-sm ${s.joiningOpen ? 'btn-green' : 'btn-gold'}" id="mc-join">${s.joiningOpen ? 'Joining Open' : 'Joining Closed'}</button>
               <button class="btn btn-sm ${s.submissionsOpen ? 'btn-green' : 'btn-red'}" id="mc-sub">${s.submissionsOpen ? 'Collection Open' : 'Collection Paused'}</button>
-              <button class="btn btn-sm ${s.leadCanPresent ? 'btn-green' : 'btn-ghost'}" id="mc-lead-pres" title="Allow Lead State delegates to control slides directly from their screen">Lead Slide Control: ${s.leadCanPresent ? 'ON' : 'OFF'}</button>
-              <button class="btn btn-sm ${s.fullPresView ? 'btn-green' : 'btn-ghost'}" id="mc-full-pres" title="Hide auditorium headers/margins during presentation so only the full PPT slide is shown">Full PPT View: ${s.fullPresView ? 'ON' : 'OFF'}</button>
               <button class="btn btn-sm ${s.questionsLocked ? 'btn-gold' : 'btn-ghost'}" id="mc-lock-q" title="Lock finalized questions so they cannot be edited or overwritten">${ico('lock', 14)} ${s.questionsLocked ? 'Questions Locked' : 'Lock Questions'}</button>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-end">
+              <b style="font-size:11px;text-transform:uppercase;color:var(--ink-soft);margin-right:2px">Fields &amp; Slides:</b>
               <button class="btn btn-sm ${s.collectName ? 'btn-gold' : 'btn-ghost'}" id="mc-collect-name" title="Show or hide Participant Name on join screen">Name: ${s.collectName ? 'ON' : 'OFF'}</button>
               <button class="btn btn-sm ${s.collectDesignation ? 'btn-gold' : 'btn-ghost'}" id="mc-collect-desig" title="Show or hide Designation on join screen">Designation: ${s.collectDesignation ? 'ON' : 'OFF'}</button>
-              <button class="btn btn-sm btn-ghost" id="mc-regen-pres">New Presenter Code</button>
+              <button class="btn btn-sm ${s.leadCanPresent ? 'btn-green' : 'btn-ghost'}" id="mc-lead-pres" title="Allow Lead State delegates to control slides directly from their screen">Lead Slides: ${s.leadCanPresent ? 'ON' : 'OFF'}</button>
+              <button class="btn btn-sm ${s.fullPresView ? 'btn-green' : 'btn-ghost'}" id="mc-full-pres" title="Hide auditorium headers/margins during presentation so only the full PPT slide is shown">Full PPT: ${s.fullPresView ? 'ON' : 'OFF'}</button>
             </div>
           </div>
+
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:10px;border-top:1px solid var(--line-soft)">
-            <b style="font-size:12px;text-transform:uppercase;color:var(--ink-soft)">Auditorium Display Mode:</b>
+            <b style="font-size:11px;text-transform:uppercase;color:var(--ink-soft)">Auditorium Mode:</b>
             <button class="btn btn-sm ${s.displayMode === 'joining' ? '' : 'btn-ghost'}" data-dmode="joining">01 · Joining QR</button>
-            <button class="btn btn-sm ${s.displayMode === 'progress' ? '' : 'btn-ghost'}" data-dmode="progress">02 · Live 6-Group Progress</button>
-            <button class="btn btn-sm ${s.displayMode === 'presentation' ? '' : 'btn-ghost'}" data-dmode="presentation">03 · Group Presentation</button>
+            <button class="btn btn-sm ${s.displayMode === 'progress' ? '' : 'btn-ghost'}" data-dmode="progress">02 · Live Progress</button>
+            <button class="btn btn-sm ${s.displayMode === 'presentation' ? '' : 'btn-ghost'}" data-dmode="presentation">03 · Presentation</button>
             <span style="flex:1"></span>
-            <a class="btn btn-sm btn-ghost" href="/api/rt2/sessions/${s.code}/export/xlsx?modKey=${encodeURIComponent(modKey)}">${ico('download', 14)} All Excel (.xlsx)</a>
-            <a class="btn btn-sm btn-ghost" href="/api/rt2/sessions/${s.code}/export/docx?modKey=${encodeURIComponent(modKey)}">${ico('download', 14)} All Word (.docx)</a>
-            <a class="btn btn-sm btn-ghost" href="/api/rt2/sessions/${s.code}/export/txt?modKey=${encodeURIComponent(modKey)}">${ico('download', 14)} AI-Ready (.txt)</a>
-            <label class="btn btn-sm btn-ghost" style="cursor:${s.questionsLocked ? 'not-allowed' : 'pointer'};margin:0;${s.questionsLocked ? 'opacity:0.5;pointer-events:none' : ''}">${ico('upload', 14)} Import Questions (.docx/.txt)<input type="file" id="mc-doc-in" accept=".docx,.txt" style="display:none" ${s.questionsLocked ? 'disabled' : ''}></label>
-            <button class="btn btn-sm btn-red" id="mc-end-btn">End &amp; Archive</button>
+            <label class="btn btn-sm btn-ghost" style="cursor:${s.questionsLocked ? 'not-allowed' : 'pointer'};margin:0;${s.questionsLocked ? 'opacity:0.5;pointer-events:none' : ''}">${ico('upload', 14)} Import (.docx/.txt)<input type="file" id="mc-doc-in" accept=".docx,.txt" style="display:none" ${s.questionsLocked ? 'disabled' : ''}></label>
+            <a class="btn btn-sm btn-ghost" href="/api/rt2/sessions/${s.code}/export/xlsx?modKey=${encodeURIComponent(modKey)}">${ico('download', 14)} Excel</a>
+            <a class="btn btn-sm btn-ghost" href="/api/rt2/sessions/${s.code}/export/docx?modKey=${encodeURIComponent(modKey)}">${ico('download', 14)} Word</a>
+            <a class="btn btn-sm btn-ghost" href="/api/rt2/sessions/${s.code}/export/txt?modKey=${encodeURIComponent(modKey)}">${ico('download', 14)} AI (.txt)</a>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:10px;border-top:1px solid var(--line-soft);margin-top:8px">
             <b style="font-size:12px;text-transform:uppercase;color:var(--ink-soft)">Table Spotlight (Auditorium):</b>
