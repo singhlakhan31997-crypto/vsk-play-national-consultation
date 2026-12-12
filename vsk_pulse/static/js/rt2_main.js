@@ -173,12 +173,13 @@ async function runModerator(initialCode) {
                 <label class="field-label">State / UT / CAB *
                   <select class="select" disabled><option>Select State / UT / CAB</option></select>
                 </label>
-                <label class="field-label">Organisation
-                  <input class="input" disabled placeholder="Auto-filled or Department / Body">
-                </label>
                 <label class="field-label" id="prev-name-wrap" style="display:${createCfg.collectName ? 'grid' : 'none'}">
-                  Participant Name *
-                  <input class="input" disabled placeholder="Enter your full name">
+                  Name &amp; Designation *
+                  <input class="input" disabled placeholder="Enter your name &amp; designation">
+                </label>
+                <label class="field-label" id="prev-org-wrap" style="display:${createCfg.collectName ? 'grid' : 'none'}">
+                  Organisation
+                  <input class="input" disabled placeholder="Auto-filled or Department / Body">
                 </label>
                 <button type="button" class="btn btn-lg" disabled>Join Roundtable</button>
               </div>
@@ -342,6 +343,8 @@ async function runModerator(initialCode) {
     document.getElementById('cr-name').onchange = (e) => {
       createCfg.collectName = e.target.checked;
       document.getElementById('prev-name-wrap').style.display = createCfg.collectName ? 'grid' : 'none';
+      const orgWrap = document.getElementById('prev-org-wrap');
+      if (orgWrap) orgWrap.style.display = createCfg.collectName ? 'grid' : 'none';
     };
     document.getElementById('cr-voice').onchange = (e) => { createCfg.voiceEnabled = e.target.checked; };
     document.getElementById('cr-edit').onchange = (e) => { createCfg.allowEdit = e.target.checked; };
