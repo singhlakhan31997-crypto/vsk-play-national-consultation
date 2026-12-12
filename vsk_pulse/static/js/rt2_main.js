@@ -533,10 +533,12 @@ async function runModerator(initialCode) {
 
         <h3 style="font-size:17px;margin-bottom:10px">Six Groups Overview (Click any group for details &amp; PPT)</h3>
         <div class="grid-6" style="margin-bottom:18px">
-          ${groups.map((g) => `
-            <button type="button" class="group-card ${g.groupNumber === selectedGroup ? 'active' : ''}" data-pick-group="${g.groupNumber}" style="border-top:4px solid ${g.color}">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-                <small style="font-weight:800;color:var(--ink-soft)">GROUP 0${g.groupNumber}</small>
+          ${groups.map((g) => {
+            const isSel = g.groupNumber === selectedGroup;
+            return `
+            <button type="button" class="group-card ${isSel ? 'active' : ''}" data-pick-group="${g.groupNumber}" style="border-top:5px solid ${g.color};background:${isSel ? `${g.color}24` : `${g.color}0D`};${isSel ? `border-color:${g.color};box-shadow:0 6px 18px ${g.color}26` : ''}">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:4px">
+                <small style="font-weight:800;color:${g.color}">GROUP 0${g.groupNumber}${isSel ? ' · ACTIVE' : ''}</small>
                 <span class="pill ${g.coordinatorOnline ? 'pill-live' : ''}" style="font-size:11px">${g.coordinatorOnline ? 'Coord Online' : 'Coord Offline'}</span>
               </div>
               <b style="font-size:17px;display:block;margin-bottom:6px">${esc(g.name)}</b>
@@ -546,13 +548,15 @@ async function runModerator(initialCode) {
                 <span><b class="num">${g.respondedPct}%</b> resp.</span>
               </div>
             </button>
-          `).join('')}
+          `;
+          }).join('')}
         </div>
 
         ${grp ? `
-          <section class="card">
+          <section class="card" style="background:linear-gradient(180deg, ${grp.color}16 0%, #FFFFFF 130px);border:2px solid ${grp.color};border-top:6px solid ${grp.color}">
             <div style="display:flex;justify-content:space-between;align-items:start;flex-wrap:wrap;gap:12px;margin-bottom:14px">
               <div>
+                <span class="pill" style="background:${grp.color}22;color:${grp.color};border:1px solid ${grp.color}55;font-weight:800;margin-bottom:6px">ACTIVE WORKSPACE · GROUP 0${grp.groupNumber} (${esc(grp.name)})</span>
                 <h2 style="font-size:22px">Group 0${grp.groupNumber}: ${esc(grp.name)} — Details &amp; Presentation</h2>
                 <small style="color:var(--ink-soft)">Lead: <b>${esc(grp.leadEntity)}</b> · Supporting: <b>${esc(grp.supportingBody)}</b></small><br>
                 <small style="color:var(--ink-mut)">Coordinator Link: <code>${esc(origin)}/rt2/coordinator/${s.code}/${grp.groupNumber}?token=${esc(grp.coordinatorToken)}</code></small>
@@ -618,10 +622,11 @@ async function runModerator(initialCode) {
               </div>
             </div>
 
-            <div class="card-flat" style="background:var(--subtle)">
+            <div class="card-flat" style="background:${grp.color}14;border:1.5px solid ${grp.color}66">
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
                 <div>
-                  <h4 style="font-size:16px">Group Presentation (${esc(grp.presentation.status.toUpperCase())})</h4>
+                  <span class="pill" style="background:${grp.color};color:#FFF;font-size:11px;font-weight:800;margin-bottom:4px">PPT UPLOAD TARGET · GROUP 0${grp.groupNumber} (${esc(grp.name)})</span>
+                  <h4 style="font-size:16px">Group 0${grp.groupNumber} Presentation (${esc(grp.presentation.status.toUpperCase())})</h4>
                   <small style="color:var(--ink-soft)">${grp.presentation.slideCount ? `${grp.presentation.slideCount} slides ready (${esc(grp.presentation.filename)})` : 'No PPTX or PDF uploaded yet.'} · Tip: Upload <b>.pdf</b> for 100% exact charts/layout.</small>
                 </div>
                 <form id="ppt-upload-form" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
