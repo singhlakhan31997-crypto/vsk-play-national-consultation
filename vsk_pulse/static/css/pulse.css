@@ -2,6 +2,7 @@
    VSK PLAY — National Consultation 2026 (Guwahati, Assam)
    Refined VSK PLAY x Mentimeter Presentation Design System
    ========================================================================== */
+html, body { max-width: 100%; overflow-x: hidden; }
 :root {
   --navy: #0F172A;
   --ink: #0F172A;

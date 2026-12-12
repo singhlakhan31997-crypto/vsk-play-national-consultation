@@ -1135,9 +1135,27 @@ async function runParticipant(code) {
           ` : ''}
 
           <textarea class="textarea" id="pt-sugg-in" placeholder="Type your answer in English or Hindi..." ${s.submissionsOpen ? '' : 'disabled'}>${esc(qDraft)}</textarea>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 12px;gap:8px;flex-wrap:wrap">
-            <span style="font-size:12px;color:var(--ink-mut)" id="pt-char">${qDraft.length} characters</span>
-            ${s.voiceEnabled ? `<button type="button" class="btn btn-ghost btn-sm" id="pt-voice-btn">${ico('mic', 14)} Voice Input</button>` : ''}
+          <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 10px;gap:8px;flex-wrap:wrap">
+            <span style="font-size:12px;color:var(--ink-mut)" id="pt-char">${qDraft.length}/2000 characters</span>
+            ${s.voiceEnabled ? `<button type="button" class="btn btn-ghost btn-sm" id="pt-voice-btn" ${s.submissionsOpen ? '' : 'disabled'}>${ico('mic', 14)} Voice Record</button>` : ''}
+          </div>
+          <div id="pt-voice-panel" class="voice-panel" style="display:none">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="voice-dot" id="v-dot"></span>
+                <b id="v-status" style="font-size:13px;color:var(--ink)">Listening...</b>
+                <span class="pill num" id="v-timer" style="font-size:12px;padding:2px 8px">00:00</span>
+              </div>
+              <select class="select" id="v-lang" style="width:auto;padding:4px 8px;font-size:12px;height:30px">
+                <option value="en-IN">English (India)</option>
+                <option value="hi-IN">Hindi (हिन्दी)</option>
+              </select>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+              <button type="button" class="btn btn-gold btn-sm" id="v-pause-btn">⏸ Pause</button>
+              <button type="button" class="btn btn-red btn-sm" id="v-remove-btn">🗑 Remove</button>
+              <button type="button" class="btn btn-green btn-sm" id="v-done-btn">✓ Done</button>
+            </div>
           </div>
           <button type="button" class="btn btn-sun btn-lg" id="pt-add-btn" ${s.submissionsOpen ? '' : 'disabled'}>${ico('check', 16)} ${existingAns ? `Update Answer for Q${q.order}` : `Save Answer for Q${q.order}`}</button>
           <p style="text-align:center;font-size:12px;color:var(--ink-mut);margin:8px 0 0">One answer per question · ${existingAns ? `Saved for Q${q.order}` : `Not answered yet`}</p>
@@ -1196,24 +1214,133 @@ async function runParticipant(code) {
     const ta = document.getElementById('pt-sugg-in');
     ta.oninput = () => {
       draftsByQ[q.id] = ta.value;
-      document.getElementById('pt-char').textContent = `${ta.value.length} characters`;
+      document.getElementById('pt-char').textContent = `${ta.value.length}/2000 characters`;
     };
 
     const voiceBtn = document.getElementById('pt-voice-btn');
-    if (voiceBtn) {
-      voiceBtn.onclick = () => {
+    const vPanel = document.getElementById('pt-voice-panel');
+    if (voiceBtn && vPanel) {
+      let vState = 'idle'; // idle | recording | paused
+      let vRec = null;
+      let vBaseText = '';
+      let vCommitted = '';
+      let vSecs = 0;
+      let vTick = null;
+
+      const fmtSec = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+      const updateVUi = () => {
+        const dot = document.getElementById('v-dot');
+        const stEl = document.getElementById('v-status');
+        const pBtn = document.getElementById('v-pause-btn');
+        const tEl = document.getElementById('v-timer');
+        if (tEl) tEl.textContent = fmtSec(vSecs);
+        if (vState === 'recording') {
+          dot?.classList.remove('paused');
+          if (stEl) stEl.textContent = 'Listening live...';
+          if (pBtn) pBtn.textContent = '⏸ Pause';
+        } else if (vState === 'paused') {
+          dot?.classList.add('paused');
+          if (stEl) stEl.textContent = 'Paused';
+          if (pBtn) pBtn.textContent = '▶ Resume';
+        }
+      };
+
+      const startRec = () => {
         const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SR) return toast('Voice input not supported in this browser; please use keyboard.');
+        if (!SR) {
+          toast('Live voice typing is supported on Chrome/Edge. Please use keyboard on this browser.');
+          vPanel.style.display = 'none';
+          return;
+        }
+        vState = 'recording';
+        vPanel.style.display = 'block';
+        updateVUi();
+        if (!vTick) {
+          vTick = setInterval(() => {
+            if (vState === 'recording') {
+              vSecs++;
+              const tEl = document.getElementById('v-timer');
+              if (tEl) tEl.textContent = fmtSec(vSecs);
+            }
+          }, 1000);
+        }
         const rec = new SR();
-        rec.lang = 'en-IN';
+        vRec = rec;
+        rec.lang = document.getElementById('v-lang')?.value || 'en-IN';
+        rec.continuous = true;
+        rec.interimResults = true;
         rec.onresult = (ev) => {
-          const spoken = ev.results[0][0].transcript;
-          ta.value = (ta.value ? ta.value + ' ' : '') + spoken;
-          draftsByQ[q.id] = ta.value;
-          document.getElementById('pt-char').textContent = `${ta.value.length} characters`;
+          let finalPart = '';
+          let interimPart = '';
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const tr = ev.results[i][0].transcript;
+            if (ev.results[i].isFinal) finalPart += tr + ' ';
+            else interimPart += tr;
+          }
+          if (finalPart) vCommitted = (vCommitted + ' ' + finalPart).trim();
+          const combined = [vBaseText, vCommitted, interimPart.trim()].filter(Boolean).join(' ').slice(0, 2000);
+          ta.value = combined;
+          draftsByQ[q.id] = combined;
+          document.getElementById('pt-char').textContent = `${combined.length}/2000 characters`;
         };
-        rec.start();
-        toast('Listening... speak your suggestion');
+        rec.onerror = (ev) => {
+          if (ev.error === 'not-allowed') {
+            toast('Microphone permission denied.');
+            stopAll(false);
+          }
+        };
+        rec.onend = () => {
+          if (vState === 'recording') {
+            try { startRec(); } catch {}
+          }
+        };
+        try { rec.start(); } catch {}
+      };
+
+      const stopAll = (clearDictated) => {
+        vState = 'idle';
+        clearInterval(vTick);
+        vTick = null;
+        if (vRec) { try { vRec.onend = null; vRec.stop(); } catch {} vRec = null; }
+        if (clearDictated) {
+          ta.value = vBaseText;
+          draftsByQ[q.id] = vBaseText;
+          document.getElementById('pt-char').textContent = `${vBaseText.length}/2000 characters`;
+          vCommitted = '';
+        }
+        vSecs = 0;
+        vPanel.style.display = 'none';
+      };
+
+      voiceBtn.onclick = () => {
+        if (vState !== 'idle') return;
+        vBaseText = ta.value.trim();
+        vCommitted = '';
+        vSecs = 0;
+        startRec();
+      };
+      document.getElementById('v-pause-btn').onclick = () => {
+        if (vState === 'recording') {
+          vState = 'paused';
+          if (vRec) { try { vRec.onend = null; vRec.stop(); } catch {} vRec = null; }
+          updateVUi();
+        } else if (vState === 'paused') {
+          startRec();
+        }
+      };
+      document.getElementById('v-remove-btn').onclick = () => {
+        stopAll(true);
+        toast('Recorded voice text removed.');
+      };
+      document.getElementById('v-done-btn').onclick = () => {
+        stopAll(false);
+        toast('Voice input added to answer.');
+      };
+      document.getElementById('v-lang').onchange = () => {
+        if (vState === 'recording') {
+          if (vRec) { try { vRec.onend = null; vRec.stop(); } catch {} vRec = null; }
+          startRec();
+        }
       };
     }
 

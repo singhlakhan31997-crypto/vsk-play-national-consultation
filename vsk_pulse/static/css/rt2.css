@@ -1,4 +1,6 @@
 /* VSK PLAY — Roundtable 2.0 Layout Extensions (inherits Pulse Design System from pulse.css) */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { max-width: 100%; overflow-x: hidden; }
 :root {
   --blue: var(--indigo, #1E40AF);
   --blue-dark: var(--indigo-dark, #1E3A8A);
@@ -24,8 +26,19 @@ body.mode-display { background: var(--led-bg); color: #F8FAFC; }
 }
 .rt2-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font-weight: 800; font-family: var(--font-display); }
 
-.rt2-wrap { max-width: 1220px; margin: 0 auto; padding: 20px 18px 64px; }
-.rt2-mobile-wrap { max-width: 520px; margin: 0 auto; padding: 14px 14px 96px; }
+.rt2-wrap { max-width: 1220px; width: 100%; margin: 0 auto; padding: 20px 18px 64px; overflow-x: hidden; }
+.rt2-mobile-wrap { width: 100%; max-width: 520px; margin: 0 auto; padding: 12px 12px 96px; overflow-x: hidden; }
+
+.voice-panel {
+  background: var(--cobalt-soft, #EEF2FF);
+  border: 2px solid var(--indigo, #1E40AF);
+  border-radius: 14px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+.voice-dot { width: 10px; height: 10px; border-radius: 50%; background: #DC2626; display: inline-block; animation: vpulse 1s infinite; }
+.voice-dot.paused { background: #D97706; animation: none; }
+@keyframes vpulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.85); } }
 
 .card {
   background: var(--surface); border: 2px solid var(--line); border-radius: 20px;
@@ -107,4 +120,11 @@ body.mode-display { background: var(--led-bg); color: #F8FAFC; }
 @media (max-width: 900px) {
   .kpi-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid-2, .grid-6 { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .rt2-topbar { padding: 8px 12px; gap: 8px; }
+  .rt2-topbar img { height: 40px !important; padding: 2px 10px !important; max-width: 100%; }
+  .card { padding: 14px; border-radius: 16px; max-width: 100%; overflow-wrap: anywhere; }
+  .sugg-card { overflow-wrap: anywhere; word-break: break-word; }
+  .btn { max-width: 100%; }
 }
