@@ -257,6 +257,7 @@ export function renderStudio({ code, modKey, sessions, snap, meta, connected, ti
   const joinUrl = `${location.origin}/pulse/join/${snap.code}`;
   const modList = snap.results?.moderationList || [];
   const rightTab = local.rightTab || 'moderate';
+  const isLocked = Boolean(snap.state?.questions_locked);
 
   return `
     ${renderHeader({
@@ -274,9 +275,10 @@ export function renderStudio({ code, modKey, sessions, snap, meta, connected, ti
       <aside class="studio-rail">
         <div class="panel-title" style="gap:6px;flex-wrap:wrap">
           <span>Slides (${allQs.length})</span>
-          <div style="display:flex;gap:6px">
-            <button type="button" class="btn btn-ghost btn-sm" id="imp-open-btn" title="Upload single doc for all presentations">📤 Upload Doc</button>
-            <button type="button" class="btn btn-primary btn-sm" id="add-q-btn">+ New</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn btn-sm ${isLocked ? 'btn-amber' : 'btn-ghost'}" id="toggle-lock-btn" title="Lock finalized questions before event">${isLocked ? '🔒 Locked' : '🔓 Lock'}</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="imp-open-btn" title="Upload single doc for all presentations" ${isLocked ? 'disabled' : ''}>📤 Upload Doc</button>
+            <button type="button" class="btn btn-primary btn-sm" id="add-q-btn" ${isLocked ? 'disabled' : ''}>+ New</button>
           </div>
         </div>
         ${segments.length ? `
@@ -559,6 +561,7 @@ export function bindStudio(root, ctx) {
     });
   });
 
+  root.querySelector('#toggle-lock-btn')?.addEventListener('click', () => sendControl('toggle_lock'));
   root.querySelector('#imp-open-btn')?.addEventListener('click', () => {
     ctx.local.showImport = true;
     ctx.rerender();

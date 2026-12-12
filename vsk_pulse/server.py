@@ -894,7 +894,8 @@ async def api_join_session(req: web.Request) -> web.Response:
 async def api_questions_crud(req: web.Request) -> web.Response:
     require_moderator(req)
     code = req.match_info["code"].upper()
-    await get_session(code)
+    sess = await get_session(code)
+    require(not bool(sess["state"].get("questions_locked", False)), "Questions are locked. Unlock first to edit.", 403)
     body = await req.json()
     q_type = body.get("qType", "single_choice")
     require(
@@ -984,7 +985,8 @@ def _parse_text_quiz_pack(raw_text: str) -> list[dict[str, Any]]:
 async def api_import_questions(req: web.Request) -> web.Response:
     require_moderator(req)
     code = req.match_info["code"].upper()
-    await get_session(code)
+    sess = await get_session(code)
+    require(not bool(sess["state"].get("questions_locked", False)), "Questions are locked. Unlock first to import.", 403)
 
     replace_existing = False
     parsed_items: list[dict[str, Any]] = []
@@ -1158,7 +1160,8 @@ async def api_question_item(req: web.Request) -> web.Response:
     require_moderator(req)
     code = req.match_info["code"].upper()
     qid = req.match_info["qid"]
-    await get_session(code)
+    sess = await get_session(code)
+    require(not bool(sess["state"].get("questions_locked", False)), "Questions are locked. Unlock first to edit.", 403)
     existing = await db_one("SELECT * FROM pulse_questions WHERE id=? AND session_code=?", qid, code)
     require(existing is not None, "Question not found.", 404)
 
@@ -1192,6 +1195,8 @@ async def api_question_duplicate(req: web.Request) -> web.Response:
     require_moderator(req)
     code = req.match_info["code"].upper()
     qid = req.match_info["qid"]
+    sess = await get_session(code)
+    require(not bool(sess["state"].get("questions_locked", False)), "Questions are locked. Unlock first to edit.", 403)
     q = await db_one("SELECT * FROM pulse_questions WHERE id=? AND session_code=?", qid, code)
     require(q is not None, "Question not found.", 404)
     new_q = await insert_question(code, q["q_type"], f"{q['prompt']} (Copy)", q["description"], json.loads(q["config_json"]))
@@ -1203,7 +1208,8 @@ async def api_question_duplicate(req: web.Request) -> web.Response:
 async def api_questions_reorder(req: web.Request) -> web.Response:
     require_moderator(req)
     code = req.match_info["code"].upper()
-    await get_session(code)
+    sess = await get_session(code)
+    require(not bool(sess["state"].get("questions_locked", False)), "Questions are locked. Unlock first to reorder.", 403)
     body = await req.json()
     ids = body.get("orderIds") or []
     for idx, qid in enumerate(ids):
@@ -1285,6 +1291,9 @@ async def api_session_control(req: web.Request) -> web.Response:
 
     elif act == "toggle_results":
         st["results_visible"] = not bool(st.get("results_visible", True))
+
+    elif act == "toggle_lock":
+        st["questions_locked"] = not bool(st.get("questions_locked", False))
 
     elif act == "screen_mode":
         mode = body.get("mode", "question")

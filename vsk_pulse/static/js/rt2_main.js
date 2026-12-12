@@ -440,6 +440,7 @@ async function runModerator(initialCode) {
               <button class="btn btn-sm ${s.submissionsOpen ? 'btn-green' : 'btn-red'}" id="mc-sub">${s.submissionsOpen ? 'Collection Open' : 'Collection Paused'}</button>
               <button class="btn btn-sm ${s.leadCanPresent ? 'btn-green' : 'btn-ghost'}" id="mc-lead-pres" title="Allow Lead State delegates to control slides directly from their screen">Lead Slide Control: ${s.leadCanPresent ? 'ON' : 'OFF'}</button>
               <button class="btn btn-sm ${s.fullPresView ? 'btn-green' : 'btn-ghost'}" id="mc-full-pres" title="Hide auditorium headers/margins during presentation so only the full PPT slide is shown">Full PPT View: ${s.fullPresView ? 'ON' : 'OFF'}</button>
+              <button class="btn btn-sm ${s.questionsLocked ? 'btn-gold' : 'btn-ghost'}" id="mc-lock-q" title="Lock finalized questions so they cannot be edited or overwritten">${ico('lock', 14)} ${s.questionsLocked ? 'Questions Locked' : 'Lock Questions'}</button>
               <button class="btn btn-sm btn-ghost" id="mc-regen-pres">New Presenter Code</button>
             </div>
           </div>
@@ -524,7 +525,7 @@ async function runModerator(initialCode) {
                 <small style="color:var(--ink-mut)">Coordinator Link: <code>${esc(origin)}/rt2/coordinator/${s.code}/${grp.groupNumber}?token=${esc(grp.coordinatorToken)}</code></small>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <button type="button" class="btn btn-sm" id="grp-edit-q-btn">${ico('edit', 14)} Edit Questions &amp; Pointers</button>
+                <button type="button" class="btn btn-sm" id="grp-edit-q-btn" ${s.questionsLocked ? 'disabled' : ''}>${ico('edit', 14)} Edit Questions &amp; Pointers</button>
                 <button type="button" class="btn btn-sm btn-ghost" id="grp-ver-btn">${ico('history', 14)} Version History</button>
                 <a class="btn btn-sm btn-ghost" target="_blank" href="/rt2/coordinator/${s.code}/${grp.groupNumber}?token=${encodeURIComponent(grp.coordinatorToken)}">Open Coordinator Console →</a>
                 <a class="btn btn-sm btn-ghost" href="/api/rt2/sessions/${s.code}/export/xlsx?group=${grp.groupNumber}&modKey=${encodeURIComponent(modKey)}">${ico('download', 14)} Group Excel</a>
@@ -631,6 +632,8 @@ async function runModerator(initialCode) {
     document.getElementById('mc-lead-pres').onclick = () => ctrl({ leadCanPresent: !s.leadCanPresent });
     const fullPresBtn = document.getElementById('mc-full-pres');
     if (fullPresBtn) fullPresBtn.onclick = () => ctrl({ fullPresView: !s.fullPresView });
+    const lockQBtn = document.getElementById('mc-lock-q');
+    if (lockQBtn) lockQBtn.onclick = () => ctrl({ questionsLocked: !s.questionsLocked });
     document.getElementById('mc-regen-pres').onclick = () => ctrl({ regeneratePresenterCode: true });
     const spPrev = document.getElementById('mc-slide-prev');
     const spNext = document.getElementById('mc-slide-next');

@@ -440,6 +440,7 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
             "spotlightSeconds": int(cfg_obj.get("spotlightSeconds", 12)),
             "spotlightStartedAt": float(cfg_obj.get("spotlightStartedAt", 0)),
             "fullPresView": bool(cfg_obj.get("fullPresView", False)),
+            "questionsLocked": bool(cfg_obj.get("questionsLocked", False)),
             "serverNow": now,
         }
 
@@ -829,6 +830,8 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
         sess = await _get_session(code)
         if not sess or not _check_mod(request, sess):
             return web.json_response({"error": "Unauthorized"}, status=403)
+        if json.loads(sess.get("config_json") or "{}").get("questionsLocked"):
+            return web.json_response({"error": "Questions are locked by Moderator. Unlock first to edit."}, status=403)
         body = await request.json()
         fields: list[str] = []
         vals: list[Any] = []
@@ -855,12 +858,14 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
         if body.get("regeneratePresenterCode"):
             fields.append("presenter_code = ?")
             vals.append(_gen_code(6))
-        if any(k in body for k in ("leadCanPresent", "spotlightGroup", "spotlightAuto", "spotlightSeconds", "fullPresView")):
+        if any(k in body for k in ("leadCanPresent", "spotlightGroup", "spotlightAuto", "spotlightSeconds", "fullPresView", "questionsLocked")):
             cfg_obj = json.loads(sess.get("config_json") or "{}")
             if "leadCanPresent" in body:
                 cfg_obj["leadCanPresent"] = bool(body["leadCanPresent"])
             if "fullPresView" in body:
                 cfg_obj["fullPresView"] = bool(body["fullPresView"])
+            if "questionsLocked" in body:
+                cfg_obj["questionsLocked"] = bool(body["questionsLocked"])
             if "spotlightGroup" in body:
                 cfg_obj["spotlightGroup"] = max(0, min(6, int(body["spotlightGroup"])))
                 if "spotlightAuto" not in body:
@@ -903,6 +908,8 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
         sess = await _get_session(code)
         if not sess or not _check_mod(request, sess):
             return web.json_response({"error": "Unauthorized"}, status=403)
+        if json.loads(sess.get("config_json") or "{}").get("questionsLocked"):
+            return web.json_response({"error": "Questions are locked by Moderator. Unlock first to edit."}, status=403)
         body = await request.json()
         fields: list[str] = []
         vals: list[Any] = []
@@ -951,6 +958,8 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
         sess = await _get_session(code)
         if not sess or not _check_mod(request, sess):
             return web.json_response({"error": "Unauthorized"}, status=403)
+        if json.loads(sess.get("config_json") or "{}").get("questionsLocked"):
+            return web.json_response({"error": "Questions are locked by Moderator. Unlock first to restore."}, status=403)
         ver = await DB.one(
             "SELECT * FROM rt2_question_versions WHERE id = ? AND session_code = ? AND group_num = ?",
             vid, code, gnum,
@@ -968,6 +977,8 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
         sess = await _get_session(code)
         if not sess or not _check_mod(request, sess):
             return web.json_response({"error": "Unauthorized"}, status=403)
+        if json.loads(sess.get("config_json") or "{}").get("questionsLocked"):
+            return web.json_response({"error": "Questions are locked by Moderator. Unlock first to import."}, status=403)
         post = await request.post()
         fobj = post.get("file")
         if fobj is None or not hasattr(fobj, "file"):
@@ -1136,6 +1147,8 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
         sess = await _get_session(code)
         if not sess or not _check_mod(request, sess):
             return web.json_response({"error": "Unauthorized"}, status=403)
+        if json.loads(sess.get("config_json") or "{}").get("questionsLocked"):
+            return web.json_response({"error": "Questions are locked by Moderator. Unlock first to edit."}, status=403)
         body = await request.json()
         status = body.get("status") if body.get("status") in ("ready", "under_review", "published") else "published"
         async with DB.write():
