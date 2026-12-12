@@ -370,7 +370,7 @@ export function bindPledgeModerator(root, ctx) {
       typographyScale: Number(root.querySelector('#pl-wc-tscale')?.value || 1.0),
       showAuthor: Boolean(root.querySelector('#pl-wc-author')?.checked),
       showState: Boolean(root.querySelector('#pl-wc-state')?.checked),
-      collectName: Boolean(snap?.wallConfig?.collectName),
+      collectName: Boolean(ctx.snap?.wallConfig?.collectName),
       showQrOverlay: Boolean(root.querySelector('#pl-wc-qr')?.checked),
       longPledgeSpotlight: Boolean(root.querySelector('#pl-wc-long')?.checked),
       ...overrides,
@@ -412,7 +412,7 @@ export function bindPledgeModerator(root, ctx) {
   if (wcApplyBtn) wcApplyBtn.addEventListener('click', () => pushWallConfig());
   const wcCollectNameBtn = root.querySelector('#pl-wc-collect-name');
   if (wcCollectNameBtn) {
-    wcCollectNameBtn.addEventListener('click', () => pushWallConfig({ collectName: !Boolean(snap?.wallConfig?.collectName) }));
+    wcCollectNameBtn.addEventListener('click', () => pushWallConfig({ collectName: !Boolean(ctx.snap?.wallConfig?.collectName) }));
   }
 
   const settingsForm = root.querySelector('#pl-settings-form');
