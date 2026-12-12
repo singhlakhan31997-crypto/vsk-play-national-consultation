@@ -270,12 +270,14 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
         custom_groups = {int(g["groupNumber"]): g for g in (body.get("groups") or []) if "groupNumber" in g}
         coord_links: list[dict[str, Any]] = []
 
+        cfg_init = dict(body.get("config") or {})
+        cfg_init["collectDesignation"] = bool(body.get("collectDesignation", cfg_init.get("collectDesignation", False)))
         async with DB.write():
             await DB.execute(
                 """INSERT INTO rt2_sessions
                    (code, title, status, collect_name, voice_enabled, allow_edit, joining_open, submissions_open, show_qr, display_mode, active_pres_group, active_slide_idx, presenter_code, presenter_group, mod_key, config_json, created_at, updated_at)
                    VALUES (?, ?, ?, ?, ?, ?, 1, 1, 1, 'joining', 1, 0, ?, 1, ?, ?, ?, ?)""",
-                (code, title, status, collect_name, voice_enabled, allow_edit, presenter_code, mod_key, json.dumps(body.get("config") or {}), now, now),
+                (code, title, status, collect_name, voice_enabled, allow_edit, presenter_code, mod_key, json.dumps(cfg_init), now, now),
             )
             for g in seed["groups"]:
                 gn = int(g["groupNumber"])
@@ -382,10 +384,13 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
             return web.json_response({"error": f"Unknown State/UT/CAB: {entity_name}"}, status=400)
 
         group_num, entity_type = mapped
-        organisation = _clean_rt2_text(body.get("organisation") or entity_name, 100)
+        collect_desig = bool(json.loads(sess.get("config_json") or "{}").get("collectDesignation", False))
+        organisation = _clean_rt2_text(body.get("designation") or body.get("organisation"), 100) if collect_desig else ""
         display_name = _clean_rt2_text(body.get("displayName"), 80) if sess["collect_name"] else ""
         if sess["collect_name"] and not display_name:
             return web.json_response({"error": "Please enter your name."}, status=400)
+        if collect_desig and not organisation:
+            return web.json_response({"error": "Please enter your designation."}, status=400)
 
         pid = f"P-{secrets.token_hex(5).upper()}"
         tok = secrets.token_urlsafe(16)
@@ -428,6 +433,7 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
             "title": sess["title"],
             "status": sess["status"],
             "collectName": bool(sess["collect_name"]),
+            "collectDesignation": bool(cfg_obj.get("collectDesignation", False)),
             "voiceEnabled": bool(sess["voice_enabled"]),
             "allowEdit": bool(sess["allow_edit"]),
             "joiningOpen": bool(sess["joining_open"]),
@@ -858,8 +864,10 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
         if body.get("regeneratePresenterCode"):
             fields.append("presenter_code = ?")
             vals.append(_gen_code(6))
-        if any(k in body for k in ("leadCanPresent", "spotlightGroup", "spotlightAuto", "spotlightSeconds", "fullPresView", "questionsLocked")):
+        if any(k in body for k in ("leadCanPresent", "spotlightGroup", "spotlightAuto", "spotlightSeconds", "fullPresView", "questionsLocked", "collectDesignation")):
             cfg_obj = json.loads(sess.get("config_json") or "{}")
+            if "collectDesignation" in body:
+                cfg_obj["collectDesignation"] = bool(body["collectDesignation"])
             if "leadCanPresent" in body:
                 cfg_obj["leadCanPresent"] = bool(body["leadCanPresent"])
             if "fullPresView" in body:

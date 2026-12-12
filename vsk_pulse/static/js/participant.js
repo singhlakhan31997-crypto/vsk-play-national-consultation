@@ -37,6 +37,7 @@ export function renderParticipant({ code, snap, meta, connected, local }) {
 
   if (!snap.me) {
     const reqName = Boolean(snap.settings?.requireName);
+    const reqDesig = Boolean(snap.settings?.requireDesignation);
     const reqState = Boolean(snap.settings?.requireState);
     const states = meta?.states || [];
     return `
@@ -62,12 +63,14 @@ export function renderParticipant({ code, snap, meta, connected, local }) {
             </label>
             ${reqName ? `
               <label class="field-label">
-                Name / Designation *
-                <input id="p-name" class="input" maxlength="48" placeholder="e.g. Rajesh Kumar, State MIS Lead" required>
+                Participant Name *
+                <input id="p-name" class="input" maxlength="48" placeholder="Enter your full name" required>
               </label>
+            ` : ''}
+            ${reqDesig ? `
               <label class="field-label">
-                Institution / Department (optional)
-                <input id="p-inst" class="input" maxlength="80" placeholder="e.g. SCERT / Samagra Shiksha">
+                Designation *
+                <input id="p-inst" class="input" maxlength="80" placeholder="e.g. State MIS Lead / Director" required>
               </label>
             ` : ''}
             <button type="submit" class="btn btn-primary btn-lg" style="width:100%">Join Consultation →</button>

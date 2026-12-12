@@ -813,6 +813,7 @@ async def api_create_session(req: web.Request) -> web.Response:
     require(len(title) >= 2, "Session title is required.")
     settings = {
         "requireName": bool(body.get("requireName", False)),
+        "requireDesignation": bool(body.get("requireDesignation", False)),
         "requireState": bool(body.get("requireState", True)),
         "allowEdit": bool(body.get("allowEdit", True)),
         "profanityFilter": bool(body.get("profanityFilter", True)),
@@ -1301,6 +1302,12 @@ async def api_session_control(req: web.Request) -> web.Response:
     elif act == "toggle_require_name":
         settings = dict(sess.get("settings") or {})
         settings["requireName"] = not bool(settings.get("requireName", False))
+        async with DB.write():
+            await DB.execute("UPDATE sessions SET settings_json=? WHERE code=?", (json.dumps(settings), code))
+
+    elif act == "toggle_require_designation":
+        settings = dict(sess.get("settings") or {})
+        settings["requireDesignation"] = not bool(settings.get("requireDesignation", False))
         async with DB.write():
             await DB.execute("UPDATE sessions SET settings_json=? WHERE code=?", (json.dumps(settings), code))
 

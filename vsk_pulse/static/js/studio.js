@@ -209,7 +209,8 @@ export function renderStudio({ code, modKey, sessions, snap, meta, connected, ti
             <form id="create-session-form">
               <label class="field-label">Session Title *<input id="cs-title" class="input" value="VSK National Consultation — Plenary Feedback" required></label>
               <label style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;margin-bottom:8px"><input type="checkbox" id="cs-req-state" checked> Prompt participants for State / UT</label>
-              <label style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;margin-bottom:16px"><input type="checkbox" id="cs-req-name"> Require participant Name</label>
+              <label style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;margin-bottom:8px"><input type="checkbox" id="cs-req-name"> Collect participant Name</label>
+              <label style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;margin-bottom:16px"><input type="checkbox" id="cs-req-desig"> Collect participant Designation</label>
               <button type="submit" class="btn btn-sun btn-lg" style="width:100%">Create Session &amp; Open Studio →</button>
             </form>
           </section>
@@ -370,7 +371,8 @@ export function renderStudio({ code, modKey, sessions, snap, meta, connected, ti
               `).join('')}
             </div>
             <button type="button" class="btn btn-sm ${st.results_visible ? 'btn-ghost' : 'btn-sun'}" data-ctrl="toggle_results" title="Show or hide live results on the Auditorium screen">${st.results_visible ? '👁 Results Shown' : '🙈 Results Hidden'}</button>
-            <button type="button" class="btn btn-sm ${snap.settings?.requireName ? 'btn-amber' : 'btn-ghost'}" id="toggle-name-btn" data-ctrl="toggle_require_name" title="Show or hide Name &amp; Designation on participant join screen">${snap.settings?.requireName ? '👤 Name/Desig: ON' : '👤 Name/Desig: OFF'}</button>
+            <button type="button" class="btn btn-sm ${snap.settings?.requireName ? 'btn-amber' : 'btn-ghost'}" id="toggle-name-btn" data-ctrl="toggle_require_name" title="Show or hide Name field on participant join screen">${snap.settings?.requireName ? '👤 Name: ON' : '👤 Name: OFF'}</button>
+            <button type="button" class="btn btn-sm ${snap.settings?.requireDesignation ? 'btn-amber' : 'btn-ghost'}" id="toggle-desig-btn" data-ctrl="toggle_require_designation" title="Show or hide Designation field on participant join screen">${snap.settings?.requireDesignation ? '🪪 Designation: ON' : '🪪 Designation: OFF'}</button>
           </div>
         </div>
       </section>
@@ -456,6 +458,7 @@ export function bindStudio(root, ctx) {
       title: root.querySelector('#cs-title').value.trim(),
       requireState: root.querySelector('#cs-req-state').checked,
       requireName: root.querySelector('#cs-req-name').checked,
+      requireDesignation: root.querySelector('#cs-req-desig').checked,
       loadPreset: false,
     });
   });

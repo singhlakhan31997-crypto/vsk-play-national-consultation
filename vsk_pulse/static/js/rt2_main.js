@@ -85,6 +85,7 @@ async function runModerator(initialCode) {
   let createCfg = {
     title: 'National Consultation 3.0',
     collectName: false,
+    collectDesignation: false,
     voiceEnabled: true,
     allowEdit: true,
   };
@@ -141,8 +142,12 @@ async function runModerator(initialCode) {
                 <span class="pill pill-live">Required</span>
               </div>
               <label class="toggle-row" style="cursor:pointer">
-                <div><b>Collect participant name</b><br><small style="color:var(--ink-soft)">Show name field during joining</small></div>
+                <div><b>Collect participant name</b><br><small style="color:var(--ink-soft)">Show Name field during joining</small></div>
                 <span class="switch"><input type="checkbox" id="cr-name" ${createCfg.collectName ? 'checked' : ''}><span class="slider"></span></span>
+              </label>
+              <label class="toggle-row" style="cursor:pointer">
+                <div><b>Collect participant designation</b><br><small style="color:var(--ink-soft)">Show Designation field during joining</small></div>
+                <span class="switch"><input type="checkbox" id="cr-desig" ${createCfg.collectDesignation ? 'checked' : ''}><span class="slider"></span></span>
               </label>
               <label class="toggle-row" style="cursor:pointer">
                 <div><b>Enable voice input</b><br><small style="color:var(--ink-soft)">Allow participants to dictate suggestions</small></div>
@@ -174,12 +179,12 @@ async function runModerator(initialCode) {
                   <select class="select" disabled><option>Select State / UT / CAB</option></select>
                 </label>
                 <label class="field-label" id="prev-name-wrap" style="display:${createCfg.collectName ? 'grid' : 'none'}">
-                  Name &amp; Designation *
-                  <input class="input" disabled placeholder="Enter your name &amp; designation">
+                  Participant Name *
+                  <input class="input" disabled placeholder="Enter your full name">
                 </label>
-                <label class="field-label" id="prev-org-wrap" style="display:${createCfg.collectName ? 'grid' : 'none'}">
-                  Organisation
-                  <input class="input" disabled placeholder="Auto-filled or Department / Body">
+                <label class="field-label" id="prev-desig-wrap" style="display:${createCfg.collectDesignation ? 'grid' : 'none'}">
+                  Designation *
+                  <input class="input" disabled placeholder="e.g. State MIS Lead / Director">
                 </label>
                 <button type="button" class="btn btn-lg" disabled>Join Roundtable</button>
               </div>
@@ -343,8 +348,10 @@ async function runModerator(initialCode) {
     document.getElementById('cr-name').onchange = (e) => {
       createCfg.collectName = e.target.checked;
       document.getElementById('prev-name-wrap').style.display = createCfg.collectName ? 'grid' : 'none';
-      const orgWrap = document.getElementById('prev-org-wrap');
-      if (orgWrap) orgWrap.style.display = createCfg.collectName ? 'grid' : 'none';
+    };
+    document.getElementById('cr-desig').onchange = (e) => {
+      createCfg.collectDesignation = e.target.checked;
+      document.getElementById('prev-desig-wrap').style.display = createCfg.collectDesignation ? 'grid' : 'none';
     };
     document.getElementById('cr-voice').onchange = (e) => { createCfg.voiceEnabled = e.target.checked; };
     document.getElementById('cr-edit').onchange = (e) => { createCfg.allowEdit = e.target.checked; };
@@ -444,7 +451,8 @@ async function runModerator(initialCode) {
               <button class="btn btn-sm ${s.leadCanPresent ? 'btn-green' : 'btn-ghost'}" id="mc-lead-pres" title="Allow Lead State delegates to control slides directly from their screen">Lead Slide Control: ${s.leadCanPresent ? 'ON' : 'OFF'}</button>
               <button class="btn btn-sm ${s.fullPresView ? 'btn-green' : 'btn-ghost'}" id="mc-full-pres" title="Hide auditorium headers/margins during presentation so only the full PPT slide is shown">Full PPT View: ${s.fullPresView ? 'ON' : 'OFF'}</button>
               <button class="btn btn-sm ${s.questionsLocked ? 'btn-gold' : 'btn-ghost'}" id="mc-lock-q" title="Lock finalized questions so they cannot be edited or overwritten">${ico('lock', 14)} ${s.questionsLocked ? 'Questions Locked' : 'Lock Questions'}</button>
-              <button class="btn btn-sm ${s.collectName ? 'btn-gold' : 'btn-ghost'}" id="mc-collect-name" title="Show or hide Name &amp; Designation on participant join screen">Name/Desig: ${s.collectName ? 'ON' : 'OFF'}</button>
+              <button class="btn btn-sm ${s.collectName ? 'btn-gold' : 'btn-ghost'}" id="mc-collect-name" title="Show or hide Participant Name on join screen">Name: ${s.collectName ? 'ON' : 'OFF'}</button>
+              <button class="btn btn-sm ${s.collectDesignation ? 'btn-gold' : 'btn-ghost'}" id="mc-collect-desig" title="Show or hide Designation on join screen">Designation: ${s.collectDesignation ? 'ON' : 'OFF'}</button>
               <button class="btn btn-sm btn-ghost" id="mc-regen-pres">New Presenter Code</button>
             </div>
           </div>
@@ -644,6 +652,8 @@ async function runModerator(initialCode) {
     if (lockQBtn) lockQBtn.onclick = () => ctrl({ questionsLocked: !s.questionsLocked });
     const collectNameBtn = document.getElementById('mc-collect-name');
     if (collectNameBtn) collectNameBtn.onclick = () => ctrl({ collectName: !s.collectName });
+    const collectDesigBtn = document.getElementById('mc-collect-desig');
+    if (collectDesigBtn) collectDesigBtn.onclick = () => ctrl({ collectDesignation: !s.collectDesignation });
     document.getElementById('mc-regen-pres').onclick = () => ctrl({ regeneratePresenterCode: true });
     const spPrev = document.getElementById('mc-slide-prev');
     const spNext = document.getElementById('mc-slide-next');
@@ -996,11 +1006,13 @@ async function runParticipant(code) {
               </select>
             </label>
             ${s.collectName ? `
-              <label class="field-label">Name &amp; Designation *
-                <input class="input" id="pt-name" required placeholder="Enter your name &amp; designation">
+              <label class="field-label">Participant Name *
+                <input class="input" id="pt-name" required placeholder="Enter your full name">
               </label>
-              <label class="field-label">Organisation / Department
-                <input class="input" id="pt-org" placeholder="e.g. Samagra Shiksha / SCERT / KVS">
+            ` : ''}
+            ${s.collectDesignation ? `
+              <label class="field-label">Designation *
+                <input class="input" id="pt-org" required placeholder="e.g. State MIS Lead / Director">
               </label>
             ` : ''}
             <button type="submit" class="btn btn-lg" ${s.joiningOpen ? '' : 'disabled'}>${s.joiningOpen ? 'Join Roundtable →' : 'Joining Closed'}</button>
@@ -1039,7 +1051,7 @@ async function runParticipant(code) {
           method: 'POST',
           body: JSON.stringify({
             entityName: document.getElementById('pt-entity').value,
-            organisation: s.collectName ? (document.getElementById('pt-org')?.value || '') : '',
+            designation: s.collectDesignation ? (document.getElementById('pt-org')?.value || '') : '',
             displayName: s.collectName ? (document.getElementById('pt-name')?.value || '') : '',
           }),
         });
