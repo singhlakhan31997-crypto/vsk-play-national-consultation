@@ -272,6 +272,10 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
 
         cfg_init = dict(body.get("config") or {})
         cfg_init["collectDesignation"] = bool(body.get("collectDesignation", cfg_init.get("collectDesignation", False)))
+        if "spotlightAuto" not in cfg_init:
+            cfg_init["spotlightAuto"] = bool(body.get("spotlightAuto", True))
+        if cfg_init["spotlightAuto"] and "spotlightStartedAt" not in cfg_init:
+            cfg_init["spotlightStartedAt"] = now
         async with DB.write():
             await DB.execute(
                 """INSERT INTO rt2_sessions
@@ -444,7 +448,7 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
             "activeSlideIdx": sess["active_slide_idx"],
             "presenterGroup": sess["presenter_group"],
             "spotlightGroup": int(cfg_obj.get("spotlightGroup", 0)),
-            "spotlightAuto": bool(cfg_obj.get("spotlightAuto", False)),
+            "spotlightAuto": bool(cfg_obj.get("spotlightAuto", True)),
             "spotlightSeconds": int(cfg_obj.get("spotlightSeconds", 12)),
             "spotlightStartedAt": float(cfg_obj.get("spotlightStartedAt", 0)),
             "fullPresView": bool(cfg_obj.get("fullPresView", False)),
@@ -893,7 +897,18 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
             fields.append("updated_at = ?")
             vals.append(time.time())
             vals.append(code)
-            await _db_exec(f"UPDATE rt2_sessions SET {', '.join(fields)} WHERE code = ?", tuple(vals))
+            async with DB.write():
+                await DB.execute(f"UPDATE rt2_sessions SET {', '.join(fields)} WHERE code = ?", tuple(vals))
+                if body.get("displayMode") == "presentation":
+                    target_g = int(body.get("activePresGroup") or sess["active_pres_group"] or 1)
+                    pres_rows = await DB.rows("SELECT group_num, status, slide_count FROM rt2_presentations WHERE session_code = ? AND slide_count > 0 ORDER BY group_num ASC", code)
+                    if pres_rows:
+                        chosen = next((pr for pr in pres_rows if int(pr["group_num"]) == target_g), pres_rows[0])
+                        cg = int(chosen["group_num"])
+                        if cg != target_g or "activePresGroup" not in body:
+                            await DB.execute("UPDATE rt2_sessions SET active_pres_group = ?, active_slide_idx = 0 WHERE code = ?", (cg, code))
+                        if chosen["status"] != "published":
+                            await DB.execute("UPDATE rt2_presentations SET status = 'published' WHERE session_code = ? AND group_num = ?", (code, cg))
             await _broadcast_event(code, "rt2_refresh", {"ts": time.time()})
         return web.json_response({"ok": True, "session": await _get_session(code)})
 

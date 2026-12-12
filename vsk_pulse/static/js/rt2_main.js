@@ -90,6 +90,9 @@ async function runModerator(initialCode) {
     allowEdit: true,
   };
 
+  let lastCtrlAt = 0;
+  let wsRefreshTimer = null;
+
   async function refresh() {
     if (!code) {
       renderCreate();
@@ -641,14 +644,23 @@ async function runModerator(initialCode) {
     `;
 
     const ctrl = async (patch) => {
+      const prevSession = { ...state.session };
+      Object.assign(state.session, patch);
+      lastCtrlAt = Date.now();
+      renderControl();
       try {
         await api(`/api/rt2/sessions/${s.code}/control`, {
           method: 'POST',
           headers: { 'X-Mod-Key': modKey },
           body: JSON.stringify(patch),
         });
-        refresh();
+        if (patch.displayMode === 'presentation' || patch.regeneratePresenterCode) {
+          clearTimeout(wsRefreshTimer);
+          wsRefreshTimer = setTimeout(() => refresh(), 120);
+        }
       } catch (err) {
+        state.session = prevSession;
+        renderControl();
         toast(err.message || 'Action failed');
       }
     };
@@ -817,7 +829,14 @@ async function runModerator(initialCode) {
       };
     }
     APP.querySelectorAll('[data-dmode]').forEach((b) => {
-      b.onclick = () => ctrl({ displayMode: b.dataset.dmode });
+      b.onclick = () => {
+        const dm = b.dataset.dmode;
+        if (dm === 'presentation' && grp?.presentation?.slideCount > 0) {
+          ctrl({ displayMode: dm, activePresGroup: grp.groupNumber });
+        } else {
+          ctrl({ displayMode: dm });
+        }
+      };
     });
     APP.querySelectorAll('[data-spot]').forEach((b) => {
       b.onclick = () => ctrl({ displayMode: 'progress', spotlightGroup: Number(b.dataset.spot), spotlightAuto: false });
@@ -896,7 +915,9 @@ async function runModerator(initialCode) {
       }
       const qPanel = document.getElementById('grp-q-panel');
       if (qPanel && qPanel.style.display !== 'none') return;
-      refresh();
+      if (Date.now() - lastCtrlAt < 700) return;
+      clearTimeout(wsRefreshTimer);
+      wsRefreshTimer = setTimeout(() => refresh(), 180);
     });
   }
   refresh();
@@ -943,6 +964,9 @@ async function runParticipant(code) {
   let lastActivePresGroup = 0;
   let lastDisplayMode = '';
 
+  let lastCtrlAt = 0;
+  let wsRefreshTimer = null;
+
   async function refresh() {
     await flushOfflineQueue();
     state = await api(`/api/rt2/sessions/${code}/state?role=participant&token=${encodeURIComponent(token)}`);
@@ -966,7 +990,7 @@ async function runParticipant(code) {
       if (!isTypingInBox) renderJoin();
     } else if (viewMode === 'presentation' && hasPubPres) {
       renderPresentation();
-    } else if (viewMode === 'auto' && curDisplayMode === 'presentation' && state.publishedPresentations?.[curPresGroup]) {
+    } else if (viewMode === 'auto' && curDisplayMode === 'presentation' && hasPubPres) {
       renderPresentation();
     } else if (state.participant.submittedAll && viewMode !== 'questions') {
       renderWaitingPresentation();
@@ -1626,6 +1650,9 @@ async function runCoordinator(code, groupNum) {
   let searchQ = '';
   let state = null;
 
+  let lastCtrlAt = 0;
+  let wsRefreshTimer = null;
+
   async function refresh() {
     try {
       state = await api(`/api/rt2/sessions/${code}/state?role=coordinator&group=${groupNum}&token=${encodeURIComponent(coordToken)}`);
@@ -1778,6 +1805,9 @@ async function runCoordinator(code, groupNum) {
 async function runDisplay(code) {
   let state = null;
   let serverOffsetMs = 0;
+
+  let lastCtrlAt = 0;
+  let wsRefreshTimer = null;
 
   async function refresh() {
     state = await api(`/api/rt2/sessions/${code}/state?role=display`);
@@ -1966,6 +1996,9 @@ async function runDisplay(code) {
 async function runPresenter(code) {
   let pcode = localStorage.getItem(`rt2_pcode_${code}`) || '';
   let state = null;
+
+  let lastCtrlAt = 0;
+  let wsRefreshTimer = null;
 
   async function refresh() {
     if (!pcode) {
