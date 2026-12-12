@@ -50,9 +50,10 @@ def build_pledge_entities(states_uts: list[str]) -> tuple[list[dict[str, Any]], 
 
 
 DEFAULT_WALL_CONFIG: dict[str, Any] = {
+    "baseSpeed": 25,
     "globalSpeed": 1.0,
     "laneCount": 3,
-    "laneSpeeds": [42, 36, 46],
+    "laneSpeeds": [25, 21, 25],
     "laneDirections": [1, -1, 1],
     "typographyScale": 1.0,
     "density": "balanced",
@@ -82,7 +83,8 @@ def _merge_wall_config(raw_json: str | None, patch: dict[str, Any] | None = None
         for k in cfg:
             if k in patch:
                 cfg[k] = patch[k]
-    cfg["globalSpeed"] = round(max(0.25, min(2.5, float(cfg.get("globalSpeed") or 1.0))), 2)
+    cfg["baseSpeed"] = max(8, min(65, int(cfg.get("baseSpeed") or 25)))
+    cfg["globalSpeed"] = round(max(0.25, min(2.6, float(cfg.get("globalSpeed") or 1.0))), 2)
     cfg["laneCount"] = max(1, min(3, int(cfg.get("laneCount") or 3)))
     raw_speeds = cfg.get("laneSpeeds") if isinstance(cfg.get("laneSpeeds"), list) else [42, 36, 46]
     cfg["laneSpeeds"] = [max(12, min(140, int(raw_speeds[i] if i < len(raw_speeds) else 40))) for i in range(3)]

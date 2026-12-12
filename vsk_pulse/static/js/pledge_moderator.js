@@ -160,8 +160,8 @@ export function renderPledgeModerator(ctx) {
               return `
                 <div id="pl-wall-controls" style="border-top:1px solid var(--pl-line);padding-top:12px;display:grid;gap:10px">
                   <strong style="font-family:var(--font-display);font-size:14px;color:var(--pl-navy)">Pledge Wall Controls (Live Sync)</strong>
-                  <label style="font-size:12px;font-weight:700">Global Speed: <span id="pl-wc-gspeed-val" class="num">${(wc.globalSpeed ?? 1.0).toFixed(2)}x</span>
-                    <input id="pl-wc-gspeed" type="range" min="0.25" max="2.5" step="0.05" value="${wc.globalSpeed ?? 1.0}" style="width:100%">
+                  <label style="font-size:12px;font-weight:700">Motion Speed: <span id="pl-wc-gspeed-val" class="num">${wc.baseSpeed ?? 25} px/s</span>
+                    <input id="pl-wc-gspeed" type="range" min="8" max="65" step="1" value="${wc.baseSpeed ?? 25}" style="width:100%">
                   </label>
                   <div style="display:grid;gap:6px;background:#F8FAFC;padding:8px;border-radius:10px;border:1px solid var(--pl-line)">
                     ${[0, 1, 2].map((i) => `
@@ -368,8 +368,9 @@ export function bindPledgeModerator(root, ctx) {
     const laneCountMap = { auto: 3, lanes_1: 1, lanes_2: 2, lanes_3: 3 };
     const layoutMode = root.querySelector('#pl-wc-layout')?.value || 'auto';
     const wallConfig = {
-      globalSpeed: Number(root.querySelector('#pl-wc-gspeed')?.value || 1.0),
-      laneSpeeds: [0, 1, 2].map((i) => Number(root.querySelector(`#pl-wc-lspeed-${i}`)?.value || 40)),
+      baseSpeed: Number(root.querySelector('#pl-wc-gspeed')?.value || 25),
+      globalSpeed: Number(root.querySelector('#pl-wc-gspeed')?.value || 25) / 25,
+      laneSpeeds: [0, 1, 2].map((i) => Number(root.querySelector(`#pl-wc-lspeed-${i}`)?.value || 25)),
       laneDirections: dirs,
       layoutMode,
       laneCount: laneCountMap[layoutMode] || 3,
@@ -397,7 +398,7 @@ export function bindPledgeModerator(root, ctx) {
   const gsIn = root.querySelector('#pl-wc-gspeed');
   const gsVal = root.querySelector('#pl-wc-gspeed-val');
   if (gsIn && gsVal) {
-    gsIn.addEventListener('input', () => { gsVal.textContent = `${Number(gsIn.value).toFixed(2)}x`; });
+    gsIn.addEventListener('input', () => { gsVal.textContent = `${Number(gsIn.value)} px/s`; });
   }
   const tsIn = root.querySelector('#pl-wc-tscale');
   const tsVal = root.querySelector('#pl-wc-tscale-val');

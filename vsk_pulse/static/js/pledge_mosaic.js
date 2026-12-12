@@ -1,12 +1,13 @@
 /**
- * VSK Pledge — Infinite Living Wall (rAF + Delta-Time + GPU translate3d)
- * Bounded DOM pool, variable-width editorial cards, fair queue scheduler,
- * adaptive 0..300+ layouts, live WebSocket insertion without resets.
+ * VSK Pledge — Infinite Motion Wall (Exact vsk-pledge-wall.html Reference)
+ * Bounded DOM recycling pool, variable card widths (230/290/340px),
+ * 3 alternating-direction lanes (R->L, L->R @ 0.85x, R->L), 25 px/s default,
+ * adaptive 0 / 1-3 floating editorial / 4-6 (2 lanes) / 7-300+ (3 lanes).
  */
 
-const TONES = ['cream', 'slate', 'teal', 'mint', 'ochre'];
-const GAP_MAP = { spacious: 28, balanced: 20, compact: 14 };
-const BUFFER_PX = 360;
+const COLORS = ['cream', 'green', 'gold', 'blue', 'pale'];
+const GAP_PX = 14;
+const BUFFER_PX = 380;
 const LONG_PLEDGE_CHARS = 260;
 
 function esc(s) {
@@ -18,24 +19,18 @@ function esc(s) {
     .replace(/'/g, '&#39;');
 }
 
-function hashTone(seed) {
-  let h = 0;
-  const s = String(seed || '');
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-  return TONES[h % TONES.length];
-}
-
 function defaultWallConfig(raw) {
   const c = raw || {};
   return {
-    globalSpeed: Math.max(0.25, Math.min(2.5, Number(c.globalSpeed) || 1.0)),
+    baseSpeed: Math.max(8, Math.min(65, Number(c.baseSpeed) || Math.round((Number(c.globalSpeed) || 1) * 25))),
+    globalSpeed: Math.max(0.25, Math.min(2.6, Number(c.globalSpeed) || 1.0)),
     laneCount: Math.max(1, Math.min(3, Number(c.laneCount) || 3)),
     laneSpeeds: Array.isArray(c.laneSpeeds) && c.laneSpeeds.length >= 3
-      ? c.laneSpeeds.map((v) => Math.max(12, Math.min(140, Number(v) || 40)))
-      : [42, 36, 46],
+      ? c.laneSpeeds.map((v) => Math.max(8, Math.min(90, Number(v) || 25)))
+      : [25, 21, 25],
     laneDirections: Array.isArray(c.laneDirections) && c.laneDirections.length >= 3
       ? c.laneDirections.map((v, i) => (Number(v) < 0 ? -1 : Number(v) > 0 ? 1 : (i % 2 === 0 ? 1 : -1)))
-      : [1, -1, 1],
+      : [1, -1, 1], // 1 = R->L (upper/lower), -1 = L->R (middle)
     typographyScale: Math.max(0.75, Math.min(1.45, Number(c.typographyScale) || 1.0)),
     density: ['spacious', 'balanced', 'compact'].includes(c.density) ? c.density : 'balanced',
     showState: c.showState !== false,
@@ -46,9 +41,6 @@ function defaultWallConfig(raw) {
   };
 }
 
-/**
- * Offscreen DOM mirror for exact text measurement (zero truncation, zero ellipses).
- */
 function getMeasurer() {
   let el = document.getElementById('pl-wall-measurer');
   if (!el) {
@@ -60,12 +52,10 @@ function getMeasurer() {
       'top:-99999px',
       'visibility:hidden',
       'pointer-events:none',
-      "font-family:Georgia,'Times New Roman','Noto Serif Devanagari','Noto Sans Devanagari',serif",
-      'font-weight:500',
-      'line-height:1.38',
+      "font-family:Georgia,'Noto Serif Devanagari',serif",
+      'line-height:1.3',
       'white-space:pre-wrap',
-      'overflow-wrap:break-word',
-      'word-break:break-word',
+      'overflow-wrap:anywhere',
       'padding:0',
       'margin:0',
     ].join(';');
@@ -74,66 +64,47 @@ function getMeasurer() {
   return el;
 }
 
-function measureCardMetrics(pledge, laneHeight, vw, cfg) {
+function measureTileMetrics(pledge, laneHeight, cfg) {
   const txt = (pledge.pledgeText || '').trim();
   const len = txt.length;
   const scale = cfg.typographyScale || 1.0;
-  const baseFactor = vw >= 2400 ? 1.45 : vw >= 1600 ? 1.08 : 0.94;
 
-  // Target width scales smoothly with pledge length
-  let targetW = len < 60 ? 310 : len < 120 ? 390 : len < 200 ? 480 : 560;
-  targetW = Math.round(targetW * baseFactor * Math.min(1.18, Math.max(0.88, scale)));
-  const minW = Math.round(260 * baseFactor);
-  const maxW = Math.min(Math.round(vw * 0.46), Math.round(680 * baseFactor));
-  targetW = Math.max(minW, Math.min(maxW, targetW));
+  // Exact reference widths: 230 / 290 / 340px (widens smoothly only if long text needs room)
+  let width = len > 65 ? 340 : len < 35 ? 230 : 290;
+  if (len > 140) width = 380;
+  if (len > 220) width = 440;
 
-  const padX = Math.round(Math.max(20, Math.min(34, vw * 0.019)) * 2);
-  const padY = Math.round(Math.max(16, Math.min(30, vw * 0.016)) * 2);
-  const footH = Math.round(52 * baseFactor);
-  const maxCardH = Math.max(130, Math.floor(laneHeight * 0.88));
-  const availTextH = Math.max(60, maxCardH - padY - footH - 12);
-
-  let fontPx = Math.round((len < 70 ? 24 : len < 140 ? 21 : len < 220 ? 18.5 : 17) * baseFactor * scale);
-  const minFont = Math.round(14 * baseFactor);
+  let fontSize = Math.round(19 * scale);
+  const availH = Math.max(64, (laneHeight || 160) - 72);
   const m = getMeasurer();
 
-  // Fit font size & widen if needed so text NEVER clips or truncates
-  let w = targetW;
-  let textH = 0;
-  while (fontPx >= minFont) {
-    m.style.width = `${w - padX}px`;
-    m.style.fontSize = `${fontPx}px`;
-    m.textContent = txt;
-    textH = m.scrollHeight;
-    if (textH <= availTextH) break;
-    if (w < maxW) {
-      w = Math.min(maxW, w + 48);
-      m.style.width = `${w - padX}px`;
-      textH = m.scrollHeight;
-      if (textH <= availTextH) break;
+  while (fontSize >= 13) {
+    m.style.width = `${width - 40}px`;
+    m.style.fontSize = `${fontSize}px`;
+    m.textContent = `“${txt}”`;
+    if (m.scrollHeight <= availH) break;
+    if (width < 480) {
+      width = Math.min(480, width + 40);
+      m.style.width = `${width - 40}px`;
+      if (m.scrollHeight <= availH) break;
     }
-    fontPx -= 1;
+    fontSize -= 1;
   }
 
-  const cardH = Math.min(maxCardH, Math.max(Math.round(118 * baseFactor), textH + padY + footH + 10));
-  return { width: w, height: cardH, fontSize: Math.max(minFont, fontPx) };
+  return { width, fontSize };
 }
 
-function renderCardInner(pledge, fontSize, cfg) {
+function tileInnerHtml(pledge, fontSize, cfg, customQuoteStyle = '') {
   const txt = esc((pledge.pledgeText || '').trim());
   const author = cfg.showAuthor && pledge.authorName ? esc(pledge.authorName) : '';
   const state = cfg.showState && pledge.entityName ? esc(pledge.entityName) : '';
-  const primary = author || state || 'Delegate';
-  const secondary = author && state ? state : '';
+  const personLine = author || state || '';
+  const stateLine = author && state ? state : '';
+  const qStyle = customQuoteStyle || `font-size:${fontSize}px`;
   return `
-    <p class="pl-wall-quote" style="font-size:${fontSize}px">“${txt}”</p>
-    <div class="pl-wall-card-foot">
-      <div>
-        <div class="pl-wall-author">${primary}</div>
-        ${secondary ? `<div class="pl-wall-state">${secondary}</div>` : ''}
-      </div>
-      <div class="pl-wall-qmark" aria-hidden="true">”</div>
-    </div>
+    <div class="quote" style="${qStyle}">“${txt}”</div>
+    ${personLine ? `<div class="person">${personLine}</div>` : ''}
+    ${stateLine ? `<div class="state">${stateLine}</div>` : ''}
   `;
 }
 
@@ -148,101 +119,77 @@ export function createMosaicController(root, ctx) {
   let localLastShown = new Map();
   let pendingDisplayIds = new Set();
 
-  let layoutKind = ''; // 'welcome' | 'single' | 'duo' | 'trio' | 'lanes_1' | 'lanes_2' | 'lanes_3'
+  let layoutKind = ''; // 'empty' | 'few_1' | 'few_2' | 'few_3' | 'lanes_1' | 'lanes_2' | 'lanes_3'
   let lanes = [];
-  let editorialEls = [];
+  let colorCursor = 0;
   let spotlightTimer = null;
   let spotlightActiveId = '';
   let lastSpotlightAt = 0;
 
   let rafId = 0;
-  let lastFrameTs = 0;
-  let floatClock = 0;
-  let reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches || false;
+  let lastTs = 0;
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches || false;
 
-  // Build shell once (never wiped on frame or live pledge)
   root.innerHTML = `
     <main class="pl-wall-screen" id="pl-wall-root">
+      <div class="pl-wall-edge"></div>
       <header class="pl-wall-header">
-        <div class="pl-wall-brand">
-          <img src="/static/assets/vsk_play_logo.webp" alt="VSK Play" class="pl-wall-logo">
-          <div class="pl-wall-title-block">
-            <h1 id="pl-wall-title">National Consultation 3.0 — Living Pledge Wall</h1>
-            <p>Rashtriya Vidya Samiksha Kendra · Collective Commitments</p>
-          </div>
+        <div class="pl-wall-brand-text">
+          <div class="brand" id="pl-wall-brand">VSK PLEDGE</div>
+          <div class="sub">A COLLECTIVE COMMITMENT</div>
         </div>
         <div class="pl-wall-header-right">
-          <div class="pl-wall-stat">
-            <strong id="pl-wall-count" class="num">0 Pledges</strong>
-            <span id="pl-wall-entities">0 / 41 States &amp; Bodies</span>
+          <div class="pl-wall-live">
+            <span class="pl-live-dot" id="pl-wall-live-dot"></span>
+            <span id="pl-wall-live-txt">● LIVE</span>
+            <span id="pl-wall-count" style="opacity:0.8">0 PLEDGES</span>
+            <span id="pl-wall-pause-badge" style="color:#EBC568;display:none">· PAUSED</span>
           </div>
           <div class="pl-wall-qr-pill" id="pl-wall-qr-pill">
-            <img id="pl-wall-qr-img" src="/api/pledge/sessions/${encodeURIComponent(ctx.code)}/qr" alt="Join QR">
+            <img src="/api/pledge/sessions/${encodeURIComponent(ctx.code)}/qr" alt="Join QR">
             <div>
-              <div class="pl-wall-qr-code num">${esc(ctx.code)}</div>
-              <div class="pl-wall-qr-sub">Scan to Pledge</div>
+              <div class="pl-wall-qr-code">${esc(ctx.code)}</div>
+              <div class="pl-wall-qr-sub">SCAN TO PLEDGE</div>
             </div>
           </div>
         </div>
       </header>
 
-      <section class="pl-wall-stage" id="pl-wall-stage"></section>
-
+      <div class="pl-wall-viewport" id="pl-wall-viewport"></div>
       <div class="pl-wall-spotlight" id="pl-wall-spotlight" aria-live="polite"></div>
 
-      <footer class="pl-wall-footer">
-        <div>
-          <span class="pl-live-dot" id="pl-wall-live-dot"></span>
-          <span id="pl-wall-conn-text">Live Sync Active</span>
-          <span id="pl-wall-pause-badge" style="margin-left:12px;color:#EBC568;font-weight:700;display:none">⏸ PAUSED BY MODERATOR</span>
-        </div>
-        <div class="num" id="pl-wall-footer-meta">Infinite Living Wall</div>
-      </footer>
+      <footer class="pl-wall-footer">EVERY VOICE · EVERY COMMITMENT · ONE FUTURE</footer>
     </main>
   `;
 
-  const stageEl = root.querySelector('#pl-wall-stage');
+  const viewportEl = root.querySelector('#pl-wall-viewport');
   const spotlightEl = root.querySelector('#pl-wall-spotlight');
-  const titleEl = root.querySelector('#pl-wall-title');
   const countEl = root.querySelector('#pl-wall-count');
-  const entitiesEl = root.querySelector('#pl-wall-entities');
   const qrPillEl = root.querySelector('#pl-wall-qr-pill');
   const liveDotEl = root.querySelector('#pl-wall-live-dot');
-  const connTextEl = root.querySelector('#pl-wall-conn-text');
+  const liveTxtEl = root.querySelector('#pl-wall-live-txt');
   const pauseBadgeEl = root.querySelector('#pl-wall-pause-badge');
-  const footerMetaEl = root.querySelector('#pl-wall-footer-meta');
 
   function updateHeader() {
-    if (!snap) return;
-    titleEl.textContent = snap.title || 'VSK Pledge — Living Wall';
-    const st = snap.stats || {};
     const n = pledges.length;
-    countEl.textContent = `${n} ${n === 1 ? 'Pledge' : 'Pledges'}`;
-    entitiesEl.textContent = `${st.participatingEntities || 0} / ${st.totalEntities || 41} States & Bodies`;
+    countEl.textContent = `${n} ${n === 1 ? 'PLEDGE' : 'PLEDGES'}`;
     qrPillEl.style.display = cfg.showQrOverlay ? 'flex' : 'none';
     const isOnline = ctx.connected !== false;
     liveDotEl.classList.toggle('off', !isOnline);
-    connTextEl.textContent = isOnline ? 'Live Sync Active' : 'Offline Mode (Running Locally)';
-    pauseBadgeEl.style.display = snap.paused ? 'inline' : 'none';
+    liveTxtEl.textContent = isOnline ? 'LIVE' : 'OFFLINE';
+    pauseBadgeEl.style.display = snap?.paused ? 'inline' : 'none';
   }
 
-  function determineLayoutKind(count) {
-    if (count <= 0) return 'welcome';
-    if (count === 1) return 'single';
-    if (count === 2) return 'duo';
-    if (count === 3) return 'trio';
-    let wanted = cfg.laneCount;
-    if (cfg.layoutMode === 'lanes_1') wanted = 1;
-    else if (cfg.layoutMode === 'lanes_2') wanted = 2;
-    else if (cfg.layoutMode === 'lanes_3') wanted = 3;
-    else {
-      if (count <= 6) wanted = Math.min(wanted, 2);
-      else if (count <= 15) wanted = Math.min(wanted, 3);
-    }
-    const stageH = stageEl.clientHeight || window.innerHeight * 0.78;
-    if (stageH < 360) wanted = 1;
-    else if (stageH < 540) wanted = Math.min(wanted, 2);
-    return `lanes_${wanted}`;
+  function determineLayoutKind(n) {
+    if (n <= 0) return 'empty';
+    if (n === 1) return 'few_1';
+    if (n === 2) return 'few_2';
+    if (n === 3) return 'few_3';
+    let rows = n <= 6 ? 2 : 3;
+    if (cfg.layoutMode === 'lanes_1') rows = 1;
+    else if (cfg.layoutMode === 'lanes_2') rows = 2;
+    else if (cfg.layoutMode === 'lanes_3') rows = 3;
+    return `lanes_${rows}`;
   }
 
   function getActiveVisibleIds() {
@@ -257,23 +204,13 @@ export function createMosaicController(root, ctx) {
 
   function pickNextPledge(excludeIds) {
     if (!pledges.length) return null;
-
-    // 1. Priority queue (newly submitted live pledges)
     while (priorityQueue.length) {
       const pid = priorityQueue.shift();
       const p = pledgeById.get(pid);
-      if (p && !excludeIds.has(p.id)) {
-        return p;
-      }
+      if (p && !excludeIds.has(p.id)) return p;
     }
-
-    // 2. Fair scheduler among pledges NOT currently visible in any lane
     let candidates = pledges.filter((p) => !excludeIds.has(p.id));
-    if (!candidates.length) {
-      // Only happens if pledges.length < total lane slots (e.g. 4-6 pledges)
-      candidates = pledges;
-    }
-
+    if (!candidates.length) candidates = pledges;
     candidates.sort((a, b) => {
       const ca = (a.displayCount || 0) + (localShownCounts.get(a.id) || 0);
       const cb = (b.displayCount || 0) + (localShownCounts.get(b.id) || 0);
@@ -283,9 +220,7 @@ export function createMosaicController(root, ctx) {
       if (la !== lb) return la - lb;
       return a.createdAt - b.createdAt;
     });
-
     const chosen = candidates[0];
-    // Trigger dedicated reading overlay if exceptionally long
     if (
       cfg.longPledgeSpotlight &&
       !spotlightActiveId &&
@@ -304,25 +239,18 @@ export function createMosaicController(root, ctx) {
     pendingDisplayIds.add(pledge.id);
   }
 
+  function nextColorClass(idxSeed) {
+    const idx = idxSeed !== undefined ? idxSeed : colorCursor++;
+    return COLORS[idx % COLORS.length];
+  }
+
   function showLongPledgeSpotlight(pledge) {
     spotlightActiveId = pledge.id;
     lastSpotlightAt = Date.now();
-    const tone = hashTone(pledge.id + pledge.entityId);
+    const color = nextColorClass();
     const words = (pledge.pledgeText || '').trim().split(/\s+/).filter(Boolean).length;
-    const wpm = snap?.readingWpm || 150;
-    const minS = snap?.minDurationS || 8;
-    const durMs = Math.min(24000, Math.max(minS * 1000, Math.ceil((words / wpm) * 60 * 1000)));
-    const vw = window.innerWidth;
-    const fontSize = Math.round((vw >= 2400 ? 34 : vw >= 1600 ? 25 : 21) * cfg.typographyScale);
-
-    spotlightEl.innerHTML = `
-      <article class="pl-wall-card pl-wall-spotlight-card tone-${tone}">
-        <div>
-          <div class="pl-wall-spotlight-badge">Featured Long Pledge</div>
-          ${renderCardInner(pledge, fontSize, cfg)}
-        </div>
-      </article>
-    `;
+    const durMs = Math.min(22000, Math.max((snap?.minDurationS || 8) * 1000, Math.ceil((words / (snap?.readingWpm || 150)) * 60000)));
+    spotlightEl.innerHTML = `<div class="pl-wall-tile ${color}">${tileInnerHtml(pledge, 24, cfg, '')}</div>`;
     spotlightEl.classList.add('active');
     clearTimeout(spotlightTimer);
     spotlightTimer = setTimeout(() => {
@@ -331,231 +259,185 @@ export function createMosaicController(root, ctx) {
     }, durMs);
   }
 
-  function buildCardElement(pledge, laneHeight) {
-    const vw = stageEl.clientWidth || window.innerWidth;
-    const metrics = measureCardMetrics(pledge, laneHeight, vw, cfg);
-    const tone = hashTone(pledge.entityId + pledge.id);
-    const el = document.createElement('article');
-    el.className = `pl-wall-card tone-${tone}`;
-    el.style.width = `${metrics.width}px`;
-    el.style.minHeight = `${metrics.height}px`;
-    el.innerHTML = renderCardInner(pledge, metrics.fontSize, cfg);
-    return { el, pledge, width: metrics.width, height: metrics.height, x: 0 };
+  function buildLaneTile(pledge, laneHeight, colorIdx) {
+    const m = measureTileMetrics(pledge, laneHeight, cfg);
+    const el = document.createElement('div');
+    el.className = `pl-wall-tile ${nextColorClass(colorIdx)}`;
+    el.style.width = `${m.width}px`;
+    el.innerHTML = tileInnerHtml(pledge, m.fontSize, cfg);
+    return { el, pledge, width: m.width, x: 0 };
   }
 
-  function rebuildAdaptiveStage() {
+  function rebuildStage() {
     const nextKind = determineLayoutKind(pledges.length);
     layoutKind = nextKind;
     lanes = [];
-    editorialEls = [];
-    stageEl.style.opacity = '0';
+    viewportEl.replaceChildren();
+    viewportEl.className = 'pl-wall-viewport';
 
-    requestAnimationFrame(() => {
-      stageEl.innerHTML = '';
-
-      if (nextKind === 'welcome') {
-        const joinUrl = `${location.origin}/pledge/play/${encodeURIComponent(ctx.code)}`;
-        stageEl.innerHTML = `
-          <div class="pl-wall-welcome">
-            <div class="pl-wall-welcome-ring">
-              <img src="/static/assets/icons/accreditation.webp" alt="VSK Pledge" style="width:62%;height:62%;object-fit:contain">
-            </div>
-            <h2>Share Your Commitment for Vidya Samiksha Kendra</h2>
-            <p>Scan the QR code on your mobile device to submit your pledge in any Indian language. Approved pledges will appear live on this wall.</p>
-            <div class="pl-wall-welcome-qr">
-              <img src="/api/pledge/sessions/${encodeURIComponent(ctx.code)}/qr" alt="Join QR">
-              <div style="text-align:left">
-                <div style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#4E5E68">Session Code</div>
-                <div class="num" style="font-family:var(--font-display);font-size:clamp(28px,2.8vw,48px);font-weight:800;letter-spacing:0.14em;color:#173E55">${esc(ctx.code)}</div>
-                <div style="font-size:12px;color:#4E5E68;word-break:break-all">${esc(joinUrl)}</div>
-              </div>
+    if (nextKind === 'empty') {
+      const joinUrl = `${location.origin}/pledge/play/${encodeURIComponent(ctx.code)}`;
+      viewportEl.innerHTML = `
+        <div class="pl-wall-empty">
+          <h2>Share Your Pledge</h2>
+          <p>Scan the QR code on your mobile device to submit your commitment. Approved pledges will appear live on this wall.</p>
+          <div class="pl-wall-empty-qr">
+            <img src="/api/pledge/sessions/${encodeURIComponent(ctx.code)}/qr" alt="Join QR">
+            <div style="text-align:left">
+              <div style="font-size:10px;font-weight:700;letter-spacing:2px;opacity:0.7">SESSION CODE</div>
+              <div style="font-size:28px;font-weight:700;letter-spacing:4px">${esc(ctx.code)}</div>
+              <div style="font-size:11px;opacity:0.75;word-break:break-all">${esc(joinUrl)}</div>
             </div>
           </div>
-        `;
-      } else if (nextKind === 'single' || nextKind === 'duo' || nextKind === 'trio') {
-        const wrap = document.createElement('div');
-        wrap.className = 'pl-wall-editorial-stage';
-        const vw = stageEl.clientWidth || window.innerWidth;
-        const vh = stageEl.clientHeight || window.innerHeight * 0.78;
-        const count = pledges.length;
-        const cardW = count === 1 ? Math.min(920, vw * 0.72) : count === 2 ? Math.min(620, vw * 0.42) : Math.min(460, vw * 0.29);
-        const fontBase = (count === 1 ? 30 : count === 2 ? 23 : 19) * (vw >= 2400 ? 1.35 : 1) * cfg.typographyScale;
+        </div>
+      `;
+      return;
+    }
 
-        pledges.slice(0, 3).forEach((p, idx) => {
-          const tone = hashTone(p.entityId + p.id);
-          const el = document.createElement('article');
-          el.className = `pl-wall-card pl-wall-editorial-card tone-${tone}`;
-          el.style.width = `${Math.round(cardW)}px`;
-          el.style.minHeight = `${Math.round(Math.min(vh * 0.62, count === 1 ? 340 : 280))}px`;
-          el.innerHTML = renderCardInner(p, Math.round(fontBase), cfg);
-          wrap.appendChild(el);
-          editorialEls.push({ el, idx, phase: idx * 1.9 });
-          markShown(p);
-        });
-        stageEl.appendChild(wrap);
-      } else {
-        const numLanes = Number(nextKind.split('_')[1]) || 3;
-        const lanesWrap = document.createElement('div');
-        lanesWrap.className = 'pl-wall-lanes';
-        stageEl.appendChild(lanesWrap);
+    if (nextKind.startsWith('few_')) {
+      viewportEl.classList.add('few');
+      if (nextKind === 'few_1') viewportEl.classList.add('single');
+      pledges.slice(0, 3).forEach((p, idx) => {
+        const el = document.createElement('div');
+        el.className = `pl-wall-tile ${nextColorClass(idx)}`;
+        el.innerHTML = tileInnerHtml(p, 24, cfg, ' ');
+        viewportEl.appendChild(el);
+        markShown(p);
+      });
+      return;
+    }
 
-        const gap = GAP_MAP[cfg.density] || 20;
-        const stageW = stageEl.clientWidth || window.innerWidth;
-        const stageH = stageEl.clientHeight || window.innerHeight * 0.78;
-        const laneH = Math.max(150, Math.floor((stageH - gap * (numLanes - 1)) / numLanes));
+    const rows = Number(nextKind.split('_')[1]) || 3;
+    const vw = viewportEl.clientWidth || window.innerWidth;
+    const vh = viewportEl.clientHeight || (window.innerHeight - 130);
+    const laneH = Math.max(110, Math.floor((vh - 12 * (rows - 1)) / rows));
+    const usedIds = new Set();
 
-        const usedIds = new Set();
-        for (let li = 0; li < numLanes; li++) {
-          const laneEl = document.createElement('div');
-          laneEl.className = 'pl-wall-lane';
-          lanesWrap.appendChild(laneEl);
+    for (let r = 0; r < rows; r++) {
+      const laneEl = document.createElement('div');
+      laneEl.className = 'pl-wall-lane';
+      viewportEl.appendChild(laneEl);
 
-          const dir = cfg.laneDirections[li] ?? (li % 2 === 0 ? 1 : -1);
-          const laneObj = { index: li, el: laneEl, items: [], currentVel: 0, height: laneH };
+      // Exact vsk-pledge-wall.html directions: r%2===0 -> dir 1 (R->L), r===1 -> dir -1 (L->R) at 0.85x
+      const dir = cfg.laneDirections[r] ?? (r % 2 === 0 ? 1 : -1);
+      const mult = r === 1 ? 0.85 : 1.0;
+      const laneObj = { index: r, el: laneEl, items: [], dir, mult, height: laneH, currentSpeed: 0 };
 
-          // Populate bounded pool covering stageW + 2*BUFFER_PX
-          let cursor = dir > 0 ? stageW + BUFFER_PX : -BUFFER_PX;
-          let guard = 0;
-          while (guard < 14) {
-            guard += 1;
-            const p = pickNextPledge(usedIds);
-            if (!p) break;
-            usedIds.add(p.id);
-            const item = buildCardElement(p, laneH);
-            if (dir > 0) {
-              // Fill from right edge backwards to the left
-              cursor -= item.width;
-              item.x = cursor;
-              cursor -= gap;
-            } else {
-              // Fill from left edge forwards to the right
-              item.x = cursor;
-              cursor += item.width + gap;
-            }
-            item.el.style.transform = `translate3d(${item.x.toFixed(1)}px, -50%, 0)`;
-            laneEl.appendChild(item.el);
-            laneObj.items.push(item);
-            markShown(p);
-
-            if (dir > 0 && cursor < -BUFFER_PX) break;
-            if (dir < 0 && cursor > stageW + BUFFER_PX) break;
-            // If 4-6 pledges, don't duplicate on initial fill
-            if (pledges.length <= 6 && usedIds.size >= pledges.length) break;
-          }
-          lanes.push(laneObj);
+      let cursor = dir > 0 ? -BUFFER_PX : vw + BUFFER_PX;
+      let guard = 0;
+      while (guard < 16) {
+        guard += 1;
+        const p = pickNextPledge(usedIds);
+        if (!p) break;
+        usedIds.add(p.id);
+        const item = buildLaneTile(p, laneH, r + guard);
+        if (dir > 0) {
+          // Moving R -> L: lay out from left (-BUFFER) rightward across viewport
+          item.x = cursor;
+          cursor += item.width + GAP_PX;
+        } else {
+          // Moving L -> R: lay out from right (+BUFFER) leftward across viewport
+          cursor -= item.width;
+          item.x = cursor;
+          cursor -= GAP_PX;
         }
-      }
+        item.el.style.transform = `translate3d(${item.x.toFixed(1)}px, 0, 0)`;
+        laneEl.appendChild(item.el);
+        laneObj.items.push(item);
+        markShown(p);
 
-      stageEl.style.opacity = '1';
-      footerMetaEl.textContent = `${nextKind.replace('_', ' ').toUpperCase()} · ${cfg.globalSpeed.toFixed(2)}x`;
-    });
+        if (dir > 0 && cursor > vw + BUFFER_PX) break;
+        if (dir < 0 && cursor < -BUFFER_PX) break;
+        if (pledges.length <= 6 && usedIds.size >= pledges.length) break;
+      }
+      lanes.push(laneObj);
+    }
   }
 
-  function stepAnimation(now) {
-    rafId = requestAnimationFrame(stepAnimation);
-    if (!lastFrameTs) {
-      lastFrameTs = now;
+  function animate(now) {
+    rafId = requestAnimationFrame(animate);
+    if (!lastTs) {
+      lastTs = now;
       return;
     }
-    const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTs) / 1000));
-    lastFrameTs = now;
-    floatClock += dt;
+    const dt = Math.min((now - lastTs) / 1000, 0.05);
+    lastTs = now;
 
-    const paused = Boolean(snap?.paused) || reducedMotion;
-
-    if (editorialEls.length) {
-      if (!paused) {
-        for (const item of editorialEls) {
-          const amp = editorialEls.length === 1 ? 26 : 14;
-          const dx = Math.sin(floatClock * 0.45 + item.phase) * amp;
-          item.el.style.transform = `translate3d(${dx.toFixed(2)}px, 0, 0)`;
-        }
-      }
-      return;
-    }
-
-    if (!lanes.length) return;
-    const stageW = stageEl.clientWidth || window.innerWidth;
-    const gap = GAP_MAP[cfg.density] || 20;
+    if (!lanes.length || reducedMotion) return;
+    const paused = Boolean(snap?.paused);
+    const vw = viewportEl.clientWidth || window.innerWidth;
 
     for (const lane of lanes) {
-      const dir = cfg.laneDirections[lane.index] ?? 1;
-      const baseSpeed = cfg.laneSpeeds[lane.index] ?? 40;
-      const targetVel = paused ? 0 : baseSpeed * cfg.globalSpeed * dir;
+      const dir = cfg.laneDirections[lane.index] ?? lane.dir;
+      const base = cfg.baseSpeed || 25;
+      const targetSpeed = paused ? 0 : base * lane.mult;
+      lane.currentSpeed += (targetSpeed - lane.currentSpeed) * Math.min(1, dt * 6);
+      if (Math.abs(lane.currentSpeed) < 0.05 && targetSpeed === 0) lane.currentSpeed = 0;
 
-      // Smooth acceleration & deceleration without position jumps
-      lane.currentVel += (targetVel - lane.currentVel) * Math.min(1, dt * 4.5);
-      if (Math.abs(lane.currentVel) < 0.05 && targetVel === 0) lane.currentVel = 0;
-
-      const dx = lane.currentVel * dt;
-      if (dx === 0) continue;
+      const step = dt * lane.currentSpeed;
+      if (step === 0) continue;
 
       for (const item of lane.items) {
-        item.x += dx;
+        // dir = 1 -> R->L (x decreases); dir = -1 -> L->R (x increases)
+        item.x += dir > 0 ? -step : step;
       }
 
-      // Recycle cards that exit viewport + buffer
       if (dir > 0) {
-        // Moving Left -> Right
+        // R -> L: recycle items exiting left edge to right trailing edge
         for (const item of lane.items) {
-          if (item.x > stageW + BUFFER_PX) {
+          if (item.x + item.width < -BUFFER_PX) {
+            let maxRight = -Infinity;
+            for (const o of lane.items) {
+              if (o !== item && o.x + o.width > maxRight) maxRight = o.x + o.width;
+            }
+            if (!Number.isFinite(maxRight)) maxRight = vw;
+            const activeIds = getActiveVisibleIds();
+            if (item.pledge?.id) activeIds.delete(item.pledge.id);
+            const nextP = pickNextPledge(activeIds);
+            if (nextP) {
+              const m = measureTileMetrics(nextP, lane.height, cfg);
+              item.pledge = nextP;
+              item.width = m.width;
+              item.el.className = `pl-wall-tile ${nextColorClass()}`;
+              item.el.style.width = `${m.width}px`;
+              item.el.innerHTML = tileInnerHtml(nextP, m.fontSize, cfg);
+              markShown(nextP);
+            }
+            item.x = Math.max(vw + BUFFER_PX, maxRight + GAP_PX);
+          }
+        }
+      } else {
+        // L -> R: recycle items exiting right edge to left trailing edge
+        for (const item of lane.items) {
+          if (item.x > vw + BUFFER_PX) {
             let minX = Infinity;
-            for (const other of lane.items) {
-              if (other !== item && other.x < minX) minX = other.x;
+            for (const o of lane.items) {
+              if (o !== item && o.x < minX) minX = o.x;
             }
             if (!Number.isFinite(minX)) minX = 0;
             const activeIds = getActiveVisibleIds();
             if (item.pledge?.id) activeIds.delete(item.pledge.id);
             const nextP = pickNextPledge(activeIds);
             if (nextP) {
-              const metrics = measureCardMetrics(nextP, lane.height, stageW, cfg);
+              const m = measureTileMetrics(nextP, lane.height, cfg);
               item.pledge = nextP;
-              item.width = metrics.width;
-              item.height = metrics.height;
-              item.el.className = `pl-wall-card tone-${hashTone(nextP.entityId + nextP.id)}`;
-              item.el.style.width = `${metrics.width}px`;
-              item.el.style.minHeight = `${metrics.height}px`;
-              item.el.innerHTML = renderCardInner(nextP, metrics.fontSize, cfg);
+              item.width = m.width;
+              item.el.className = `pl-wall-tile ${nextColorClass()}`;
+              item.el.style.width = `${m.width}px`;
+              item.el.innerHTML = tileInnerHtml(nextP, m.fontSize, cfg);
               markShown(nextP);
             }
-            item.x = Math.min(-BUFFER_PX, minX - gap - item.width);
-          }
-        }
-      } else {
-        // Moving Right -> Left
-        for (const item of lane.items) {
-          if (item.x + item.width < -BUFFER_PX) {
-            let maxRight = -Infinity;
-            for (const other of lane.items) {
-              if (other !== item && other.x + other.width > maxRight) maxRight = other.x + other.width;
-            }
-            if (!Number.isFinite(maxRight)) maxRight = stageW;
-            const activeIds = getActiveVisibleIds();
-            if (item.pledge?.id) activeIds.delete(item.pledge.id);
-            const nextP = pickNextPledge(activeIds);
-            if (nextP) {
-              const metrics = measureCardMetrics(nextP, lane.height, stageW, cfg);
-              item.pledge = nextP;
-              item.width = metrics.width;
-              item.height = metrics.height;
-              item.el.className = `pl-wall-card tone-${hashTone(nextP.entityId + nextP.id)}`;
-              item.el.style.width = `${metrics.width}px`;
-              item.el.style.minHeight = `${metrics.height}px`;
-              item.el.innerHTML = renderCardInner(nextP, metrics.fontSize, cfg);
-              markShown(nextP);
-            }
-            item.x = Math.max(stageW + BUFFER_PX, maxRight + gap);
+            item.x = Math.min(-BUFFER_PX, minX - GAP_PX - item.width);
           }
         }
       }
 
       for (const item of lane.items) {
-        item.el.style.transform = `translate3d(${item.x.toFixed(1)}px, -50%, 0)`;
+        item.el.style.transform = `translate3d(${item.x.toFixed(1)}px, 0, 0)`;
       }
     }
   }
 
-  // Periodic display-count reporting to backend
   const flushInterval = setInterval(() => {
     if (!pendingDisplayIds.size || !ctx.code) return;
     const batch = Array.from(pendingDisplayIds).slice(0, 10);
@@ -567,19 +449,18 @@ export function createMosaicController(root, ctx) {
     }).catch(() => {});
   }, 4500);
 
-  // Debounced resize handler (only recalculates if lane count must adapt)
   let resizeTimer = null;
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       const nextKind = determineLayoutKind(pledges.length);
-      if (nextKind !== layoutKind) rebuildAdaptiveStage();
+      if (nextKind !== layoutKind) rebuildStage();
     }, 260);
   });
 
-  rafId = requestAnimationFrame(stepAnimation);
+  rafId = requestAnimationFrame(animate);
 
-  function syncPledgePool(newSnap) {
+  function syncSnapshot(newSnap) {
     snap = newSnap;
     const prevCfg = cfg;
     cfg = defaultWallConfig(newSnap?.wallConfig);
@@ -589,7 +470,6 @@ export function createMosaicController(root, ctx) {
       list = newSnap.collections.flatMap((c) => c.pledges || []);
     }
 
-    // Deduplicate & preserve chronological order
     const seen = new Set();
     const cleanList = [];
     for (const p of list) {
@@ -599,7 +479,6 @@ export function createMosaicController(root, ctx) {
       }
     }
 
-    // Detect newly approved pledges for priority lane-boundary insertion
     for (const p of cleanList) {
       if (!knownIds.has(p.id)) {
         knownIds.add(p.id);
@@ -620,29 +499,24 @@ export function createMosaicController(root, ctx) {
       prevCfg.typographyScale !== cfg.typographyScale;
 
     if (targetKind !== layoutKind || pledges.length <= 3) {
-      rebuildAdaptiveStage();
+      rebuildStage();
     } else if (metaChanged) {
-      // Update mounted cards in-place without resetting positions!
-      const stageW = stageEl.clientWidth || window.innerWidth;
       for (const lane of lanes) {
         for (const item of lane.items) {
           if (item.pledge) {
-            const metrics = measureCardMetrics(item.pledge, lane.height, stageW, cfg);
-            item.width = metrics.width;
-            item.height = metrics.height;
-            item.el.style.width = `${metrics.width}px`;
-            item.el.style.minHeight = `${metrics.height}px`;
-            item.el.innerHTML = renderCardInner(item.pledge, metrics.fontSize, cfg);
+            const m = measureTileMetrics(item.pledge, lane.height, cfg);
+            item.width = m.width;
+            item.el.style.width = `${m.width}px`;
+            item.el.innerHTML = tileInnerHtml(item.pledge, m.fontSize, cfg);
           }
         }
       }
     }
-    footerMetaEl.textContent = `${layoutKind.replace('_', ' ').toUpperCase()} · ${cfg.globalSpeed.toFixed(2)}x`;
   }
 
   return {
     async onSnapshot(newSnap) {
-      syncPledgePool(newSnap);
+      syncSnapshot(newSnap);
     },
     onNewPledge(pledge) {
       if (!pledge || pledge.moderationStatus !== 'approved') return;
@@ -655,7 +529,7 @@ export function createMosaicController(root, ctx) {
           updateHeader();
         } else {
           updateHeader();
-          rebuildAdaptiveStage();
+          rebuildStage();
         }
       }
     },
@@ -665,10 +539,7 @@ export function createMosaicController(root, ctx) {
         if (!document.fullscreenElement) el.requestFullscreen?.().catch(() => {});
         else document.exitFullscreen?.().catch(() => {});
       } else if (cmd === 'next_arrangement') {
-        if (lanes.length) {
-          // Reverse lane directions smoothly without resetting card positions
-          cfg.laneDirections = cfg.laneDirections.map((d) => -d);
-        }
+        cfg.laneDirections = cfg.laneDirections.map((d) => -d);
       } else if (cmd === 'pause' && snap) {
         snap.paused = true;
         updateHeader();
