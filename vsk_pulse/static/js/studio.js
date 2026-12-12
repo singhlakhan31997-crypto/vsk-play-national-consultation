@@ -291,8 +291,8 @@ export function renderStudio({ code, modKey, sessions, snap, meta, connected, ti
               }).join('')}
             </select>
             ${activeSeg !== 'ALL' ? `
-              <button type="button" class="btn btn-ghost btn-icon" id="seg-rename-btn" title="Rename Presentation">✎</button>
-              <button type="button" class="btn btn-crimson btn-icon" id="seg-del-btn" title="Delete Presentation &amp; its slides">✕</button>
+              <button type="button" class="btn btn-ghost btn-icon" id="seg-rename-btn" title="Rename Presentation" ${isLocked ? 'disabled' : ''}>✎</button>
+              <button type="button" class="btn btn-crimson btn-icon" id="seg-del-btn" title="Delete Presentation &amp; its slides" ${isLocked ? 'disabled' : ''}>✕</button>
             ` : ''}
           </div>
         ` : ''}
@@ -309,10 +309,10 @@ export function renderStudio({ code, modKey, sessions, snap, meta, connected, ti
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;padding:7px 4px 3px;min-width:0;overflow:hidden;border-top:${listIdx > 0 ? '1px solid var(--line)' : 'none'};margin-top:${listIdx > 0 ? '6px' : '0'}">
                   <span style="flex:1;min-width:0;font-size:11px;font-weight:800;color:var(--indigo);text-transform:uppercase;letter-spacing:.05em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(seg)}</span>
                   <div style="display:flex;gap:3px;flex-shrink:0">
-                    <button type="button" class="btn btn-ghost btn-icon" style="width:22px;height:22px;font-size:11px" data-seg-move="${segIdx}:-1" ${segIdx <= 0 ? 'disabled' : ''} title="Move Presentation Up">↑</button>
-                    <button type="button" class="btn btn-ghost btn-icon" style="width:22px;height:22px;font-size:11px" data-seg-move="${segIdx}:1" ${segIdx >= segments.length - 1 ? 'disabled' : ''} title="Move Presentation Down">↓</button>
-                    <button type="button" class="btn btn-ghost btn-icon" style="width:22px;height:22px;font-size:11px" data-seg-rename="${escapeHtml(seg)}" title="Rename">✎</button>
-                    <button type="button" class="btn btn-crimson btn-icon" style="width:22px;height:22px;font-size:11px" data-seg-del="${escapeHtml(seg)}" title="Delete Presentation">✕</button>
+                    <button type="button" class="btn btn-ghost btn-icon" style="width:22px;height:22px;font-size:11px" data-seg-move="${segIdx}:-1" ${(isLocked || segIdx <= 0) ? 'disabled' : ''} title="Move Presentation Up">↑</button>
+                    <button type="button" class="btn btn-ghost btn-icon" style="width:22px;height:22px;font-size:11px" data-seg-move="${segIdx}:1" ${(isLocked || segIdx >= segments.length - 1) ? 'disabled' : ''} title="Move Presentation Down">↓</button>
+                    <button type="button" class="btn btn-ghost btn-icon" style="width:22px;height:22px;font-size:11px" data-seg-rename="${escapeHtml(seg)}" ${isLocked ? 'disabled' : ''} title="Rename">✎</button>
+                    <button type="button" class="btn btn-crimson btn-icon" style="width:22px;height:22px;font-size:11px" data-seg-del="${escapeHtml(seg)}" ${isLocked ? 'disabled' : ''} title="Delete Presentation">✕</button>
                   </div>
                 </div>` : ''}
               <div class="slide-card ${isSel ? 'selected' : ''} ${q.status === 'active' ? 'live' : ''}" data-q-select="${escapeHtml(q.id)}">
@@ -323,11 +323,11 @@ export function renderStudio({ code, modKey, sessions, snap, meta, connected, ti
                 <div class="slide-title">${escapeHtml(q.prompt)}</div>
                 <div class="slide-tools">
                   <button type="button" class="btn btn-ghost btn-icon" data-q-preview="${escapeHtml(q.id)}" title="Preview">👁</button>
-                  <button type="button" class="btn btn-ghost btn-icon" data-q-edit="${escapeHtml(q.id)}" title="Edit">✎</button>
-                  <button type="button" class="btn btn-ghost btn-icon" data-q-dup="${escapeHtml(q.id)}" title="Duplicate">⧉</button>
-                  <button type="button" class="btn btn-ghost btn-icon" data-q-up="${idx}" ${idx === 0 ? 'disabled' : ''}>↑</button>
-                  <button type="button" class="btn btn-ghost btn-icon" data-q-down="${idx}" ${idx === qs.length - 1 ? 'disabled' : ''}>↓</button>
-                  <button type="button" class="btn btn-crimson btn-icon" data-q-del="${escapeHtml(q.id)}">✕</button>
+                  <button type="button" class="btn btn-ghost btn-icon" data-q-edit="${escapeHtml(q.id)}" title="Edit" ${isLocked ? 'disabled' : ''}>✎</button>
+                  <button type="button" class="btn btn-ghost btn-icon" data-q-dup="${escapeHtml(q.id)}" title="Duplicate" ${isLocked ? 'disabled' : ''}>⧉</button>
+                  <button type="button" class="btn btn-ghost btn-icon" data-q-up="${idx}" ${(isLocked || idx === 0) ? 'disabled' : ''}>↑</button>
+                  <button type="button" class="btn btn-ghost btn-icon" data-q-down="${idx}" ${(isLocked || idx === qs.length - 1) ? 'disabled' : ''}>↓</button>
+                  <button type="button" class="btn btn-crimson btn-icon" data-q-del="${escapeHtml(q.id)}" ${isLocked ? 'disabled' : ''}>✕</button>
                 </div>
               </div>
             `;

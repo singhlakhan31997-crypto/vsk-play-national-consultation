@@ -453,7 +453,7 @@ async function runModerator(initialCode) {
             <a class="btn btn-sm btn-ghost" href="/api/rt2/sessions/${s.code}/export/xlsx?modKey=${encodeURIComponent(modKey)}">${ico('download', 14)} All Excel (.xlsx)</a>
             <a class="btn btn-sm btn-ghost" href="/api/rt2/sessions/${s.code}/export/docx?modKey=${encodeURIComponent(modKey)}">${ico('download', 14)} All Word (.docx)</a>
             <a class="btn btn-sm btn-ghost" href="/api/rt2/sessions/${s.code}/export/txt?modKey=${encodeURIComponent(modKey)}">${ico('download', 14)} AI-Ready (.txt)</a>
-            <label class="btn btn-sm btn-ghost" style="cursor:pointer;margin:0">${ico('upload', 14)} Import Questions (.docx/.txt)<input type="file" id="mc-doc-in" accept=".docx,.txt" style="display:none"></label>
+            <label class="btn btn-sm btn-ghost" style="cursor:${s.questionsLocked ? 'not-allowed' : 'pointer'};margin:0;${s.questionsLocked ? 'opacity:0.5;pointer-events:none' : ''}">${ico('upload', 14)} Import Questions (.docx/.txt)<input type="file" id="mc-doc-in" accept=".docx,.txt" style="display:none" ${s.questionsLocked ? 'disabled' : ''}></label>
             <button class="btn btn-sm btn-red" id="mc-end-btn">End &amp; Archive</button>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:10px;border-top:1px solid var(--line-soft);margin-top:8px">

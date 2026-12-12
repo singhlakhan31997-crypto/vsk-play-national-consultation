@@ -1093,7 +1093,8 @@ async def api_import_questions(req: web.Request) -> web.Response:
 async def api_rename_segment(req: web.Request) -> web.Response:
     require_moderator(req)
     code = req.match_info["code"].upper()
-    await get_session(code)
+    sess = await get_session(code)
+    require(not bool(sess["state"].get("questions_locked", False)), "Questions are locked. Unlock first to rename.", 403)
     body = await req.json()
     old_name = str(body.get("oldName") or "").strip()
     new_name = sanitize_text(body.get("newName") or "", 60)
@@ -1116,7 +1117,8 @@ async def api_rename_segment(req: web.Request) -> web.Response:
 async def api_reorder_segments(req: web.Request) -> web.Response:
     require_moderator(req)
     code = req.match_info["code"].upper()
-    await get_session(code)
+    sess = await get_session(code)
+    require(not bool(sess["state"].get("questions_locked", False)), "Questions are locked. Unlock first to reorder.", 403)
     body = await req.json()
     order = [str(x) for x in (body.get("order") or [])]
     q_rows = await db_rows("SELECT id, config_json, order_index FROM pulse_questions WHERE session_code=? ORDER BY order_index ASC", code)
@@ -1139,6 +1141,7 @@ async def api_delete_segment(req: web.Request) -> web.Response:
     require_moderator(req)
     code = req.match_info["code"].upper()
     sess = await get_session(code)
+    require(not bool(sess["state"].get("questions_locked", False)), "Questions are locked. Unlock first to delete.", 403)
     body = await req.json()
     seg_name = str(body.get("name") or "").strip()
     require(bool(seg_name), "Presentation name is required.")
