@@ -397,7 +397,7 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
             (pid, code, group_num, entity_name, entity_type, organisation, display_name, tok, now, now),
         )
         _schedule_pulse(code, group_num)
-        return web.json_response({
+        resp = web.json_response({
             "participantId": pid,
             "token": tok,
             "groupNumber": group_num,
@@ -405,6 +405,8 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
             "organisation": organisation,
             "displayName": display_name,
         })
+        resp.set_cookie(f"rt2_ptok_{code}", tok, max_age=7 * 86400, path="/", samesite="Lax")
+        return resp
 
     # ── State Snapshot (Role-Isolated) ──────────────────────────────────────────
 
@@ -1040,7 +1042,9 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
         if not me:
             return web.json_response({"error": "Participant ID not found in this session."}, status=404)
         await _db_exec("UPDATE rt2_participants SET last_seen = ? WHERE id = ?", (time.time(), me["id"]))
-        return web.json_response({"token": me["token"], "participantId": me["id"], "groupNumber": me["group_num"]})
+        resp = web.json_response({"token": me["token"], "participantId": me["id"], "groupNumber": me["group_num"]})
+        resp.set_cookie(f"rt2_ptok_{code}", me["token"], max_age=7 * 86400, path="/", samesite="Lax")
+        return resp
 
     # ── Presentation Upload, Publish & Synchronized Slide Control ───────────────
 

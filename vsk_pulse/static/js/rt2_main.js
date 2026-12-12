@@ -14,20 +14,20 @@ function parseRoute() {
   return { role: 'hub', code: '' };
 }
 
-function topbar(title, rightHtml = '', backHref = '/', backLabel = 'VSK PLAY Home') {
+function topbar(title, rightHtml = '', backHref = '', backLabel = '') {
+  const brandHtml = `
+    <span>VSK PLAY · Roundtable 2.0</span>
+    ${title ? `<span class="pill pill-blue">${esc(title)}</span>` : ''}
+  `;
+  const logoHtml = `<img src="/static/assets/official_logos_pill.webp" alt="MoE · NCERT · Govt of Assam" style="height:68px;width:auto;max-width:100%;object-fit:contain;border-radius:99px;border:1px solid var(--line-soft);background:#FFF;padding:4px 16px">`;
   return `
     <header class="rt2-topbar">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         ${backHref ? `<a class="btn btn-ghost btn-sm" href="${esc(backHref)}">${ico('chevronLeft', 14)} ${esc(backLabel)}</a>` : ''}
-        <a class="rt2-brand" href="/rt2" style="font-size:18px">
-          <span>VSK PLAY · Roundtable 2.0</span>
-          ${title ? `<span class="pill pill-blue">${esc(title)}</span>` : ''}
-        </a>
+        ${backHref ? `<a class="rt2-brand" href="/rt2" style="font-size:18px">${brandHtml}</a>` : `<div class="rt2-brand" style="font-size:18px">${brandHtml}</div>`}
       </div>
       <div style="flex:1;display:flex;justify-content:center;align-items:center">
-        <a href="/" title="VSK PLAY Home" style="display:inline-flex;align-items:center">
-          <img src="/static/assets/official_logos_pill.webp" alt="MoE · NCERT · Govt of Assam" style="height:68px;width:auto;max-width:100%;object-fit:contain;border-radius:99px;border:1px solid var(--line-soft);background:#FFF;padding:4px 16px">
-        </a>
+        ${backHref ? `<a href="/" title="VSK PLAY Home" style="display:inline-flex;align-items:center">${logoHtml}</a>` : `<div style="display:inline-flex;align-items:center">${logoHtml}</div>`}
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${rightHtml}</div>
     </header>
@@ -37,7 +37,7 @@ function topbar(title, rightHtml = '', backHref = '/', backLabel = 'VSK PLAY Hom
 // ── 0. Hub / Entry Landing ────────────────────────────────────────────────────
 function renderHub() {
   APP.innerHTML = `
-    ${topbar('National Consultation 3.0')}
+    ${topbar('National Consultation 3.0', '', '/', 'VSK PLAY Home')}
     <main class="rt2-wrap" style="max-width:780px">
       <section class="card" style="padding:26px">
         <span class="pill pill-blue" style="margin-bottom:10px">Collaborative Roundtable &amp; Live Presentation Platform</span>
@@ -861,7 +861,9 @@ async function runModerator(initialCode) {
 // ── 2. Participant Mobile View ────────────────────────────────────────────────
 async function runParticipant(code) {
   const tokKey = `rt2_ptok_${code}`;
-  let token = localStorage.getItem(tokKey) || '';
+  const getCookie = (k) => document.cookie.split('; ').find((r) => r.startsWith(k + '='))?.split('=')[1] || '';
+  let token = localStorage.getItem(tokKey) || decodeURIComponent(getCookie(tokKey)) || '';
+  if (token) localStorage.setItem(tokKey, token);
   let seed = await api('/api/rt2/seed');
   let state = null;
   let qIdx = 0;
