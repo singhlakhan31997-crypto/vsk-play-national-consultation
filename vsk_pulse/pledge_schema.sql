@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS pledges (
     entity_id TEXT NOT NULL,
     entity_name TEXT NOT NULL,
     entity_type TEXT NOT NULL DEFAULT 'state_ut',
+    author_name TEXT NOT NULL DEFAULT '',
     pledge_text TEXT NOT NULL,
     moderation_status TEXT NOT NULL DEFAULT 'approved',
     display_count INTEGER NOT NULL DEFAULT 0,

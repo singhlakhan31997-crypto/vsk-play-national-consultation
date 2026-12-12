@@ -153,8 +153,15 @@ export function renderPledgeMobile(ctx) {
           </div>
 
           <div>
+            <label for="pl-author-input" style="display:block;font-size:13px;font-weight:700;color:var(--pl-navy);margin-bottom:6px">
+              2. Your Name <span style="font-weight:500;color:var(--pl-ink-soft)">(Optional)</span>
+            </label>
+            <input id="pl-author-input" class="pl-input" type="text" maxlength="80" placeholder="e.g. Vivek Sharma" value="${esc(local.authorName || '')}" ${closed ? 'disabled' : ''}>
+          </div>
+
+          <div>
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-              <label for="pl-text-area" style="font-size:13px;font-weight:700;color:var(--pl-navy)">2. Your Pledge / Commitment *</label>
+              <label for="pl-text-area" style="font-size:13px;font-weight:700;color:var(--pl-navy)">3. Your Pledge / Commitment *</label>
               <span id="pl-char-counter" class="num" style="font-size:12px;font-weight:700;color:${textLen > maxChars ? '#B91C1C' : 'var(--pl-ink-soft)'}">${textLen} / ${maxChars}</span>
             </div>
             <textarea id="pl-text-area" class="pl-textarea" rows="6" maxlength="${maxChars}" placeholder="Write your commitment in English, Hindi, or any Indian language…" ${closed ? 'disabled' : ''}>${esc(local.draftText || '')}</textarea>
@@ -264,6 +271,13 @@ export function bindPledgeMobile(root, ctx) {
     });
   }
 
+  const authorEl = root.querySelector('#pl-author-input');
+  if (authorEl) {
+    authorEl.addEventListener('input', (ev) => {
+      local.authorName = ev.target.value;
+    });
+  }
+
   const form = root.querySelector('#pl-submit-form');
   if (form) {
     form.addEventListener('submit', async (ev) => {
@@ -291,6 +305,7 @@ export function bindPledgeMobile(root, ctx) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             entityId: local.entityId,
+            authorName: (local.authorName || '').trim(),
             pledgeText: local.draftText,
             idempotencyKey: local.idemKey,
           }),

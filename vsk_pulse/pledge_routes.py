@@ -49,6 +49,55 @@ def build_pledge_entities(states_uts: list[str]) -> tuple[list[dict[str, Any]], 
     return entities, by_id
 
 
+DEFAULT_WALL_CONFIG: dict[str, Any] = {
+    "globalSpeed": 1.0,
+    "laneCount": 3,
+    "laneSpeeds": [42, 36, 46],
+    "laneDirections": [1, -1, 1],
+    "typographyScale": 1.0,
+    "density": "balanced",
+    "showState": True,
+    "showAuthor": True,
+    "showQrOverlay": True,
+    "layoutMode": "auto",
+    "longPledgeSpotlight": True,
+}
+
+
+def _merge_wall_config(raw_json: str | None, patch: dict[str, Any] | None = None) -> dict[str, Any]:
+    cfg = dict(DEFAULT_WALL_CONFIG)
+    cfg["laneSpeeds"] = list(DEFAULT_WALL_CONFIG["laneSpeeds"])
+    cfg["laneDirections"] = list(DEFAULT_WALL_CONFIG["laneDirections"])
+    if raw_json:
+        try:
+            saved = json.loads(raw_json)
+            if isinstance(saved, dict):
+                patch_src = saved.get("wallConfig") if isinstance(saved.get("wallConfig"), dict) else saved
+                for k in cfg:
+                    if k in patch_src:
+                        cfg[k] = patch_src[k]
+        except Exception:
+            pass
+    if patch and isinstance(patch, dict):
+        for k in cfg:
+            if k in patch:
+                cfg[k] = patch[k]
+    cfg["globalSpeed"] = round(max(0.25, min(2.5, float(cfg.get("globalSpeed") or 1.0))), 2)
+    cfg["laneCount"] = max(1, min(3, int(cfg.get("laneCount") or 3)))
+    raw_speeds = cfg.get("laneSpeeds") if isinstance(cfg.get("laneSpeeds"), list) else [42, 36, 46]
+    cfg["laneSpeeds"] = [max(12, min(140, int(raw_speeds[i] if i < len(raw_speeds) else 40))) for i in range(3)]
+    raw_dirs = cfg.get("laneDirections") if isinstance(cfg.get("laneDirections"), list) else [1, -1, 1]
+    cfg["laneDirections"] = [(-1 if int(raw_dirs[i] if i < len(raw_dirs) else (1 if i % 2 == 0 else -1)) < 0 else 1) for i in range(3)]
+    cfg["typographyScale"] = round(max(0.75, min(1.45, float(cfg.get("typographyScale") or 1.0))), 2)
+    cfg["density"] = cfg["density"] if cfg.get("density") in ("spacious", "balanced", "compact") else "balanced"
+    cfg["layoutMode"] = cfg["layoutMode"] if cfg.get("layoutMode") in ("auto", "lanes_1", "lanes_2", "lanes_3") else "auto"
+    cfg["showState"] = bool(cfg.get("showState", True))
+    cfg["showAuthor"] = bool(cfg.get("showAuthor", True))
+    cfg["showQrOverlay"] = bool(cfg.get("showQrOverlay", True))
+    cfg["longPledgeSpotlight"] = bool(cfg.get("longPledgeSpotlight", True))
+    return cfg
+
+
 def _clean_pledge_text(raw: str, max_chars: int) -> str:
     text = (raw or "").replace("\r\n", "\n").replace("\r", "\n")
     # Remove null bytes and non-printable control chars except newline/tab
@@ -104,6 +153,13 @@ def register_pledge_routes(app: web.Application, helpers: dict[str, Any]) -> Non
             async with DB.write():
                 for stmt in [s.strip() for s in raw.split(";") if s.strip()]:
                     await DB.execute(stmt)
+                try:
+                    await DB.execute("ALTER TABLE pledges ADD COLUMN IF NOT EXISTS author_name TEXT NOT NULL DEFAULT ''")
+                except Exception:
+                    try:
+                        await DB.execute("ALTER TABLE pledges ADD COLUMN author_name TEXT NOT NULL DEFAULT ''")
+                    except Exception:
+                        pass
 
     app.on_startup.append(init_pledge_schema)
 
@@ -114,6 +170,7 @@ def register_pledge_routes(app: web.Application, helpers: dict[str, Any]) -> Non
             "entityId": r["entity_id"],
             "entityName": r["entity_name"],
             "entityType": r["entity_type"],
+            "authorName": r.get("author_name") or "",
             "pledgeText": r["pledge_text"],
             "moderationStatus": r["moderation_status"],
             "displayCount": int(r.get("display_count") or 0),
@@ -156,6 +213,8 @@ def register_pledge_routes(app: web.Application, helpers: dict[str, Any]) -> Non
             "readingWpm": int(sess["reading_wpm"]),
             "minDurationS": int(sess["min_duration_s"]),
             "paused": bool(sess["paused"]),
+            "wallConfig": _merge_wall_config(sess.get("settings_json")),
+            "pledges": approved,
             "createdAt": float(sess["created_at"]),
             "serverTime": time.time(),
             "collections": list(collections.values()),
@@ -309,13 +368,14 @@ def register_pledge_routes(app: web.Application, helpers: dict[str, Any]) -> Non
 
         pid = f"plg_{secrets.token_hex(8)}"
         mod_status = "approved" if sess["auto_approve"] else "pending"
+        author_name = re.sub(r"[\x00-\x1f\x7f]", "", str(body.get("authorName") or "")).strip()[:80]
         now = time.time()
 
         async with DB.write():
             await DB.execute(
-                "INSERT INTO pledges (id, session_code, entity_id, entity_name, entity_type, pledge_text, moderation_status, display_count, last_displayed_at, idempotency_key, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)",
-                (pid, code, ent["id"], ent["name"], ent["type"], pledge_text, mod_status, idem, now),
+                "INSERT INTO pledges (id, session_code, entity_id, entity_name, entity_type, author_name, pledge_text, moderation_status, display_count, last_displayed_at, idempotency_key, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)",
+                (pid, code, ent["id"], ent["name"], ent["type"], author_name, pledge_text, mod_status, idem, now),
             )
         row = await db_one("SELECT * FROM pledges WHERE id=?", pid)
         pledge_obj = _serialize_pledge(row)
@@ -364,11 +424,16 @@ def register_pledge_routes(app: web.Application, helpers: dict[str, Any]) -> Non
         reading_wpm = max(80, min(300, int(body.get("readingWpm") or sess["reading_wpm"])))
         min_duration_s = max(4, min(30, int(body.get("minDurationS") or sess["min_duration_s"])))
         paused = 1 if body.get("paused", bool(sess["paused"])) else 0
+        wall_cfg = _merge_wall_config(
+            sess.get("settings_json"),
+            body.get("wallConfig") if isinstance(body.get("wallConfig"), dict) else None,
+        )
+        settings_json_str = json.dumps({"wallConfig": wall_cfg})
 
         async with DB.write():
             await DB.execute(
-                "UPDATE pledge_sessions SET status=?, auto_approve=?, max_chars=?, reading_wpm=?, min_duration_s=?, paused=? WHERE code=?",
-                (status, auto_approve, max_chars, reading_wpm, min_duration_s, paused, code),
+                "UPDATE pledge_sessions SET status=?, auto_approve=?, max_chars=?, reading_wpm=?, min_duration_s=?, paused=?, settings_json=? WHERE code=?",
+                (status, auto_approve, max_chars, reading_wpm, min_duration_s, paused, settings_json_str, code),
             )
         snap = await build_pledge_snapshot(code, include_all=False)
         await broadcast_pledge(code, {"type": "session_updated", "session": snap})
