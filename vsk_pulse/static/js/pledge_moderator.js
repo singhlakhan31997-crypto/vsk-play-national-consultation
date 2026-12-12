@@ -134,113 +134,95 @@ export function renderPledgeModerator(ctx) {
       </section>
 
       <div class="pl-mod-grid">
-        <aside style="display:grid;gap:16px">
+        <aside style="display:grid;gap:14px;min-width:0">
           <section class="pl-mod-card" style="text-align:center">
-            <strong style="font-family:var(--font-display);font-size:16px;color:var(--pl-navy)">Participant QR Code</strong>
-            <div style="width:170px;margin:0 auto;padding:8px;background:#FFF;border:2px solid var(--pl-navy);border-radius:14px">
+            <strong style="font-family:var(--font-display);font-size:15px;color:var(--pl-navy)">Participant QR Code</strong>
+            <div style="width:148px;margin:0 auto;padding:6px;background:#FFF;border:2px solid var(--pl-navy);border-radius:12px">
               <img src="/api/pledge/sessions/${encodeURIComponent(code)}/qr" alt="Pledge QR" style="width:100%;height:auto;display:block">
             </div>
-            <div class="num" style="font-family:var(--font-display);font-size:26px;font-weight:800;letter-spacing:0.14em;color:var(--pl-navy)">${esc(code)}</div>
-            <div style="font-size:12px;color:var(--pl-ink-soft);word-break:break-all">${esc(playUrl)}</div>
+            <div class="num" style="font-family:var(--font-display);font-size:24px;font-weight:800;letter-spacing:0.14em;color:var(--pl-navy)">${esc(code)}</div>
+            <div style="font-size:11px;color:var(--pl-ink-soft);word-break:break-all">${esc(playUrl)}</div>
           </section>
 
           <section class="pl-mod-card">
-            <strong style="font-family:var(--font-display);font-size:16px;color:var(--pl-navy)">Display &amp; Session Controls</strong>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-              <button type="button" class="pl-btn pl-btn-sm ${snap.paused ? 'pl-btn-teal' : 'pl-btn-ghost'}" data-pl-cmd="${snap.paused ? 'resume' : 'pause'}">
-                ${snap.paused ? '▶ Resume Wall' : '⏸ Emergency Pause'}
-              </button>
-              <button type="button" class="pl-btn pl-btn-sm pl-btn-mustard" data-pl-cmd="next_arrangement">⇄ Flip Lanes</button>
-            </div>
-
-            ${(() => {
-              const wc = snap.wallConfig || {};
-              const speeds = wc.laneSpeeds || [42, 36, 46];
-              const dirs = wc.laneDirections || [1, -1, 1];
-              return `
-                <div id="pl-wall-controls" style="border-top:1px solid var(--pl-line);padding-top:12px;display:grid;gap:10px">
-                  <strong style="font-family:var(--font-display);font-size:14px;color:var(--pl-navy)">Pledge Wall Controls (Live Sync)</strong>
-                  <label style="font-size:12px;font-weight:700">Motion Speed: <span id="pl-wc-gspeed-val" class="num">${wc.baseSpeed ?? 25} px/s</span>
-                    <input id="pl-wc-gspeed" type="range" min="8" max="65" step="1" value="${wc.baseSpeed ?? 25}" style="width:100%">
-                  </label>
-                  <div style="display:grid;gap:6px;background:#F8FAFC;padding:8px;border-radius:10px;border:1px solid var(--pl-line)">
-                    ${[0, 1, 2].map((i) => `
-                      <div style="display:grid;grid-template-columns:54px 1fr auto;gap:6px;align-items:center;font-size:12px">
-                        <b>Lane ${i + 1}</b>
-                        <input id="pl-wc-lspeed-${i}" type="range" min="12" max="120" step="2" value="${speeds[i] ?? 40}" title="Lane ${i + 1} speed (px/s)">
-                        <button type="button" class="pl-btn pl-btn-ghost pl-btn-sm" style="padding:4px 8px;font-size:11px" data-wc-dir="${i}" data-dir="${dirs[i] ?? (i % 2 === 0 ? 1 : -1)}">
-                          ${(dirs[i] ?? (i % 2 === 0 ? 1 : -1)) > 0 ? 'L → R' : 'R → L'}
-                        </button>
-                      </div>
-                    `).join('')}
-                  </div>
-                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-                    <label style="font-size:12px;font-weight:700">Layout Lanes
-                      <select id="pl-wc-layout" class="pl-select">
-                        <option value="auto" ${(wc.layoutMode || 'auto') === 'auto' ? 'selected' : ''}>Auto (Adaptive)</option>
-                        <option value="lanes_1" ${wc.layoutMode === 'lanes_1' ? 'selected' : ''}>1 Lane</option>
-                        <option value="lanes_2" ${wc.layoutMode === 'lanes_2' ? 'selected' : ''}>2 Lanes</option>
-                        <option value="lanes_3" ${wc.layoutMode === 'lanes_3' ? 'selected' : ''}>3 Lanes</option>
-                      </select>
-                    </label>
-                    <label style="font-size:12px;font-weight:700">Card Density
-                      <select id="pl-wc-density" class="pl-select">
-                        <option value="spacious" ${wc.density === 'spacious' ? 'selected' : ''}>Spacious</option>
-                        <option value="balanced" ${(wc.density || 'balanced') === 'balanced' ? 'selected' : ''}>Balanced</option>
-                        <option value="compact" ${wc.density === 'compact' ? 'selected' : ''}>Compact</option>
-                      </select>
-                    </label>
-                  </div>
-                  <label style="font-size:12px;font-weight:700">Typography Scale: <span id="pl-wc-tscale-val" class="num">${(wc.typographyScale ?? 1.0).toFixed(2)}x</span>
-                    <input id="pl-wc-tscale" type="range" min="0.75" max="1.45" step="0.05" value="${wc.typographyScale ?? 1.0}" style="width:100%">
-                  </label>
-                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;font-weight:600">
-                    <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input id="pl-wc-author" type="checkbox" ${wc.showAuthor !== false ? 'checked' : ''}> Show Author</label>
-                    <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input id="pl-wc-state" type="checkbox" ${wc.showState !== false ? 'checked' : ''}> Show State/UT</label>
-                    <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input id="pl-wc-qr" type="checkbox" ${wc.showQrOverlay !== false ? 'checked' : ''}> QR Overlay</label>
-                    <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input id="pl-wc-long" type="checkbox" ${wc.longPledgeSpotlight !== false ? 'checked' : ''}> Long Spotlight</label>
-                  </div>
-                  <button type="button" id="pl-wc-apply" class="pl-btn pl-btn-teal pl-btn-sm">Sync Wall Controls</button>
-                </div>
-              `;
-            })()}
-
-            <div style="border-top:1px solid var(--pl-line);padding-top:10px">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-                <strong style="font-size:12px;color:var(--pl-navy)">Live Wall Preview</strong>
-                <a href="${displayUrl}" target="_blank" rel="noopener" style="font-size:11px;font-weight:700;color:var(--pl-teal)">Open Full ↗</a>
-              </div>
-              <div style="position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:10px;border:1.5px solid var(--pl-navy);background:#091720">
-                <iframe src="${displayUrl}" title="Live Pledge Wall Preview" style="width:1280px;height:720px;border:0;transform:scale(0.24);transform-origin:top left;pointer-events:none"></iframe>
-              </div>
-            </div>
-
-            <form id="pl-settings-form" style="display:grid;gap:10px;border-top:1px solid var(--pl-line);padding-top:10px">
+            <strong style="font-family:var(--font-display);font-size:15px;color:var(--pl-navy)">Session Settings &amp; Export</strong>
+            <form id="pl-settings-form" style="display:grid;gap:8px">
               <label style="font-size:12px;font-weight:700">Submissions
                 <select id="pl-set-status" class="pl-select">
                   <option value="open" ${snap.status === 'open' ? 'selected' : ''}>Open (Accepting Pledges)</option>
                   <option value="closed" ${snap.status === 'closed' ? 'selected' : ''}>Closed</option>
                 </select>
               </label>
-              <label style="font-size:12px;font-weight:700">Reading Speed (WPM)
-                <input id="pl-set-wpm" type="number" min="80" max="300" class="pl-input" value="${snap.readingWpm}">
-              </label>
-              <label style="font-size:12px;font-weight:700">Max Characters
-                <input id="pl-set-chars" type="number" min="200" max="3000" class="pl-input" value="${snap.maxChars}">
-              </label>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                <label style="font-size:12px;font-weight:700">WPM
+                  <input id="pl-set-wpm" type="number" min="80" max="300" class="pl-input" value="${snap.readingWpm}">
+                </label>
+                <label style="font-size:12px;font-weight:700">Max Chars
+                  <input id="pl-set-chars" type="number" min="200" max="3000" class="pl-input" value="${snap.maxChars}">
+                </label>
+              </div>
               <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;cursor:pointer">
                 <input id="pl-set-auto" type="checkbox" ${snap.autoApprove ? 'checked' : ''}> Auto-approve submissions
               </label>
               <button type="submit" class="pl-btn pl-btn-teal pl-btn-sm">Save Settings</button>
             </form>
             <div style="display:flex;gap:8px;border-top:1px solid var(--pl-line);padding-top:10px">
-              <a class="pl-btn pl-btn-ghost pl-btn-sm" style="flex:1" href="/api/pledge/sessions/${encodeURIComponent(code)}/export?format=csv&mod_key=${encodeURIComponent(modKey)}">⬇ Export CSV</a>
-              <a class="pl-btn pl-btn-ghost pl-btn-sm" style="flex:1" href="/api/pledge/sessions/${encodeURIComponent(code)}/export?format=json&mod_key=${encodeURIComponent(modKey)}">⬇ Export JSON</a>
+              <a class="pl-btn pl-btn-ghost pl-btn-sm" style="flex:1" href="/api/pledge/sessions/${encodeURIComponent(code)}/export?format=csv&mod_key=${encodeURIComponent(modKey)}">⬇ CSV</a>
+              <a class="pl-btn pl-btn-ghost pl-btn-sm" style="flex:1" href="/api/pledge/sessions/${encodeURIComponent(code)}/export?format=json&mod_key=${encodeURIComponent(modKey)}">⬇ JSON</a>
             </div>
           </section>
         </aside>
 
-        <section class="pl-mod-card">
+        <div style="display:grid;gap:14px;min-width:0">
+          <section class="pl-mod-card" id="pl-wall-controls">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+              <strong style="font-family:var(--font-display);font-size:16px;color:var(--pl-navy)">Pledge Wall Controls (Live Sync)</strong>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="pl-btn pl-btn-sm ${snap.paused ? 'pl-btn-teal' : 'pl-btn-ghost'}" data-pl-cmd="${snap.paused ? 'resume' : 'pause'}">
+                  ${snap.paused ? '▶ Resume Wall' : '⏸ Pause Wall'}
+                </button>
+                <button type="button" class="pl-btn pl-btn-sm pl-btn-mustard" data-pl-cmd="next_arrangement">⇄ Flip Lanes</button>
+                <button type="button" id="pl-wc-apply" class="pl-btn pl-btn-teal pl-btn-sm">Sync Wall</button>
+              </div>
+            </div>
+            ${(() => {
+              const wc = snap.wallConfig || {};
+              const dirs = wc.laneDirections || [1, -1, 1];
+              return `
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end">
+                  <label style="font-size:12px;font-weight:700">Speed: <span id="pl-wc-gspeed-val" class="num">${wc.baseSpeed ?? 25} px/s</span>
+                    <input id="pl-wc-gspeed" type="range" min="8" max="65" step="1" value="${wc.baseSpeed ?? 25}" style="width:100%">
+                  </label>
+                  <label style="font-size:12px;font-weight:700">Layout Lanes
+                    <select id="pl-wc-layout" class="pl-select">
+                      <option value="auto" ${(wc.layoutMode || 'auto') === 'auto' ? 'selected' : ''}>Auto (Adaptive)</option>
+                      <option value="lanes_1" ${wc.layoutMode === 'lanes_1' ? 'selected' : ''}>1 Lane</option>
+                      <option value="lanes_2" ${wc.layoutMode === 'lanes_2' ? 'selected' : ''}>2 Lanes</option>
+                      <option value="lanes_3" ${wc.layoutMode === 'lanes_3' ? 'selected' : ''}>3 Lanes</option>
+                    </select>
+                  </label>
+                  <label style="font-size:12px;font-weight:700">Typography: <span id="pl-wc-tscale-val" class="num">${(wc.typographyScale ?? 1.0).toFixed(2)}x</span>
+                    <input id="pl-wc-tscale" type="range" min="0.75" max="1.45" step="0.05" value="${wc.typographyScale ?? 1.0}" style="width:100%">
+                  </label>
+                  <div style="display:flex;gap:4px;align-items:center">
+                    ${[0, 1, 2].map((i) => `
+                      <button type="button" class="pl-btn pl-btn-ghost pl-btn-sm" style="flex:1;padding:6px 4px;font-size:11px" data-wc-dir="${i}" data-dir="${dirs[i] ?? (i % 2 === 0 ? 1 : -1)}" title="Flip Lane ${i + 1}">
+                        L${i + 1}: ${(dirs[i] ?? (i % 2 === 0 ? 1 : -1)) > 0 ? 'R←L' : 'L→R'}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+                <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;font-weight:600;padding-top:4px;border-top:1px solid var(--pl-line)">
+                  <label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input id="pl-wc-author" type="checkbox" ${wc.showAuthor !== false ? 'checked' : ''}> Author</label>
+                  <label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input id="pl-wc-state" type="checkbox" ${wc.showState !== false ? 'checked' : ''}> State/UT</label>
+                  <label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input id="pl-wc-qr" type="checkbox" ${wc.showQrOverlay !== false ? 'checked' : ''}> QR Overlay</label>
+                  <label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input id="pl-wc-long" type="checkbox" ${wc.longPledgeSpotlight !== false ? 'checked' : ''}> Long Spotlight</label>
+                </div>
+              `;
+            })()}
+          </section>
+
+          <section class="pl-mod-card">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
             <h2 style="margin:0;font-family:var(--font-display);font-size:20px;color:var(--pl-navy)">Incoming Pledges (${visiblePledges.length})</h2>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -278,6 +260,7 @@ export function renderPledgeModerator(ctx) {
             `).join('') : `<p style="margin:0;color:var(--pl-ink-soft);font-size:14px">No pledges match the current filter.</p>`}
           </div>
         </section>
+        </div>
       </div>
     </main>
   `;
@@ -410,7 +393,7 @@ export function bindPledgeModerator(root, ctx) {
       const cur = Number(btn.dataset.dir || 1);
       const nxt = -cur;
       btn.dataset.dir = String(nxt);
-      btn.textContent = nxt > 0 ? 'L → R' : 'R → L';
+      btn.textContent = `L${Number(btn.dataset.wcDir) + 1}: ${nxt > 0 ? 'R←L' : 'L→R'}`;
       pushWallConfig();
     });
   });

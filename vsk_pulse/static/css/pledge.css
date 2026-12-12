@@ -512,10 +512,11 @@ html, body {
 
 .pl-mod-grid {
   display: grid;
-  grid-template-columns: 340px 1fr;
+  grid-template-columns: 320px minmax(0, 1fr);
   gap: 18px;
   align-items: start;
 }
+.pl-mod-grid > * { min-width: 0; }
 @media (max-width: 960px) {
   .pl-mod-grid { grid-template-columns: 1fr; }
 }
