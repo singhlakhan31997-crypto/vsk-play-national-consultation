@@ -103,7 +103,7 @@ function renderPreviewModal(previewQ) {
     stageHint = 'Dense Multi-Angle Collision-Free Word Cloud';
   } else if (previewQ.qType === 'open_text') {
     phoneInner = `<div style="background:#fff;border:2px solid var(--line);border-radius:14px;padding:12px;color:var(--ink-soft);font-size:13px">Write suggestion (max ${cfg.maxLength || 280} chars)…</div>`;
-    stageHint = 'Live Spotlight Banner + Pastel Quote Wall + AI Synthesis';
+    stageHint = 'Live Spotlight Banner + Pastel Quote Wall + Summary';
   } else {
     phoneInner = opts.slice(0, 5).map((o, i) => `<div style="padding:8px 10px;background:#fff;border:1.5px solid var(--line);border-radius:10px;margin-bottom:6px;font-size:13px;font-weight:700">${previewQ.qType === 'ranking' ? `#${i + 1}` : ['A', 'B', 'C', 'D', 'E'][i] || '•'} · ${escapeHtml(o)}</div>`).join('');
     stageHint = previewQ.qType === 'ranking' ? 'Stepped Olympic Gold/Silver/Bronze Podium' : 'Animated Mentimeter Columns with Leading Crown';
@@ -368,7 +368,7 @@ export function renderStudio({ code, modKey, sessions, snap, meta, connected, ti
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <div class="seg-group" aria-label="Screen Mode">
               ${['lobby', 'question', 'ai_conclusion'].map((m) => `
-                <button type="button" class="seg-btn ${st.screen_mode === m ? 'active' : ''}" data-screen-mode="${m}">${m === 'lobby' ? 'Show QR' : m === 'question' ? 'Show Poll' : 'Show AI'}</button>
+                <button type="button" class="seg-btn ${st.screen_mode === m ? 'active' : ''}" data-screen-mode="${m}">${m === 'lobby' ? 'Show QR' : m === 'question' ? 'Show Poll' : 'Show Summary'}</button>
               `).join('')}
             </div>
             <button type="button" class="btn btn-sm ${st.results_visible ? 'btn-ghost' : 'btn-sun'}" data-ctrl="toggle_results" title="Show or hide live results on the Auditorium screen">${st.results_visible ? '👁 Results Shown' : '🙈 Results Hidden'}</button>
@@ -378,11 +378,11 @@ export function renderStudio({ code, modKey, sessions, snap, meta, connected, ti
         </div>
       </section>
 
-      <!-- Right Tabbed Inspector: Moderation | AI Synthesis | Share & Export -->
+      <!-- Right Tabbed Inspector: Moderation | Summary | Share & Export -->
       <aside class="panel">
         <div class="seg-group" style="width:100%;margin-bottom:14px">
           <button type="button" class="seg-btn ${rightTab === 'moderate' ? 'active' : ''}" style="flex:1" data-right-tab="moderate">Moderate (${modList.length})</button>
-          <button type="button" class="seg-btn ${rightTab === 'ai' ? 'active' : ''}" style="flex:1" data-right-tab="ai">✦ AI</button>
+          <button type="button" class="seg-btn ${rightTab === 'ai' ? 'active' : ''}" style="flex:1" data-right-tab="ai">Summary</button>
           <button type="button" class="seg-btn ${rightTab === 'share' ? 'active' : ''}" style="flex:1" data-right-tab="share">QR &amp; Export</button>
         </div>
 
@@ -404,7 +404,7 @@ export function renderStudio({ code, modKey, sessions, snap, meta, connected, ti
         ` : rightTab === 'ai' ? `
           ${activeQ ? `
             <div style="display:grid;gap:10px">
-              <button type="button" class="btn btn-primary btn-sm" id="ai-gen-btn" style="width:100%">✦ Generate AI Synthesis (${snap.results?.totalAccepted ?? 0} responses)</button>
+              <button type="button" class="btn btn-primary btn-sm" id="ai-gen-btn" style="width:100%">Summarize Responses (${snap.results?.totalAccepted ?? 0} responses)</button>
               ${rep ? `
                 <div class="ai-report-box" style="padding:12px">
                   <span class="badge ${ai.status === 'published' ? 'badge-live' : 'badge-amber'}">${ai.status === 'published' ? '✓ Published on Stage' : 'Draft — Review & Approve'}</span>
@@ -418,7 +418,7 @@ export function renderStudio({ code, modKey, sessions, snap, meta, connected, ti
                     ${(rep.emergingThemes || []).slice(0, 4).map((t) => `<div>• ${escapeHtml(t.theme)} (${t.pct}%)</div>`).join('')}
                   </div>
                 </div>
-              ` : `<p style="font-size:13px;color:var(--ink-soft);margin:0">Synthesize themes, minority perspectives, and conclusions from accepted responses.</p>`}
+              ` : `<p style="font-size:13px;color:var(--ink-soft);margin:0">Generate a structured summary and key themes from accepted responses.</p>`}
             </div>
           ` : `<p style="font-size:13px;color:var(--ink-mut);margin:0">Select a slide first.</p>`}
         ` : `

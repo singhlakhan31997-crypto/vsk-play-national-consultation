@@ -60,7 +60,7 @@ export function renderScreen({ snap, connected, timeLeft }) {
         <div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap">
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-            <span class="badge badge-live">✦ Approved AI Collective Synthesis · ${rep.totalResponsesAnalysed} Accepted Responses</span>
+            <span class="badge badge-live">Approved Collective Summary · ${rep.totalResponsesAnalysed} Accepted Responses</span>
             <span class="badge badge-cobalt">Moderator-Reviewed Summary</span>
           </div>
           <span class="badge badge-muted">${escapeHtml(q.prompt).slice(0, 74)}${q.prompt.length > 74 ? '…' : ''}</span>

@@ -307,7 +307,7 @@ def build_preset_questions() -> list[dict[str, Any]]:
         {
             "q_type": "open_text",
             "prompt": "Share one concrete recommendation or field success story for National Consultation 2026:",
-            "description": "Your input feeds the AI Collective Intelligence synthesis.",
+            "description": "Your input feeds the Collective Summary.",
             "config": {"maxLength": 280, "profanityFilter": True, "timerSec": 90, "allowEdit": True},
         },
     ]
@@ -725,7 +725,6 @@ async def api_healthz(req: web.Request) -> web.Response:
         "service": "vsk-pulse-platform",
         "wsConnections": total_ws,
         "simEnabled": SIM_ENABLED,
-        "aiProvider": os.getenv("VSK_AI_PROVIDER", "local"),
         "database": "postgres" if DB.postgres_url else "sqlite",
     })
 
