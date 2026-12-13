@@ -243,7 +243,9 @@ def register_pledge_routes(app: web.Application, helpers: dict[str, Any]) -> Non
 
     app.router.add_get("/pledge", pledge_shell)
     app.router.add_get("/pledge/", pledge_shell)
+    app.router.add_get("/pledge/play", pledge_shell)
     app.router.add_get("/pledge/play/{code}", pledge_shell)
+    app.router.add_get("/pledge/join", pledge_shell)
     app.router.add_get("/pledge/join/{code}", pledge_shell)
     app.router.add_get("/pledge/display/{code}", pledge_shell)
     app.router.add_get("/pledge/screen/{code}", pledge_shell)

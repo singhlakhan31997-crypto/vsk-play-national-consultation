@@ -1288,6 +1288,7 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
     app.router.add_get("/rt2", rt2_shell)
     app.router.add_get("/rt2/moderator", rt2_shell)
     app.router.add_get("/rt2/moderator/{code}", rt2_shell)
+    app.router.add_get("/rt2/play", rt2_shell)
     app.router.add_get("/rt2/play/{code}", rt2_shell)
     app.router.add_get("/rt2/coordinator/{code}/{group}", rt2_shell)
     app.router.add_get("/rt2/display/{code}", rt2_shell)
