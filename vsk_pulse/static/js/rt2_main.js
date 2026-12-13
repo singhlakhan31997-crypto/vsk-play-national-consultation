@@ -2027,7 +2027,7 @@ async function runDisplay(code) {
           </div>
           ${s.showQr ? `
             <div style="background:#FFF;padding:20px;border-radius:22px;border:3px solid var(--ink);box-shadow:0 8px 0 var(--indigo);text-align:center;width:320px;justify-self:center">
-              <img src="/api/rt2/sessions/${s.code}/qr.svg" alt="Join QR" style="width:260px;height:260px;display:block;margin:0 auto">
+              <img src="/api/rt2/sessions/${s.code}/qr.svg" alt="Join QR" style="width:clamp(300px,28vw,460px);height:auto;display:block;margin:0 auto">
               <div class="num" style="color:var(--ink);font-weight:800;font-size:26px;letter-spacing:.1em;margin-top:8px">${s.code}</div>
             </div>
           ` : `<div style="text-align:center;color:var(--ink-soft);font-weight:700">QR Hidden by Moderator</div>`}

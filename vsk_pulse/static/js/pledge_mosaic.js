@@ -284,9 +284,9 @@ export function createMosaicController(root, ctx) {
           <div class="pl-wall-empty-qr">
             <img src="/api/pledge/sessions/${encodeURIComponent(ctx.code)}/qr" alt="Join QR">
             <div style="text-align:left">
-              <div style="font-size:10px;font-weight:700;letter-spacing:2px;opacity:0.7">SESSION CODE</div>
-              <div style="font-size:28px;font-weight:700;letter-spacing:4px">${esc(ctx.code)}</div>
-              <div style="font-size:11px;opacity:0.75;word-break:break-all">${esc(joinUrl)}</div>
+              <div style="font-size:clamp(12px,1vw,16px);font-weight:700;letter-spacing:2px;opacity:0.7">SESSION CODE</div>
+              <div style="font-size:clamp(36px,3.8vw,64px);font-weight:800;letter-spacing:6px;line-height:1.1">${esc(ctx.code)}</div>
+              <div style="font-size:clamp(12px,1vw,15px);opacity:0.8;word-break:break-all;margin-top:6px">${esc(joinUrl)}</div>
             </div>
           </div>
         </div>

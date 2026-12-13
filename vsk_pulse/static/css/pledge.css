@@ -200,8 +200,8 @@ html, body {
 .pl-wall-header {
   position: relative;
   z-index: 4;
-  height: 76px;
-  padding: 20px 28px;
+  min-height: clamp(84px, 7vw, 136px);
+  padding: 14px 28px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -238,29 +238,31 @@ html, body {
 .pl-wall-qr-pill {
   display: flex;
   align-items: center;
-  gap: 8px;
-  background: rgba(245, 233, 212, 0.08);
-  border: 1px solid rgba(245, 233, 212, 0.18);
-  border-radius: 6px;
-  padding: 4px 10px 4px 4px;
+  gap: 12px;
+  background: rgba(245, 233, 212, 0.12);
+  border: 1.5px solid rgba(245, 233, 212, 0.28);
+  border-radius: 10px;
+  padding: 6px 14px 6px 6px;
 }
 .pl-wall-qr-pill img {
-  width: 40px;
-  height: 40px;
-  border-radius: 4px;
+  width: clamp(72px, 5.8vw, 118px);
+  height: clamp(72px, 5.8vw, 118px);
+  border-radius: 6px;
+  padding: 4px;
   background: #FFF;
   display: block;
 }
 .pl-wall-qr-code {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  color: #d6bd8d;
+  font-size: clamp(16px, 1.3vw, 24px);
+  font-weight: 800;
+  letter-spacing: 3px;
+  color: #f5e9d4;
 }
 .pl-wall-qr-sub {
-  font-size: 9px;
-  color: #c9b48c;
-  letter-spacing: 1px;
+  font-size: clamp(10px, 0.8vw, 13px);
+  color: #d6bd8d;
+  letter-spacing: 1.5px;
+  margin-top: 2px;
 }
 .pl-wall-edge {
   position: absolute;
@@ -271,7 +273,7 @@ html, body {
 }
 .pl-wall-viewport {
   position: absolute;
-  inset: 85px 12px 44px;
+  inset: clamp(106px, 8.4vw, 156px) 12px 44px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -401,16 +403,19 @@ html, body {
 .pl-wall-empty-qr {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 26px;
   background: #eee5d5;
   color: #243e40;
-  padding: 12px 18px;
-  border-radius: 6px;
-  margin-top: 8px;
+  padding: 20px 28px;
+  border-radius: 12px;
+  margin-top: 10px;
 }
 .pl-wall-empty-qr img {
-  width: 96px;
-  height: 96px;
+  width: clamp(240px, 24vw, 420px);
+  height: clamp(240px, 24vw, 420px);
+  background: #FFF;
+  padding: 10px;
+  border-radius: 10px;
   display: block;
 }
 

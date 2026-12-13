@@ -170,7 +170,7 @@ export function renderScreen({ snap, connected, timeLeft }) {
 
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--ink-soft);border-top:2px solid var(--line);padding-top:10px;gap:12px">
           <div style="display:flex;align-items:center;gap:10px">
-            <img src="/api/pulse/sessions/${encodeURIComponent(snap.code)}/qr" alt="QR" style="width:44px;height:44px;border:1.5px solid var(--ink);border-radius:8px;padding:2px;background:#fff">
+            <img src="/api/pulse/sessions/${encodeURIComponent(snap.code)}/qr" alt="QR" style="width:72px;height:72px;border:1.5px solid var(--ink);border-radius:8px;padding:3px;background:#fff">
             <span>Scan QR or visit <b>${escapeHtml(joinUrl)}</b> · Code <b class="num" style="color:var(--indigo)">${escapeHtml(snap.code)}</b></span>
           </div>
           <span class="badge badge-live num">${snap.stats.participants} Officials Connected</span>

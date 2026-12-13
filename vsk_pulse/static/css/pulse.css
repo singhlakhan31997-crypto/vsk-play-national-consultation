@@ -485,8 +485,8 @@ a { color: inherit; }
 }
 
 .screen-qr-card img {
-  width: 230px;
-  height: 230px;
+  width: clamp(280px, 24vw, 420px);
+  height: auto;
   margin: 0 auto;
   border-radius: 14px;
 }
