@@ -174,7 +174,7 @@ export function createMosaicController(root, ctx) {
   function updateHeader() {
     const n = pledges.length;
     countEl.textContent = `${n} ${n === 1 ? 'PLEDGE' : 'PLEDGES'}`;
-    qrPillEl.style.display = cfg.showQrOverlay ? 'flex' : 'none';
+    qrPillEl.style.display = (cfg.showQrOverlay && layoutKind !== 'empty') ? 'flex' : 'none';
     const isOnline = ctx.connected !== false;
     liveDotEl.classList.toggle('off', !isOnline);
     liveTxtEl.textContent = isOnline ? 'LIVE' : 'OFFLINE';
@@ -273,6 +273,7 @@ export function createMosaicController(root, ctx) {
   function rebuildStage() {
     const nextKind = determineLayoutKind(pledges.length);
     layoutKind = nextKind;
+    updateHeader();
     lanes = [];
     viewportEl.replaceChildren();
     viewportEl.className = 'pl-wall-viewport';
@@ -281,15 +282,22 @@ export function createMosaicController(root, ctx) {
       const joinUrl = `${location.origin}/pledge/play/${encodeURIComponent(ctx.code)}`;
       viewportEl.innerHTML = `
         <div class="pl-wall-empty">
-          <h2>Share Your Pledge</h2>
-          <p>Scan the QR code on your mobile device to submit your commitment. Approved pledges will appear live on this wall.</p>
+          <div class="pl-wall-empty-info">
+            <h2>Share Your Pledge</h2>
+            <p class="pl-wall-empty-sub">Scan the QR code with your phone camera to submit your commitment for the National Consultation.</p>
+            <ul class="pl-wall-empty-steps">
+              <li><span>1</span>Open camera or QR scanner and scan the code</li>
+              <li><span>2</span>Select your State, UT, or Autonomous Body</li>
+              <li><span>3</span>Write or speak your pledge — it will appear live on this wall</li>
+            </ul>
+            <div class="pl-wall-empty-meta">
+              <div class="pl-wall-empty-code">${esc(ctx.code)}</div>
+              <div class="pl-wall-empty-url">${esc(joinUrl)}</div>
+            </div>
+          </div>
           <div class="pl-wall-empty-qr">
             <img src="/api/pledge/sessions/${encodeURIComponent(ctx.code)}/qr" alt="Join QR">
-            <div style="text-align:left">
-              <div style="font-size:clamp(12px,1vw,16px);font-weight:700;letter-spacing:2px;opacity:0.7">SESSION CODE</div>
-              <div style="font-size:clamp(36px,3.8vw,64px);font-weight:800;letter-spacing:6px;line-height:1.1">${esc(ctx.code)}</div>
-              <div style="font-size:clamp(12px,1vw,15px);opacity:0.8;word-break:break-all;margin-top:6px">${esc(joinUrl)}</div>
-            </div>
+            <div class="pl-wall-empty-qr-code">${esc(ctx.code)}</div>
           </div>
         </div>
       `;
