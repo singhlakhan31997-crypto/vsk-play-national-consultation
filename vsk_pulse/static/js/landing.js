@@ -76,13 +76,13 @@ export function renderLanding(meta) {
 
           <article class="module-card">
             <div style="display:flex;justify-content:flex-start;align-items:center">
-              <img src="/static/assets/icon_roundtable.webp" alt="VSK Roundtable" style="width:84px;height:84px;object-fit:contain">
+              <img src="/static/assets/icon_roundtable.webp" alt="Knowledge Exchange Lab" style="width:84px;height:84px;object-fit:contain">
             </div>
-            <h3>VSK Roundtable</h3>
+            <h3>Knowledge Exchange Lab</h3>
             <p>Collaborative 6-group consultation across 36 States/UTs with live suggestions, coordinator review, and synchronised presentations.</p>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
               <a class="btn btn-sun" href="/rt2/moderator">Moderator Console</a>
-              <a class="btn btn-ghost" href="/rt2">Open Roundtable</a>
+              <a class="btn btn-ghost" href="/rt2">Open Lab</a>
             </div>
           </article>
 
@@ -100,13 +100,13 @@ export function renderLanding(meta) {
 
           <article class="module-card">
             <div style="display:flex;justify-content:flex-start;align-items:center">
-              <img src="/static/assets/icons/accreditation.webp" alt="VSK Pledge" style="width:84px;height:84px;object-fit:contain">
+              <img src="/static/assets/icons/accreditation.webp" alt="VSK Action Wall" style="width:84px;height:84px;object-fit:contain">
             </div>
-            <h3>VSK Pledge</h3>
+            <h3>VSK Action Wall</h3>
             <p>Collective commitments from 41 States, UTs &amp; autonomous bodies showcased live on an Adaptive Living Mosaic.</p>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
               <a class="btn btn-sun" href="/pledge/moderator">Moderator Panel</a>
-              <a class="btn btn-ghost" href="/pledge">Open Pledge</a>
+              <a class="btn btn-ghost" href="/pledge">Open Action Wall</a>
             </div>
           </article>
         </div>

@@ -185,7 +185,7 @@ def build_rt2_docx(
 ) -> bytes:
     """Build human-readable Word (.docx) report with Group Overview, Question-wise & State-wise contributions."""
     doc = Document()
-    title = doc.add_heading(f"{session['title']} — Roundtable Report", level=0)
+    title = doc.add_heading(f"{session['title']} — Knowledge Exchange Lab Report", level=0)
     title.runs[0].font.color.rgb = RGBColor(0x1E, 0x40, 0xAF)
 
     meta_p = doc.add_paragraph()
@@ -247,7 +247,7 @@ def build_rt2_ai_txt(
 
     lines = [
         "======================================================================",
-        f"VSK PLAY — ROUNDTABLE 2.0 AI-READY SYNTHESIS EXPORT",
+        f"VSK PLAY — KNOWLEDGE EXCHANGE LAB AI-READY SYNTHESIS EXPORT",
         f"Session: {session['title']} (Code: {session['code']})",
         "Privacy Note: Participant personal names are excluded by default.",
         "======================================================================",

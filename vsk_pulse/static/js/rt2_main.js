@@ -16,7 +16,7 @@ function parseRoute() {
 
 function topbar(title, rightHtml = '', backHref = '', backLabel = '') {
   const brandHtml = `
-    <span>VSK PLAY · Roundtable 2.0</span>
+    <span>VSK PLAY · Knowledge Exchange Lab</span>
     ${title ? `<span class="pill pill-blue">${esc(title)}</span>` : ''}
   `;
   const logoHtml = `<img src="/static/assets/official_logos_pill.webp" alt="MoE · NCERT · Govt of Assam" style="height:68px;width:auto;max-width:100%;object-fit:contain;border-radius:99px;border:1px solid var(--line-soft);background:#FFF;padding:4px 16px">`;
@@ -40,8 +40,8 @@ function renderHub() {
     ${topbar('National Consultation', '', '/', 'VSK PLAY Home')}
     <main class="rt2-wrap" style="max-width:780px">
       <section class="card" style="padding:26px">
-        <span class="pill pill-blue" style="margin-bottom:10px">Collaborative Roundtable &amp; Live Presentation Platform</span>
-        <h1 style="font-size:32px;margin-bottom:8px">VSK PLAY — Roundtable 2.0</h1>
+        <span class="pill pill-blue" style="margin-bottom:10px">Collaborative Knowledge Exchange &amp; Live Presentation Platform</span>
+        <h1 style="font-size:32px;margin-bottom:8px">VSK PLAY — Knowledge Exchange Lab</h1>
         <p style="color:var(--ink-soft);margin:0 0 20px">Five synchronised interfaces connected to one live database: Moderator Console, Participant Mobile, RVSK Coordinator Workspace, Auditorium Display, and Presenter Remote.</p>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
           <a class="btn btn-sun btn-lg" href="/rt2/moderator">${ico('sliders', 17)} Open Moderator Console</a>
@@ -127,12 +127,12 @@ async function runModerator(initialCode) {
 
   function renderCreate() {
     APP.innerHTML = `
-      ${topbar('Moderator · Create Roundtable', '', '/rt2', 'Back to Roundtable Hub')}
+      ${topbar('Moderator · Create Lab', '', '/rt2', 'Back to Lab Hub')}
       <main class="rt2-wrap">
         <div class="grid-2">
           <section class="card">
             <span class="pill pill-blue" style="margin-bottom:8px">Phase 01 · Session Setup</span>
-            <h1 style="font-size:26px;margin-bottom:14px">Create Roundtable</h1>
+            <h1 style="font-size:26px;margin-bottom:14px">Create Knowledge Exchange Lab</h1>
             <form id="rt2-create-form">
               <label class="field-label">Session Name
                 <input class="input" id="cr-title" value="${esc(createCfg.title)}" required>
@@ -170,7 +170,7 @@ async function runModerator(initialCode) {
                 <span class="pill">Disabled</span>
               </div>
 
-              <button type="submit" class="btn btn-sun btn-lg" style="margin-top:10px">Launch Roundtable Session →</button>
+              <button type="submit" class="btn btn-sun btn-lg" style="margin-top:10px">Launch Knowledge Exchange Lab →</button>
             </form>
           </section>
 
@@ -190,7 +190,7 @@ async function runModerator(initialCode) {
                   Designation *
                   <input class="input" disabled placeholder="e.g. State MIS Lead / Director">
                 </label>
-                <button type="button" class="btn btn-lg" disabled>Join Roundtable</button>
+                <button type="button" class="btn btn-lg" disabled>Join Knowledge Exchange Lab</button>
               </div>
             </section>
 
@@ -223,7 +223,7 @@ async function runModerator(initialCode) {
             </section>
             <section class="card" id="rt2-past-box">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-                <h3 style="font-size:16px">Existing Roundtable Sessions</h3>
+                <h3 style="font-size:16px">Existing Knowledge Exchange Lab Sessions</h3>
                 <button type="button" class="btn btn-sm btn-ghost" id="rt2-ref-sess">↻ Refresh</button>
               </div>
               <div id="rt2-past-list" style="display:grid;gap:6px"><small style="color:var(--ink-mut)">Loading...</small></div>
@@ -347,7 +347,7 @@ async function runModerator(initialCode) {
 
     document.getElementById('cr-title').oninput = (e) => {
       createCfg.title = e.target.value;
-      document.getElementById('prev-title').textContent = createCfg.title || 'Roundtable';
+      document.getElementById('prev-title').textContent = createCfg.title || 'Knowledge Exchange Lab';
     };
     document.getElementById('cr-name').onchange = (e) => {
       createCfg.collectName = e.target.checked;
@@ -377,7 +377,7 @@ async function runModerator(initialCode) {
         box.querySelectorAll('[data-del-rt2]').forEach((b) => {
           b.onclick = async () => {
             const c = b.dataset.delRt2;
-            if (!confirm(`Delete Roundtable session ${c}?`)) return;
+            if (!confirm(`Delete Knowledge Exchange Lab session ${c}?`)) return;
             await api(`/api/rt2/sessions/${c}`, { method: 'DELETE', headers: { 'X-Mod-Key': modKey } });
             toast(`Deleted ${c}`);
             loadPast();
@@ -406,7 +406,7 @@ async function runModerator(initialCode) {
         code = res.code;
         history.replaceState(null, '', `/rt2/moderator/${code}`);
         connectWs(code, 'moderator', 0, () => refresh());
-        toast(`Roundtable ${code} created!`);
+        toast(`Knowledge Exchange Lab ${code} created!`);
         refresh();
       } catch (err) {
         toast(err.message);
@@ -686,7 +686,7 @@ async function runModerator(initialCode) {
     const renameSessBtn = document.getElementById('mc-rename-sess');
     if (renameSessBtn) {
       renameSessBtn.onclick = () => {
-        const nextTitle = prompt('Rename Roundtable Session:', s.title || '')?.trim();
+        const nextTitle = prompt('Rename Knowledge Exchange Lab Session:', s.title || '')?.trim();
         if (nextTitle) ctrl({ title: nextTitle });
       };
     }
@@ -715,7 +715,7 @@ async function runModerator(initialCode) {
     if (spPrev) spPrev.onclick = () => modSlide(s.activeSlideIdx - 1);
     if (spNext) spNext.onclick = () => modSlide(s.activeSlideIdx + 1);
     document.getElementById('mc-end-btn').onclick = () => {
-      if (confirm('End Roundtable session and archive all responses?')) {
+      if (confirm('End Knowledge Exchange Lab session and archive all responses?')) {
         ctrl({ status: 'completed', joiningOpen: false, submissionsOpen: false });
       }
     };
@@ -1109,10 +1109,10 @@ async function runParticipant(code) {
   function renderJoin() {
     const s = state.session;
     APP.innerHTML = `
-      ${topbar('Roundtable')}
+      ${topbar('Knowledge Exchange Lab')}
       <main class="rt2-mobile-wrap">
         <section class="card">
-          <span class="pill pill-blue" style="margin-bottom:8px">Join Roundtable</span>
+          <span class="pill pill-blue" style="margin-bottom:8px">Join Knowledge Exchange Lab</span>
           <h1 style="font-size:24px;margin-bottom:6px">${esc(s.title)}</h1>
           <p style="color:var(--ink-soft);font-size:14px;margin:0 0 14px">Select your State / UT / CAB. You will be automatically allocated to your approved working group.</p>
           <form id="pt-join-form">
@@ -1919,7 +1919,7 @@ async function runDisplay(code) {
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
           <div>
             <span class="pill pill-warn" style="margin-right:8px">GROUP 0${ap.groupNumber}</span>
-            <b style="font-size:24px;color:var(--ink)">${esc(ap.groupName)} · Roundtable Recommendations</b>
+            <b style="font-size:24px;color:var(--ink)">${esc(ap.groupName)} · Lab Recommendations</b>
             <div style="color:var(--ink-soft);font-size:14px;font-weight:700;margin-top:2px">Lead: ${esc(ap.leadEntity)} · Supporting: ${esc(ap.supportingBody)}</div>
           </div>
           <span class="pill pill-blue num" style="font-size:18px;padding:6px 14px">${String(idx + 1).padStart(2, '0')} / ${String(ap.slides.length).padStart(2, '0')}</span>
@@ -1990,7 +1990,7 @@ async function runDisplay(code) {
         bodyHtml = `
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px">
             <div>
-              <h1 style="font-size:clamp(28px,3.2vw,42px);color:var(--ink)">Roundtable in Progress</h1>
+              <h1 style="font-size:clamp(28px,3.2vw,42px);color:var(--ink)">Knowledge Exchange Lab in Progress</h1>
             </div>
             <div style="display:flex;gap:10px;align-items:center">
               ${s.spotlightAuto ? `<span class="pill pill-warn num" style="font-size:16px;padding:7px 14px">Spotlight in ${secsLeft}s</span>` : ''}
@@ -2017,7 +2017,7 @@ async function runDisplay(code) {
       bodyHtml = `
         <div style="display:grid;grid-template-columns:1.15fr 0.85fr;gap:32px;align-items:center;flex:1">
           <div>
-            <h1 style="font-size:clamp(34px,4vw,52px);line-height:1.08;margin-bottom:10px;color:var(--ink)">Join the Roundtable</h1>
+            <h1 style="font-size:clamp(34px,4vw,52px);line-height:1.08;margin-bottom:10px;color:var(--ink)">Join the Knowledge Exchange Lab</h1>
             <p style="color:var(--ink-soft);font-size:20px;font-weight:600;margin:0 0 22px">Scan the QR code · Select State / UT / CAB · Participate live</p>
             <div class="kpi-card" style="display:inline-block;min-width:220px">
               <small>Participants Onboarded</small>
@@ -2040,7 +2040,7 @@ async function runDisplay(code) {
         <header class="screen-header">
           <div style="display:flex;align-items:center;gap:14px">
             <img src="/static/assets/national_consultation_2026.webp" alt="National Consultation 2026" style="height:56px;width:auto;object-fit:contain">
-            <span class="badge" style="background:rgba(255,255,255,0.14);color:#E8EEFF;border-color:rgba(255,255,255,0.22)">VSK Roundtable</span>
+            <span class="badge" style="background:rgba(255,255,255,0.14);color:#E8EEFF;border-color:rgba(255,255,255,0.22)">Knowledge Exchange Lab</span>
           </div>
           <div style="flex:1;display:flex;justify-content:center;align-items:center">
             <img src="/static/assets/official_logos_pill.webp" alt="MoE · NCERT · Govt of Assam" style="height:64px;width:auto;object-fit:contain;border-radius:99px;background:#FFF;padding:4px 16px">

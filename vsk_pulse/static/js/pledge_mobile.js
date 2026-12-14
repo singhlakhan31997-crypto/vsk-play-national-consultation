@@ -22,9 +22,9 @@ export function renderPledgeMobile(ctx) {
       <main class="pl-mobile-shell">
         <header class="pl-mobile-header">
           <div style="display:flex;align-items:center;gap:10px">
-            <img src="/static/assets/icons/accreditation.webp" alt="VSK Pledge" style="width:36px;height:36px;object-fit:contain">
+            <img src="/static/assets/icons/accreditation.webp" alt="VSK Action Wall" style="width:36px;height:36px;object-fit:contain">
             <div>
-              <strong style="font-family:var(--font-display);font-size:17px;color:var(--pl-navy)">VSK Pledge</strong>
+              <strong style="font-family:var(--font-display);font-size:17px;color:var(--pl-navy)">VSK Action Wall</strong>
               <div style="font-size:12px;color:var(--pl-ink-soft)">National Consultation</div>
             </div>
           </div>
@@ -32,7 +32,7 @@ export function renderPledgeMobile(ctx) {
         </header>
         <section class="pl-mobile-card">
           <span class="pl-badge pl-badge-teal" style="width:fit-content">Participant Entrance</span>
-          <h1 style="margin:0;font-family:var(--font-display);font-size:26px;color:var(--pl-navy)">Join VSK Pledge</h1>
+          <h1 style="margin:0;font-family:var(--font-display);font-size:26px;color:var(--pl-navy)">Join VSK Action Wall</h1>
           <p style="margin:0;font-size:14px;color:var(--pl-ink-soft);line-height:1.5">
             Scan the auditorium QR code or enter the 6-character session code below to share your commitment.
           </p>
@@ -62,9 +62,9 @@ export function renderPledgeMobile(ctx) {
       <main class="pl-mobile-shell">
         <header class="pl-mobile-header">
           <div style="display:flex;align-items:center;gap:10px">
-            <img src="/static/assets/icons/accreditation.webp" alt="VSK Pledge" style="width:34px;height:34px;object-fit:contain">
+            <img src="/static/assets/icons/accreditation.webp" alt="VSK Action Wall" style="width:34px;height:34px;object-fit:contain">
             <div>
-              <strong style="font-family:var(--font-display);font-size:16px;color:var(--pl-navy)">VSK Pledge</strong>
+              <strong style="font-family:var(--font-display);font-size:16px;color:var(--pl-navy)">VSK Action Wall</strong>
               <div style="font-size:12px;color:var(--pl-ink-soft)">Room <span class="num">${esc(code)}</span></div>
             </div>
           </div>

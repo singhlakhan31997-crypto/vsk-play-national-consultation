@@ -136,7 +136,7 @@ export function createMosaicController(root, ctx) {
       <div class="pl-wall-edge"></div>
       <header class="pl-wall-header">
         <div class="pl-wall-brand-text">
-          <div class="brand" id="pl-wall-brand">VSK PLEDGE</div>
+          <div class="brand" id="pl-wall-brand">VSK ACTION WALL</div>
           <div class="sub">A COLLECTIVE COMMITMENT</div>
         </div>
         <div class="pl-wall-header-right">

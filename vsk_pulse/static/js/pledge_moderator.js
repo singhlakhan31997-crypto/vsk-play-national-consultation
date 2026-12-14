@@ -17,11 +17,11 @@ export function renderPledgeModerator(ctx) {
       <main class="pl-mod-shell" style="max-width:520px;margin-top:40px">
         <div class="pl-mod-card">
           <div style="display:flex;justify-content:space-between;align-items:center">
-            <span class="pl-badge pl-badge-teal">VSK Pledge · Moderator</span>
+            <span class="pl-badge pl-badge-teal">VSK Action Wall · Moderator</span>
             <a class="pl-btn pl-btn-ghost pl-btn-sm" href="/">← Home</a>
           </div>
           <h1 style="margin:0;font-family:var(--font-display);font-size:26px;color:var(--pl-navy)">Moderator Sign In</h1>
-          <p style="margin:0;font-size:14px;color:var(--pl-ink-soft)">Enter the Moderator Key to create or manage a VSK Pledge session.</p>
+          <p style="margin:0;font-size:14px;color:var(--pl-ink-soft)">Enter the Moderator Key to create or manage a VSK Action Wall session.</p>
           <form id="pl-mod-login" style="display:grid;gap:12px">
             <input id="pl-mod-key-input" type="password" class="pl-input" placeholder="Moderator Key" required>
             <button type="submit" class="pl-btn pl-btn-teal">Unlock Moderator Panel →</button>
@@ -36,9 +36,9 @@ export function renderPledgeModerator(ctx) {
       <main class="pl-mod-shell">
         <header class="pl-mod-top">
           <div style="display:flex;align-items:center;gap:12px">
-            <img src="/static/assets/icons/accreditation.webp" alt="VSK Pledge" style="width:36px;height:36px;object-fit:contain">
+            <img src="/static/assets/icons/accreditation.webp" alt="VSK Action Wall" style="width:36px;height:36px;object-fit:contain">
             <div>
-              <strong style="font-family:var(--font-display);font-size:19px;color:var(--pl-navy)">VSK Pledge — Moderator Console</strong>
+              <strong style="font-family:var(--font-display);font-size:19px;color:var(--pl-navy)">VSK Action Wall — Moderator Console</strong>
               <div style="font-size:12px;color:var(--pl-ink-soft)">National Consultation · Living Wall</div>
             </div>
           </div>
