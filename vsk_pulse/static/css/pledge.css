@@ -391,6 +391,7 @@ html, body {
   display: none;
 }
 .pl-wall-screen.qr-mode .pl-wall-viewport {
+  inset: 0;
   padding: 0;
   flex: 1;
   display: flex;
