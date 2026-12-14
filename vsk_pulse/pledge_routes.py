@@ -154,6 +154,7 @@ def register_pledge_routes(app: web.Application, helpers: dict[str, Any]) -> Non
     fail = helpers["fail"]
     require = helpers["require"]
     require_moderator = helpers["require_moderator"]
+    log_dpdp_consent = helpers.get("log_dpdp_consent")
     is_moderator = helpers["is_moderator"]
     check_rate_limit = helpers["check_rate_limit"]
     states_uts: list[str] = helpers["STATES_UTS"]
@@ -399,6 +400,8 @@ def register_pledge_routes(app: web.Application, helpers: dict[str, Any]) -> Non
             )
         row = await db_one("SELECT * FROM pledges WHERE id=?", pid)
         pledge_obj = _serialize_pledge(row)
+        if wcfg.get("collectName") and wcfg.get("consentEnabled", True) and log_dpdp_consent:
+            await log_dpdp_consent("action_wall", code, pid, ent["name"], author_name, "", str(wcfg.get("consentText") or DEFAULT_CONSENT_TEXT))
 
         await broadcast_pledge(code, {
             "type": "pledge_new",

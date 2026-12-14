@@ -100,6 +100,38 @@ async def seed_default_event() -> None:
         "ON CONFLICT (id) DO NOTHING",
         ("evt-guwahati-2026", "VSK PLAY", "National Consultation 2026", "Guwahati, Assam", "active", time.time()),
     )
+    await DB.execute(
+        "CREATE TABLE IF NOT EXISTS dpdp_consents ("
+        "id TEXT PRIMARY KEY, "
+        "module TEXT NOT NULL, "
+        "session_code TEXT NOT NULL, "
+        "participant_ref TEXT NOT NULL DEFAULT '', "
+        "entity_name TEXT NOT NULL DEFAULT '', "
+        "display_name TEXT NOT NULL DEFAULT '', "
+        "designation TEXT NOT NULL DEFAULT '', "
+        "consent_text TEXT NOT NULL, "
+        "accepted INTEGER NOT NULL DEFAULT 1, "
+        "accepted_at REAL NOT NULL)"
+    )
+
+
+async def log_dpdp_consent(
+    module: str,
+    session_code: str,
+    participant_ref: str,
+    entity_name: str,
+    display_name: str,
+    designation: str,
+    consent_text: str,
+) -> None:
+    cid = f"dpc_{secrets.token_hex(8)}"
+    async with DB.write():
+        await DB.execute(
+            "INSERT INTO dpdp_consents "
+            "(id, module, session_code, participant_ref, entity_name, display_name, designation, consent_text, accepted, accepted_at) "
+            "VALUES (?,?,?,?,?,?,?,?,1,?)",
+            (cid, module, session_code, participant_ref, entity_name, display_name, designation, consent_text, time.time()),
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -903,6 +935,9 @@ async def api_join_session(req: web.Request) -> web.Response:
         "INSERT INTO participants (id, session_code, display_name, state_ut, institution, role, is_simulation, connected_at, last_seen_at) VALUES (?,?,?,?,?,?,?,?,?)",
         (pid, code, display_name, state_ut, institution, role, sess["is_simulation"], now, now),
     )
+    if (sess["settings"].get("requireName") or sess["settings"].get("requireDesignation")) and sess["settings"].get("consentEnabled", True):
+        c_txt = str(sess["settings"].get("consentText") or "Under the Digital Personal Data Protection (DPDP) Act, 2023, I voluntarily consent to the collection and use of my name/designation for this National Consultation session.")
+        await log_dpdp_consent("pulse", code, pid, state_ut, display_name, institution, c_txt)
     await broadcast_session(code)
     return web.json_response({"participantId": pid, "reconnected": False})
 
@@ -1794,6 +1829,7 @@ def create_app() -> web.Application:
         "DB": DB,
         "make_qr_svg": make_qr_svg,
         "MOD_KEY": MOD_KEY,
+        "log_dpdp_consent": log_dpdp_consent,
     })
 
     def _public_origin(req: web.Request) -> str:
@@ -1806,6 +1842,7 @@ def create_app() -> web.Application:
         "db_one": db_one,
         "db_rows": db_rows,
         "fail": fail,
+        "log_dpdp_consent": log_dpdp_consent,
         "require": require,
         "require_moderator": require_moderator,
         "is_moderator": is_moderator,

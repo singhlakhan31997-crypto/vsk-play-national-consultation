@@ -91,6 +91,7 @@ def register_rt2_routes(app: web.Application, helpers: dict[str, Any]) -> None:
     DB = helpers["DB"]
     make_qr_svg = helpers["make_qr_svg"]
     MOD_KEY = helpers["MOD_KEY"]
+    log_dpdp_consent = helpers.get("log_dpdp_consent")
 
     seed = _load_seed()
     entity_lookup, entity_list = _build_entity_map(seed)
@@ -410,6 +411,9 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)""",
             (pid, code, group_num, entity_name, entity_type, organisation, display_name, tok, now, now),
         )
+        if (sess["collect_name"] or collect_desig) and consent_req and log_dpdp_consent:
+            c_txt = str(cfg_obj.get("consentText") or "Under the Digital Personal Data Protection (DPDP) Act, 2023, I voluntarily consent to the collection and use of my name/designation for this Knowledge Exchange Lab session.")
+            await log_dpdp_consent("knowledge_exchange_lab", code, pid, entity_name, display_name, organisation, c_txt)
         _schedule_pulse(code, group_num)
         resp = web.json_response({
             "participantId": pid,
