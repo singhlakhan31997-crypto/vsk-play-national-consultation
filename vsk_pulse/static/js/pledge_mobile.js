@@ -159,6 +159,15 @@ export function renderPledgeMobile(ctx) {
               </label>
               <input id="pl-author-input" class="pl-input" type="text" maxlength="80" placeholder="e.g. Vivek Sharma" value="${esc(local.authorName || '')}" ${closed ? 'disabled' : ''}>
             </div>
+            ${snap.wallConfig?.consentEnabled !== false ? `
+              <label style="display:flex;align-items:flex-start;gap:10px;padding:12px;border-radius:12px;background:#EFF6FF;border:1.5px solid #BFDBFE;cursor:pointer;font-size:12.5px;line-height:1.45;color:var(--pl-navy)">
+                <input id="pl-consent-check" type="checkbox" ${local.consentAccepted ? 'checked' : ''} ${closed ? 'disabled' : ''} style="margin-top:3px;width:17px;height:17px;flex:none">
+                <span>
+                  <strong style="display:block;margin-bottom:2px;color:#1E40AF">DPDP Act, 2023 — Participant Consent *</strong>
+                  ${esc(snap.wallConfig?.consentText || 'Under the Digital Personal Data Protection (DPDP) Act, 2023, I voluntarily consent to the collection and live display of my name for this National Consultation session.')}
+                </span>
+              </label>
+            ` : ''}
           ` : ''}
 
           <div>
@@ -280,6 +289,13 @@ export function bindPledgeMobile(root, ctx) {
     });
   }
 
+  const consentChk = root.querySelector('#pl-consent-check');
+  if (consentChk) {
+    consentChk.addEventListener('change', () => {
+      local.consentAccepted = consentChk.checked;
+    });
+  }
+
   const form = root.querySelector('#pl-submit-form');
   if (form) {
     form.addEventListener('submit', async (ev) => {
@@ -297,6 +313,12 @@ export function bindPledgeMobile(root, ctx) {
         rerender();
         return;
       }
+      const needsConsent = Boolean(ctx.snap?.wallConfig?.collectName && ctx.snap?.wallConfig?.consentEnabled !== false);
+      if (needsConsent && !local.consentAccepted) {
+        local.errorMsg = 'Please accept the DPDP consent notice before submitting.';
+        rerender();
+        return;
+      }
       if (!local.idemKey) local.idemKey = makeIdemKey();
       local.submitting = true;
       rerender();
@@ -308,6 +330,7 @@ export function bindPledgeMobile(root, ctx) {
           body: JSON.stringify({
             entityId: local.entityId,
             authorName: (local.authorName || '').trim(),
+            consentAccepted: Boolean(local.consentAccepted),
             pledgeText: local.draftText,
             idempotencyKey: local.idemKey,
           }),

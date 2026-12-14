@@ -374,8 +374,17 @@ export function renderStudio({ code, modKey, sessions, snap, meta, connected, ti
             <button type="button" class="btn btn-sm ${st.results_visible ? 'btn-ghost' : 'btn-sun'}" data-ctrl="toggle_results" title="Show or hide live results on the Auditorium screen">${st.results_visible ? '👁 Results Shown' : '🙈 Results Hidden'}</button>
             <button type="button" class="btn btn-sm ${snap.settings?.requireName ? 'btn-amber' : 'btn-ghost'}" id="toggle-name-btn" data-ctrl="toggle_require_name" title="Show or hide Name field on participant join screen">${snap.settings?.requireName ? '👤 Name: ON' : '👤 Name: OFF'}</button>
             <button type="button" class="btn btn-sm ${snap.settings?.requireDesignation ? 'btn-amber' : 'btn-ghost'}" id="toggle-desig-btn" data-ctrl="toggle_require_designation" title="Show or hide Designation field on participant join screen">${snap.settings?.requireDesignation ? '🪪 Designation: ON' : '🪪 Designation: OFF'}</button>
+            <button type="button" class="btn btn-sm ${snap.settings?.consentEnabled !== false ? 'btn-mint' : 'btn-ghost'}" id="toggle-consent-btn" data-ctrl="toggle_consent" title="Require DPDP Consent when collecting Name or Designation">${snap.settings?.consentEnabled !== false ? '🛡️ DPDP Consent: ON' : '🛡️ DPDP Consent: OFF'}</button>
           </div>
         </div>
+        ${(snap.settings?.requireName || snap.settings?.requireDesignation) ? `
+          <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
+            <label style="flex:1;min-width:260px;font-size:12px;font-weight:700;color:var(--ink)">DPDP Consent Notice (Shown when Name/Designation is ON)
+              <input id="pulse-consent-text" class="input" maxlength="600" style="margin-top:4px;font-size:12px" value="${escapeHtml(snap.settings?.consentText || 'Under the Digital Personal Data Protection (DPDP) Act, 2023, I voluntarily consent to the collection and use of my name/designation for this National Consultation session.')}">
+            </label>
+            <button type="button" class="btn btn-sm btn-primary" id="pulse-save-consent">Save Consent</button>
+          </div>
+        ` : ''}
       </section>
 
       <!-- Right Tabbed Inspector: Moderation | Summary | Share & Export -->
@@ -564,6 +573,20 @@ export function bindStudio(root, ctx) {
         ctx.rerender();
       }
     });
+  });
+
+  root.querySelector('#pulse-save-consent')?.addEventListener('click', async () => {
+    const txt = root.querySelector('#pulse-consent-text')?.value?.trim() || '';
+    const key = ctx.modKey || sessionStorage.getItem('vsk-pulse-mod-key') || 'vsk2026';
+    const res = await fetch(`/api/pulse/sessions/${encodeURIComponent(ctx.snap.code)}/control`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Moderator-Key': key },
+      body: JSON.stringify({ act: 'set_consent_text', consentText: txt }),
+    });
+    if (res.ok) {
+      toast('DPDP Consent text saved!');
+      await ctx.refresh?.();
+    }
   });
 
   root.querySelector('#imp-open-btn')?.addEventListener('click', () => {

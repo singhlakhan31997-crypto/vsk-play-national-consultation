@@ -389,13 +389,17 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
             return web.json_response({"error": f"Unknown State/UT/CAB: {entity_name}"}, status=400)
 
         group_num, entity_type = mapped
-        collect_desig = bool(json.loads(sess.get("config_json") or "{}").get("collectDesignation", False))
+        cfg_obj = json.loads(sess.get("config_json") or "{}")
+        collect_desig = bool(cfg_obj.get("collectDesignation", False))
+        consent_req = bool(cfg_obj.get("consentEnabled", True))
         organisation = _clean_rt2_text(body.get("designation") or body.get("organisation"), 100) if collect_desig else ""
         display_name = _clean_rt2_text(body.get("displayName"), 80) if sess["collect_name"] else ""
         if sess["collect_name"] and not display_name:
             return web.json_response({"error": "Please enter your name."}, status=400)
         if collect_desig and not organisation:
             return web.json_response({"error": "Please enter your designation."}, status=400)
+        if (sess["collect_name"] or collect_desig) and consent_req and not bool(body.get("consentAccepted")):
+            return web.json_response({"error": "Please accept the DPDP consent notice to join."}, status=400)
 
         pid = f"P-{secrets.token_hex(5).upper()}"
         tok = secrets.token_urlsafe(16)
@@ -439,6 +443,8 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
             "status": sess["status"],
             "collectName": bool(sess["collect_name"]),
             "collectDesignation": bool(cfg_obj.get("collectDesignation", False)),
+            "consentEnabled": bool(cfg_obj.get("consentEnabled", True)),
+            "consentText": str(cfg_obj.get("consentText") or "Under the Digital Personal Data Protection (DPDP) Act, 2023, I voluntarily consent to the collection and use of my name/designation for this Knowledge Exchange Lab session."),
             "voiceEnabled": bool(sess["voice_enabled"]),
             "allowEdit": bool(sess["allow_edit"]),
             "joiningOpen": bool(sess["joining_open"]),
@@ -870,10 +876,14 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
         if body.get("regeneratePresenterCode"):
             fields.append("presenter_code = ?")
             vals.append(_gen_code(6))
-        if any(k in body for k in ("leadCanPresent", "spotlightGroup", "spotlightAuto", "spotlightSeconds", "fullPresView", "questionsLocked", "collectDesignation")):
+        if any(k in body for k in ("leadCanPresent", "spotlightGroup", "spotlightAuto", "spotlightSeconds", "fullPresView", "questionsLocked", "collectDesignation", "consentEnabled", "consentText")):
             cfg_obj = json.loads(sess.get("config_json") or "{}")
             if "collectDesignation" in body:
                 cfg_obj["collectDesignation"] = bool(body["collectDesignation"])
+            if "consentEnabled" in body:
+                cfg_obj["consentEnabled"] = bool(body["consentEnabled"])
+            if "consentText" in body:
+                cfg_obj["consentText"] = _clean_rt2_text(body["consentText"], 600)
             if "leadCanPresent" in body:
                 cfg_obj["leadCanPresent"] = bool(body["leadCanPresent"])
             if "fullPresView" in body:

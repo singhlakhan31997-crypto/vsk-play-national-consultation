@@ -192,6 +192,9 @@ export function renderPledgeModerator(ctx) {
                 <button type="button" class="pl-btn pl-btn-sm ${snap.wallConfig?.collectName ? 'pl-btn-mustard' : 'pl-btn-ghost'}" id="pl-wc-collect-name" title="Show or hide Name field on participant mobile form">
                   ${snap.wallConfig?.collectName ? '👤 Collect Name: ON' : '👤 Collect Name: OFF'}
                 </button>
+                <button type="button" class="pl-btn pl-btn-sm ${snap.wallConfig?.consentEnabled !== false ? 'pl-btn-teal' : 'pl-btn-ghost'}" id="pl-wc-consent" title="Require DPDP Consent when collecting participant Name">
+                  ${snap.wallConfig?.consentEnabled !== false ? '🛡️ DPDP Consent: ON' : '🛡️ DPDP Consent: OFF'}
+                </button>
                 <button type="button" class="pl-btn pl-btn-sm ${snap.paused ? 'pl-btn-teal' : 'pl-btn-ghost'}" data-pl-cmd="${snap.paused ? 'resume' : 'pause'}">
                   ${snap.paused ? '▶ Resume Wall' : '⏸ Pause Wall'}
                 </button>
@@ -232,6 +235,16 @@ export function renderPledgeModerator(ctx) {
                   <label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input id="pl-wc-qr" type="checkbox" ${wc.showQrOverlay !== false ? 'checked' : ''}> QR Overlay</label>
                   <label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input id="pl-wc-long" type="checkbox" ${wc.longPledgeSpotlight !== false ? 'checked' : ''}> Long Spotlight</label>
                 </div>
+                ${wc.collectName ? `
+                  <div style="padding-top:8px;border-top:1px solid var(--pl-line);display:grid;gap:6px">
+                    <label style="font-size:12px;font-weight:700;color:var(--pl-navy)">DPDP Consent Notice (Shown to Participants when Name is ON)
+                      <textarea id="pl-wc-consent-text" class="pl-textarea" rows="2" maxlength="600" style="margin-top:4px;font-size:12px;min-height:54px">${esc(wc.consentText || 'Under the Digital Personal Data Protection (DPDP) Act, 2023, I voluntarily consent to the collection and live display of my name for this National Consultation session.')}</textarea>
+                    </label>
+                    <div>
+                      <button type="button" id="pl-wc-save-consent" class="pl-btn pl-btn-teal pl-btn-sm">Save Consent Text</button>
+                    </div>
+                  </div>
+                ` : ''}
               `;
             })()}
           </section>
@@ -379,6 +392,8 @@ export function bindPledgeModerator(root, ctx) {
       showAuthor: Boolean(root.querySelector('#pl-wc-author')?.checked),
       showState: Boolean(root.querySelector('#pl-wc-state')?.checked),
       collectName: Boolean(ctx.snap?.wallConfig?.collectName),
+      consentEnabled: ctx.snap?.wallConfig?.consentEnabled !== false,
+      consentText: root.querySelector('#pl-wc-consent-text')?.value ?? ctx.snap?.wallConfig?.consentText ?? '',
       displayMode: ctx.snap?.wallConfig?.displayMode === 'pledges' ? 'pledges' : 'qr',
       showQrOverlay: Boolean(root.querySelector('#pl-wc-qr')?.checked),
       longPledgeSpotlight: Boolean(root.querySelector('#pl-wc-long')?.checked),
@@ -429,7 +444,18 @@ export function bindPledgeModerator(root, ctx) {
   }
   const wcCollectNameBtn = root.querySelector('#pl-wc-collect-name');
   if (wcCollectNameBtn) {
-    wcCollectNameBtn.addEventListener('click', () => pushWallConfig({ collectName: !Boolean(ctx.snap?.wallConfig?.collectName) }));
+    wcCollectNameBtn.addEventListener('click', () => {
+      const nextCollect = !Boolean(ctx.snap?.wallConfig?.collectName);
+      pushWallConfig({ collectName: nextCollect, ...(nextCollect ? { consentEnabled: true } : {}) });
+    });
+  }
+  const wcConsentBtn = root.querySelector('#pl-wc-consent');
+  if (wcConsentBtn) {
+    wcConsentBtn.addEventListener('click', () => pushWallConfig({ consentEnabled: ctx.snap?.wallConfig?.consentEnabled === false }));
+  }
+  const wcSaveConsentBtn = root.querySelector('#pl-wc-save-consent');
+  if (wcSaveConsentBtn) {
+    wcSaveConsentBtn.addEventListener('click', () => pushWallConfig());
   }
 
   const settingsForm = root.querySelector('#pl-settings-form');

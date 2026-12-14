@@ -894,6 +894,9 @@ async def api_join_session(req: web.Request) -> web.Response:
         # Allow custom institution/state if non-empty, or validate list when matches
         pass
 
+    if (sess["settings"].get("requireName") or sess["settings"].get("requireDesignation")) and sess["settings"].get("consentEnabled", True):
+        require(bool(body.get("consentAccepted")), "Please accept the DPDP consent notice to continue.")
+
     pid = "p_" + secrets.token_hex(6)
     now = time.time()
     await DB.execute(
@@ -1313,13 +1316,31 @@ async def api_session_control(req: web.Request) -> web.Response:
 
     elif act == "toggle_require_name":
         settings = dict(sess.get("settings") or {})
-        settings["requireName"] = not bool(settings.get("requireName", False))
+        next_val = not bool(settings.get("requireName", False))
+        settings["requireName"] = next_val
+        if next_val and "consentEnabled" not in settings:
+            settings["consentEnabled"] = True
         async with DB.write():
             await DB.execute("UPDATE sessions SET settings_json=? WHERE code=?", (json.dumps(settings), code))
 
     elif act == "toggle_require_designation":
         settings = dict(sess.get("settings") or {})
-        settings["requireDesignation"] = not bool(settings.get("requireDesignation", False))
+        next_val = not bool(settings.get("requireDesignation", False))
+        settings["requireDesignation"] = next_val
+        if next_val and "consentEnabled" not in settings:
+            settings["consentEnabled"] = True
+        async with DB.write():
+            await DB.execute("UPDATE sessions SET settings_json=? WHERE code=?", (json.dumps(settings), code))
+
+    elif act == "toggle_consent":
+        settings = dict(sess.get("settings") or {})
+        settings["consentEnabled"] = not bool(settings.get("consentEnabled", True))
+        async with DB.write():
+            await DB.execute("UPDATE sessions SET settings_json=? WHERE code=?", (json.dumps(settings), code))
+
+    elif act == "set_consent_text":
+        settings = dict(sess.get("settings") or {})
+        settings["consentText"] = sanitize_text(body.get("consentText") or "", 600)
         async with DB.write():
             await DB.execute("UPDATE sessions SET settings_json=? WHERE code=?", (json.dumps(settings), code))
 

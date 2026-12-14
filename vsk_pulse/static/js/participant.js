@@ -73,6 +73,15 @@ export function renderParticipant({ code, snap, meta, connected, local }) {
                 <input id="p-inst" class="input" maxlength="80" placeholder="e.g. State MIS Lead / Director" required>
               </label>
             ` : ''}
+            ${((reqName || reqDesig) && snap.settings?.consentEnabled !== false) ? `
+              <label style="display:flex;align-items:flex-start;gap:10px;padding:11px 12px;border-radius:12px;background:#EFF6FF;border:1.5px solid #BFDBFE;cursor:pointer;font-size:12.5px;line-height:1.45;margin-bottom:12px;color:var(--ink)">
+                <input id="p-consent-check" type="checkbox" required style="margin-top:3px;width:17px;height:17px;flex-shrink:0">
+                <span>
+                  <strong style="display:block;margin-bottom:2px;color:#1E40AF">DPDP Act, 2023 — Participant Consent *</strong>
+                  ${escapeHtml(snap.settings?.consentText || 'Under the Digital Personal Data Protection (DPDP) Act, 2023, I voluntarily consent to the collection and use of my name/designation for this National Consultation session.')}
+                </span>
+              </label>
+            ` : ''}
             <button type="submit" class="btn btn-primary btn-lg" style="width:100%">Join Consultation →</button>
           </form>
         </section>
@@ -310,6 +319,7 @@ export function bindParticipant(root, ctx) {
       stateUt: root.querySelector('#p-state')?.value || '',
       displayName: root.querySelector('#p-name')?.value.trim() || '',
       institution: root.querySelector('#p-inst')?.value.trim() || '',
+      consentAccepted: Boolean(root.querySelector('#p-consent-check')?.checked),
     });
   });
 

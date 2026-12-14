@@ -49,6 +49,11 @@ def build_pledge_entities(states_uts: list[str]) -> tuple[list[dict[str, Any]], 
     return entities, by_id
 
 
+DEFAULT_CONSENT_TEXT = (
+    "Under the Digital Personal Data Protection (DPDP) Act, 2023, I voluntarily consent to the "
+    "collection and live display of my name for this National Consultation session."
+)
+
 DEFAULT_WALL_CONFIG: dict[str, Any] = {
     "baseSpeed": 25,
     "globalSpeed": 1.0,
@@ -60,6 +65,8 @@ DEFAULT_WALL_CONFIG: dict[str, Any] = {
     "showState": True,
     "showAuthor": True,
     "collectName": False,
+    "consentEnabled": True,
+    "consentText": DEFAULT_CONSENT_TEXT,
     "displayMode": "qr",
     "showQrOverlay": True,
     "layoutMode": "auto",
@@ -98,6 +105,8 @@ def _merge_wall_config(raw_json: str | None, patch: dict[str, Any] | None = None
     cfg["showState"] = bool(cfg.get("showState", True))
     cfg["showAuthor"] = bool(cfg.get("showAuthor", True))
     cfg["collectName"] = bool(cfg.get("collectName", False))
+    cfg["consentEnabled"] = bool(cfg.get("consentEnabled", True))
+    cfg["consentText"] = _clean_pledge_text(str(cfg.get("consentText") or DEFAULT_CONSENT_TEXT), 600) or DEFAULT_CONSENT_TEXT
     cfg["displayMode"] = cfg["displayMode"] if cfg.get("displayMode") in ("qr", "pledges") else "qr"
     cfg["showQrOverlay"] = bool(cfg.get("showQrOverlay", True))
     cfg["longPledgeSpotlight"] = bool(cfg.get("longPledgeSpotlight", True))
@@ -377,6 +386,8 @@ def register_pledge_routes(app: web.Application, helpers: dict[str, Any]) -> Non
         pid = f"plg_{secrets.token_hex(8)}"
         mod_status = "approved" if sess["auto_approve"] else "pending"
         wcfg = _merge_wall_config(sess.get("settings_json"))
+        if wcfg.get("collectName") and wcfg.get("consentEnabled", True):
+            require(bool(body.get("consentAccepted")), "Please accept the DPDP consent notice before submitting.")
         author_name = re.sub(r"[\x00-\x1f\x7f]", "", str(body.get("authorName") or "")).strip()[:80] if wcfg.get("collectName") else ""
         now = time.time()
 

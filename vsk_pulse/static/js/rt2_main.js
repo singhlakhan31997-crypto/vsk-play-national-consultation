@@ -473,10 +473,19 @@ async function runModerator(initialCode) {
               <b style="font-size:11px;text-transform:uppercase;color:var(--ink-soft);margin-right:2px">Fields &amp; Slides:</b>
               <button class="btn btn-sm ${s.collectName ? 'btn-gold' : 'btn-ghost'}" id="mc-collect-name" title="Show or hide Participant Name on join screen">Name: ${s.collectName ? 'ON' : 'OFF'}</button>
               <button class="btn btn-sm ${s.collectDesignation ? 'btn-gold' : 'btn-ghost'}" id="mc-collect-desig" title="Show or hide Designation on join screen">Designation: ${s.collectDesignation ? 'ON' : 'OFF'}</button>
+              <button class="btn btn-sm ${s.consentEnabled !== false ? 'btn-green' : 'btn-ghost'}" id="mc-consent" title="Require DPDP Consent when collecting Name or Designation">DPDP Consent: ${s.consentEnabled !== false ? 'ON' : 'OFF'}</button>
               <button class="btn btn-sm ${s.leadCanPresent ? 'btn-green' : 'btn-ghost'}" id="mc-lead-pres" title="Allow Lead State delegates to control slides directly from their screen">Lead Slides: ${s.leadCanPresent ? 'ON' : 'OFF'}</button>
               <button class="btn btn-sm ${s.fullPresView ? 'btn-green' : 'btn-ghost'}" id="mc-full-pres" title="Hide auditorium headers/margins during presentation so only the full PPT slide is shown">Full PPT: ${s.fullPresView ? 'ON' : 'OFF'}</button>
             </div>
           </div>
+          ${(s.collectName || s.collectDesignation) ? `
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;padding-top:10px;border-top:1px solid var(--line-soft)">
+              <label style="flex:1;min-width:260px;font-size:12px;font-weight:700;color:var(--ink)">DPDP Consent Notice (Shown when Name/Designation is ON)
+                <input class="input" id="mc-consent-text" maxlength="600" style="margin-top:4px;font-size:12px" value="${esc(s.consentText || 'Under the Digital Personal Data Protection (DPDP) Act, 2023, I voluntarily consent to the collection and use of my name/designation for this Knowledge Exchange Lab session.')}">
+              </label>
+              <button type="button" class="btn btn-sm btn-sun" id="mc-save-consent">Save Consent</button>
+            </div>
+          ` : ''}
 
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:10px;border-top:1px solid var(--line-soft)">
             <b style="font-size:11px;text-transform:uppercase;color:var(--ink-soft)">Auditorium Mode:</b>
@@ -698,9 +707,13 @@ async function runModerator(initialCode) {
     const lockQBtn = document.getElementById('mc-lock-q');
     if (lockQBtn) lockQBtn.onclick = () => ctrl({ questionsLocked: !s.questionsLocked });
     const collectNameBtn = document.getElementById('mc-collect-name');
-    if (collectNameBtn) collectNameBtn.onclick = () => ctrl({ collectName: !s.collectName });
+    if (collectNameBtn) collectNameBtn.onclick = () => ctrl({ collectName: !s.collectName, ...(!s.collectName ? { consentEnabled: true } : {}) });
     const collectDesigBtn = document.getElementById('mc-collect-desig');
-    if (collectDesigBtn) collectDesigBtn.onclick = () => ctrl({ collectDesignation: !s.collectDesignation });
+    if (collectDesigBtn) collectDesigBtn.onclick = () => ctrl({ collectDesignation: !s.collectDesignation, ...(!s.collectDesignation ? { consentEnabled: true } : {}) });
+    const consentBtn = document.getElementById('mc-consent');
+    if (consentBtn) consentBtn.onclick = () => ctrl({ consentEnabled: s.consentEnabled === false });
+    const saveConsentBtn = document.getElementById('mc-save-consent');
+    if (saveConsentBtn) saveConsentBtn.onclick = () => ctrl({ consentText: document.getElementById('mc-consent-text')?.value || '' });
     document.getElementById('mc-regen-pres').onclick = () => ctrl({ regeneratePresenterCode: true });
     const spPrev = document.getElementById('mc-slide-prev');
     const spNext = document.getElementById('mc-slide-next');
@@ -1132,6 +1145,15 @@ async function runParticipant(code) {
                 <input class="input" id="pt-org" required placeholder="e.g. State MIS Lead / Director">
               </label>
             ` : ''}
+            ${((s.collectName || s.collectDesignation) && s.consentEnabled !== false) ? `
+              <label style="display:flex;align-items:flex-start;gap:10px;padding:11px 12px;border-radius:12px;background:#EFF6FF;border:1.5px solid #BFDBFE;cursor:pointer;font-size:12.5px;line-height:1.45;margin-bottom:10px;color:var(--ink)">
+                <input id="pt-consent-check" type="checkbox" required style="margin-top:3px;width:17px;height:17px;flex-shrink:0">
+                <span>
+                  <strong style="display:block;margin-bottom:2px;color:#1E40AF">DPDP Act, 2023 — Participant Consent *</strong>
+                  ${esc(s.consentText || 'Under the Digital Personal Data Protection (DPDP) Act, 2023, I voluntarily consent to the collection and use of my name/designation for this Knowledge Exchange Lab session.')}
+                </span>
+              </label>
+            ` : ''}
             <button type="submit" class="btn btn-lg" ${s.joiningOpen ? '' : 'disabled'}>${s.joiningOpen ? 'Join Knowledge Exchange Lab →' : 'Joining Closed'}</button>
           </form>
           <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line-soft)">
@@ -1170,6 +1192,7 @@ async function runParticipant(code) {
             entityName: document.getElementById('pt-entity').value,
             designation: s.collectDesignation ? (document.getElementById('pt-org')?.value || '') : '',
             displayName: s.collectName ? (document.getElementById('pt-name')?.value || '') : '',
+            consentAccepted: Boolean(document.getElementById('pt-consent-check')?.checked),
           }),
         });
         token = res.token;
