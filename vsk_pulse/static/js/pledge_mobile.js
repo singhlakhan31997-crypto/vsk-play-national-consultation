@@ -105,9 +105,9 @@ export function renderPledgeMobile(ctx) {
     <main class="pl-mobile-shell">
       <header class="pl-mobile-header">
         <div style="display:flex;align-items:center;gap:10px">
-          <img src="/static/assets/icons/accreditation.webp" alt="VSK Pledge" style="width:34px;height:34px;object-fit:contain">
+          <img src="/static/assets/icons/accreditation.webp" alt="VSK Action Wall" style="width:34px;height:34px;object-fit:contain">
           <div>
-            <strong style="font-family:var(--font-display);font-size:16px;color:var(--pl-navy)">VSK Pledge</strong>
+            <strong style="font-family:var(--font-display);font-size:16px;color:var(--pl-navy)">VSK Action Wall</strong>
             <div style="font-size:12px;color:var(--pl-ink-soft)">National Consultation · <span class="num">${esc(code)}</span></div>
           </div>
         </div>
@@ -119,7 +119,7 @@ export function renderPledgeMobile(ctx) {
           <span class="pl-badge pl-badge-amber" style="margin-bottom:8px">Our Collective Promise</span>
           <h1 style="margin:0;font-family:var(--font-display);font-size:24px;color:var(--pl-navy)">Share Your Commitment</h1>
           <p style="margin:4px 0 0;font-size:13px;color:var(--pl-ink-soft);line-height:1.45">
-            Select your State, UT, or Autonomous Body and write your commitment for the collective mosaic.
+            Select your State, UT, or Autonomous Body and write your commitment for the VSK Action Wall.
           </p>
         </div>
 

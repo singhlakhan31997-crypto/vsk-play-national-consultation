@@ -1132,7 +1132,7 @@ async function runParticipant(code) {
                 <input class="input" id="pt-org" required placeholder="e.g. State MIS Lead / Director">
               </label>
             ` : ''}
-            <button type="submit" class="btn btn-lg" ${s.joiningOpen ? '' : 'disabled'}>${s.joiningOpen ? 'Join Roundtable →' : 'Joining Closed'}</button>
+            <button type="submit" class="btn btn-lg" ${s.joiningOpen ? '' : 'disabled'}>${s.joiningOpen ? 'Join Knowledge Exchange Lab →' : 'Joining Closed'}</button>
           </form>
           <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line-soft)">
             <button type="button" class="btn btn-ghost btn-sm" id="pt-resume-toggle">Already joined? Resume with Participant ID</button>
