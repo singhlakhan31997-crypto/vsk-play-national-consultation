@@ -47,33 +47,33 @@ export function renderPledgeModerator(ctx) {
 
         <div class="pl-mod-grid">
           <section class="pl-mod-card">
-            <h2 style="margin:0;font-family:var(--font-display);font-size:20px;color:var(--pl-navy)">Create Pledge Session</h2>
+            <h2 style="margin:0;font-family:var(--font-display);font-size:20px;color:var(--pl-navy)">Create Action Wall Session</h2>
             <form id="pl-create-form" style="display:grid;gap:12px">
               <label style="font-size:13px;font-weight:700">Session Title
-                <input id="pl-new-title" class="pl-input" value="National Consultation — Collective Pledge" required>
+                <input id="pl-new-title" class="pl-input" value="National Consultation — VSK Action Wall" required>
               </label>
-              <label style="font-size:13px;font-weight:700">Max Characters per Pledge
+              <label style="font-size:13px;font-weight:700">Max Characters per Entry
                 <input id="pl-new-chars" type="number" min="200" max="3000" class="pl-input" value="1500">
               </label>
               <label style="font-size:13px;font-weight:700">Reading Speed (WPM)
                 <input id="pl-new-wpm" type="number" min="80" max="300" class="pl-input" value="150">
               </label>
               <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;cursor:pointer">
-                <input id="pl-new-auto" type="checkbox" checked> Auto-approve incoming pledges
+                <input id="pl-new-auto" type="checkbox" checked> Auto-approve incoming entries
               </label>
               <button type="submit" class="pl-btn pl-btn-teal">Create &amp; Launch Session →</button>
             </form>
           </section>
 
           <section class="pl-mod-card">
-            <h2 style="margin:0;font-family:var(--font-display);font-size:20px;color:var(--pl-navy)">Recent Pledge Sessions</h2>
+            <h2 style="margin:0;font-family:var(--font-display);font-size:20px;color:var(--pl-navy)">Recent Action Wall Sessions</h2>
             ${sessions.length ? `
               <div style="display:grid;gap:10px">
                 ${sessions.map((s) => `
                   <div class="pl-pledge-row" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
                     <div>
                       <strong style="font-size:15px">${esc(s.title)}</strong>
-                      <div style="font-size:12px;color:var(--pl-ink-soft)">Code: <b class="num">${esc(s.code)}</b> · ${s.totalPledges} pledges · ${s.entityCount} entities</div>
+                      <div style="font-size:12px;color:var(--pl-ink-soft)">Code: <b class="num">${esc(s.code)}</b> · ${s.totalPledges} entries · ${s.entityCount} entities</div>
                     </div>
                     <div style="display:flex;gap:8px;flex-wrap:wrap">
                       <a class="pl-btn pl-btn-sm pl-btn-teal" href="/pledge/moderator/${esc(s.code)}">Manage</a>
@@ -84,7 +84,7 @@ export function renderPledgeModerator(ctx) {
                   </div>
                 `).join('')}
               </div>
-            ` : `<p style="margin:0;color:var(--pl-ink-soft);font-size:14px">No pledge sessions yet. Create one on the left.</p>`}
+            ` : `<p style="margin:0;color:var(--pl-ink-soft);font-size:14px">No Action Wall sessions yet. Create one on the left.</p>`}
           </section>
         </div>
       </main>
@@ -122,14 +122,14 @@ export function renderPledgeModerator(ctx) {
           </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <a class="pl-btn pl-btn-mustard pl-btn-sm" target="_blank" rel="noopener" href="${displayUrl}">📺 Open Auditorium Mosaic ↗</a>
+          <a class="pl-btn pl-btn-mustard pl-btn-sm" target="_blank" rel="noopener" href="${displayUrl}">📺 Open Action Wall ↗</a>
           <button type="button" class="pl-btn pl-btn-ghost pl-btn-sm" data-pl-cmd="fullscreen">⛶ Fullscreen Display</button>
           <a class="pl-btn pl-btn-ghost pl-btn-sm" href="/pledge/moderator">All Sessions</a>
         </div>
       </header>
 
       <section class="pl-mod-kpis">
-        <div class="pl-mod-kpi"><small>Total Pledges</small><b class="num">${st.totalPledges || 0}</b></div>
+        <div class="pl-mod-kpi"><small>Total Entries</small><b class="num">${st.totalPledges || 0}</b></div>
         <div class="pl-mod-kpi"><small>Approved</small><b class="num" style="color:var(--pl-teal)">${st.approvedPledges || 0}</b></div>
         <div class="pl-mod-kpi"><small>Pending Review</small><b class="num" style="color:#B45309">${st.pendingPledges || 0}</b></div>
         <div class="pl-mod-kpi"><small>Displayed</small><b class="num">${st.displayedPledges || 0} (${coveragePct}%)</b></div>
@@ -152,7 +152,7 @@ export function renderPledgeModerator(ctx) {
             <form id="pl-settings-form" style="display:grid;gap:8px">
               <label style="font-size:12px;font-weight:700">Submissions
                 <select id="pl-set-status" class="pl-select">
-                  <option value="open" ${snap.status === 'open' ? 'selected' : ''}>Open (Accepting Pledges)</option>
+                  <option value="open" ${snap.status === 'open' ? 'selected' : ''}>Open (Accepting Entries)</option>
                   <option value="closed" ${snap.status === 'closed' ? 'selected' : ''}>Closed</option>
                 </select>
               </label>
@@ -179,14 +179,14 @@ export function renderPledgeModerator(ctx) {
         <div style="display:grid;gap:14px;min-width:0">
           <section class="pl-mod-card" id="pl-wall-controls">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
-              <strong style="font-family:var(--font-display);font-size:16px;color:var(--pl-navy)">Pledge Wall Controls (Live Sync)</strong>
+              <strong style="font-family:var(--font-display);font-size:16px;color:var(--pl-navy)">Action Wall Controls (Live Sync)</strong>
               <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
                 <div style="display:inline-flex;border-radius:10px;overflow:hidden;border:1px solid rgba(23,62,85,.18);background:#fff">
                   <button type="button" class="pl-btn pl-btn-sm ${(snap.wallConfig?.displayMode || 'qr') === 'qr' ? 'pl-btn-teal' : 'pl-btn-ghost'}" id="pl-wc-mode-qr" style="border-radius:0;border:none" title="Show giant Joining QR on Auditorium Screen">
                     📱 Show QR
                   </button>
-                  <button type="button" class="pl-btn pl-btn-sm ${snap.wallConfig?.displayMode === 'pledges' ? 'pl-btn-mustard' : 'pl-btn-ghost'}" id="pl-wc-mode-pledges" style="border-radius:0;border:none" title="Show Infinite Living Pledge Wall on Auditorium Screen">
-                    🧱 Show Pledges
+                  <button type="button" class="pl-btn pl-btn-sm ${snap.wallConfig?.displayMode === 'pledges' ? 'pl-btn-mustard' : 'pl-btn-ghost'}" id="pl-wc-mode-pledges" style="border-radius:0;border:none" title="Show Infinite Living Action Wall on Auditorium Screen">
+                    🧱 Show Action Wall
                   </button>
                 </div>
                 <button type="button" class="pl-btn pl-btn-sm ${snap.wallConfig?.collectName ? 'pl-btn-mustard' : 'pl-btn-ghost'}" id="pl-wc-collect-name" title="Show or hide Name field on participant mobile form">
@@ -238,7 +238,7 @@ export function renderPledgeModerator(ctx) {
 
           <section class="pl-mod-card">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
-            <h2 style="margin:0;font-family:var(--font-display);font-size:20px;color:var(--pl-navy)">Incoming Pledges (${visiblePledges.length})</h2>
+            <h2 style="margin:0;font-family:var(--font-display);font-size:20px;color:var(--pl-navy)">Incoming Entries (${visiblePledges.length})</h2>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <input id="pl-mod-search" class="pl-input" style="width:180px;padding:7px 10px;font-size:13px" placeholder="Search text or State…" value="${esc(local.modSearch || '')}">
               <select id="pl-mod-entity-filter" class="pl-select" style="width:180px;padding:7px 10px;font-size:13px">
@@ -297,7 +297,7 @@ export function bindPledgeModerator(root, ctx) {
   root.querySelectorAll('[data-pl-sess-rename]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const scode = btn.dataset.plSessRename;
-      const nextTitle = prompt('Rename Pledge Session:', btn.dataset.title || '')?.trim();
+      const nextTitle = prompt('Rename Action Wall Session:', btn.dataset.title || '')?.trim();
       if (!nextTitle) return;
       const res = await fetch(`/api/pledge/sessions/${encodeURIComponent(scode)}/rename`, {
         method: 'POST',
@@ -323,7 +323,7 @@ export function bindPledgeModerator(root, ctx) {
     root.querySelectorAll('[data-pl-sess-del]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const scode = btn.dataset.plSessDel;
-        if (!confirm(`Delete Pledge session ${scode} permanently?`)) return;
+        if (!confirm(`Delete Action Wall session ${scode} permanently?`)) return;
         const res = await fetch(`/api/pledge/sessions/${encodeURIComponent(scode)}`, {
           method: 'DELETE',
           headers: { 'X-Moderator-Key': modKey },

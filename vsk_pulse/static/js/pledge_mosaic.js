@@ -143,14 +143,14 @@ export function createMosaicController(root, ctx) {
           <div class="pl-wall-live">
             <span class="pl-live-dot" id="pl-wall-live-dot"></span>
             <span id="pl-wall-live-txt">● LIVE</span>
-            <span id="pl-wall-count" style="opacity:0.8">0 PLEDGES</span>
+            <span id="pl-wall-count" style="opacity:0.8">0 ACTIONS</span>
             <span id="pl-wall-pause-badge" style="color:#EBC568;display:none">· PAUSED</span>
           </div>
           <div class="pl-wall-qr-pill" id="pl-wall-qr-pill">
             <img src="/api/pledge/sessions/${encodeURIComponent(ctx.code)}/qr" alt="Join QR">
             <div>
               <div class="pl-wall-qr-code">${esc(ctx.code)}</div>
-              <div class="pl-wall-qr-sub">SCAN TO PLEDGE</div>
+              <div class="pl-wall-qr-sub">SCAN TO SHARE</div>
             </div>
           </div>
         </div>
@@ -173,7 +173,7 @@ export function createMosaicController(root, ctx) {
 
   function updateHeader() {
     const n = pledges.length;
-    countEl.textContent = `${n} ${n === 1 ? 'PLEDGE' : 'PLEDGES'}`;
+    countEl.textContent = `${n} ${n === 1 ? 'ACTION' : 'ACTIONS'}`;
     qrPillEl.style.display = (cfg.showQrOverlay && layoutKind !== 'empty') ? 'flex' : 'none';
     const isOnline = ctx.connected !== false;
     liveDotEl.classList.toggle('off', !isOnline);
@@ -283,12 +283,12 @@ export function createMosaicController(root, ctx) {
       viewportEl.innerHTML = `
         <div class="pl-wall-empty">
           <div class="pl-wall-empty-info">
-            <h2>Share Your Pledge</h2>
+            <h2>Share Your Action</h2>
             <p class="pl-wall-empty-sub">Scan the QR code with your phone camera to submit your commitment for the National Consultation.</p>
             <ul class="pl-wall-empty-steps">
               <li><span>1</span>Open camera or QR scanner and scan the code</li>
               <li><span>2</span>Select your State, UT, or Autonomous Body</li>
-              <li><span>3</span>Write or speak your pledge — it will appear live on this wall</li>
+              <li><span>3</span>Write or speak your action — it will appear live on this wall</li>
             </ul>
             <div class="pl-wall-empty-meta">
               <div class="pl-wall-empty-code">${esc(ctx.code)}</div>

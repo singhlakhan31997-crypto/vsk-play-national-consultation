@@ -75,17 +75,17 @@ export function renderPledgeMobile(ctx) {
           <div class="pl-confirm-ring">
             <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
           </div>
-          <span class="pl-badge pl-badge-teal" style="margin:0 auto">Pledge Recorded</span>
+          <span class="pl-badge pl-badge-teal" style="margin:0 auto">Action Recorded</span>
           <h1 style="margin:0;font-family:var(--font-display);font-size:24px;color:var(--pl-navy);line-height:1.25">
             Your commitment is now part of our collective future.
           </h1>
           <p style="margin:0;font-size:14px;color:var(--pl-ink-soft);line-height:1.5">
             ${snap.autoApprove
-              ? 'Your pledge has been added to the live auditorium mosaic for ' + esc(selEnt?.name || 'your organisation') + '.'
-              : 'Your pledge has been received and queued for moderator review.'}
+              ? 'Your action has been added to the live auditorium Action Wall for ' + esc(selEnt?.name || 'your organisation') + '.'
+              : 'Your action has been received and queued for moderator review.'}
           </p>
           <div style="display:grid;gap:10px;margin-top:6px">
-            <button type="button" class="pl-btn pl-btn-teal" id="pl-another-btn">Submit Another Pledge</button>
+            <button type="button" class="pl-btn pl-btn-teal" id="pl-another-btn">Submit Another Action</button>
           </div>
         </section>
       </main>
@@ -163,7 +163,7 @@ export function renderPledgeMobile(ctx) {
 
           <div>
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-              <label for="pl-text-area" style="font-size:13px;font-weight:700;color:var(--pl-navy)">${snap.wallConfig?.collectName ? '3.' : '2.'} Your Pledge / Commitment *</label>
+              <label for="pl-text-area" style="font-size:13px;font-weight:700;color:var(--pl-navy)">${snap.wallConfig?.collectName ? '3.' : '2.'} Your Action / Commitment *</label>
               <span id="pl-char-counter" class="num" style="font-size:12px;font-weight:700;color:${textLen > maxChars ? '#B91C1C' : 'var(--pl-ink-soft)'}">${textLen} / ${maxChars}</span>
             </div>
             <textarea id="pl-text-area" class="pl-textarea" rows="6" maxlength="${maxChars}" placeholder="Write your commitment in English, Hindi, or any Indian language…" ${closed ? 'disabled' : ''}>${esc(local.draftText || '')}</textarea>
@@ -177,7 +177,7 @@ export function renderPledgeMobile(ctx) {
           ` : ''}
 
           <button type="submit" id="pl-submit-btn" class="pl-btn pl-btn-teal" ${closed || local.submitting ? 'disabled' : ''}>
-            ${local.submitting ? 'Submitting Pledge…' : 'Submit Pledge →'}
+            ${local.submitting ? 'Submitting…' : 'Submit to Action Wall →'}
           </button>
         </form>
       </section>
@@ -293,7 +293,7 @@ export function bindPledgeMobile(root, ctx) {
       }
       const text = (local.draftText || '').trim();
       if (text.length < 5) {
-        local.errorMsg = 'Please write at least 5 characters for your pledge.';
+        local.errorMsg = 'Please write at least 5 characters for your action.';
         rerender();
         return;
       }
