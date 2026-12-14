@@ -60,6 +60,7 @@ DEFAULT_WALL_CONFIG: dict[str, Any] = {
     "showState": True,
     "showAuthor": True,
     "collectName": False,
+    "displayMode": "qr",
     "showQrOverlay": True,
     "layoutMode": "auto",
     "longPledgeSpotlight": True,
@@ -97,6 +98,7 @@ def _merge_wall_config(raw_json: str | None, patch: dict[str, Any] | None = None
     cfg["showState"] = bool(cfg.get("showState", True))
     cfg["showAuthor"] = bool(cfg.get("showAuthor", True))
     cfg["collectName"] = bool(cfg.get("collectName", False))
+    cfg["displayMode"] = cfg["displayMode"] if cfg.get("displayMode") in ("qr", "pledges") else "qr"
     cfg["showQrOverlay"] = bool(cfg.get("showQrOverlay", True))
     cfg["longPledgeSpotlight"] = bool(cfg.get("longPledgeSpotlight", True))
     return cfg

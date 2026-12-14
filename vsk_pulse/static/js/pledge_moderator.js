@@ -180,7 +180,15 @@ export function renderPledgeModerator(ctx) {
           <section class="pl-mod-card" id="pl-wall-controls">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
               <strong style="font-family:var(--font-display);font-size:16px;color:var(--pl-navy)">Pledge Wall Controls (Live Sync)</strong>
-              <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                <div style="display:inline-flex;border-radius:10px;overflow:hidden;border:1px solid rgba(23,62,85,.18);background:#fff">
+                  <button type="button" class="pl-btn pl-btn-sm ${(snap.wallConfig?.displayMode || 'qr') === 'qr' ? 'pl-btn-teal' : 'pl-btn-ghost'}" id="pl-wc-mode-qr" style="border-radius:0;border:none" title="Show giant Joining QR on Auditorium Screen">
+                    📱 Show QR
+                  </button>
+                  <button type="button" class="pl-btn pl-btn-sm ${snap.wallConfig?.displayMode === 'pledges' ? 'pl-btn-mustard' : 'pl-btn-ghost'}" id="pl-wc-mode-pledges" style="border-radius:0;border:none" title="Show Infinite Living Pledge Wall on Auditorium Screen">
+                    🧱 Show Pledges
+                  </button>
+                </div>
                 <button type="button" class="pl-btn pl-btn-sm ${snap.wallConfig?.collectName ? 'pl-btn-mustard' : 'pl-btn-ghost'}" id="pl-wc-collect-name" title="Show or hide Name field on participant mobile form">
                   ${snap.wallConfig?.collectName ? '👤 Collect Name: ON' : '👤 Collect Name: OFF'}
                 </button>
@@ -371,6 +379,7 @@ export function bindPledgeModerator(root, ctx) {
       showAuthor: Boolean(root.querySelector('#pl-wc-author')?.checked),
       showState: Boolean(root.querySelector('#pl-wc-state')?.checked),
       collectName: Boolean(ctx.snap?.wallConfig?.collectName),
+      displayMode: ctx.snap?.wallConfig?.displayMode === 'pledges' ? 'pledges' : 'qr',
       showQrOverlay: Boolean(root.querySelector('#pl-wc-qr')?.checked),
       longPledgeSpotlight: Boolean(root.querySelector('#pl-wc-long')?.checked),
       ...overrides,
@@ -410,6 +419,14 @@ export function bindPledgeModerator(root, ctx) {
   });
   const wcApplyBtn = root.querySelector('#pl-wc-apply');
   if (wcApplyBtn) wcApplyBtn.addEventListener('click', () => pushWallConfig());
+  const wcModeQrBtn = root.querySelector('#pl-wc-mode-qr');
+  if (wcModeQrBtn) {
+    wcModeQrBtn.addEventListener('click', () => pushWallConfig({ displayMode: 'qr' }));
+  }
+  const wcModePledgesBtn = root.querySelector('#pl-wc-mode-pledges');
+  if (wcModePledgesBtn) {
+    wcModePledgesBtn.addEventListener('click', () => pushWallConfig({ displayMode: 'pledges' }));
+  }
   const wcCollectNameBtn = root.querySelector('#pl-wc-collect-name');
   if (wcCollectNameBtn) {
     wcCollectNameBtn.addEventListener('click', () => pushWallConfig({ collectName: !Boolean(ctx.snap?.wallConfig?.collectName) }));

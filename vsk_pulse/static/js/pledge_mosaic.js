@@ -35,6 +35,7 @@ function defaultWallConfig(raw) {
     density: ['spacious', 'balanced', 'compact'].includes(c.density) ? c.density : 'balanced',
     showState: c.showState !== false,
     showAuthor: c.showAuthor !== false,
+    displayMode: c.displayMode === 'pledges' ? 'pledges' : 'qr',
     showQrOverlay: c.showQrOverlay !== false,
     layoutMode: ['auto', 'lanes_1', 'lanes_2', 'lanes_3'].includes(c.layoutMode) ? c.layoutMode : 'auto',
     longPledgeSpotlight: c.longPledgeSpotlight !== false,
@@ -181,6 +182,7 @@ export function createMosaicController(root, ctx) {
   }
 
   function determineLayoutKind(n) {
+    if (cfg.displayMode === 'qr') return 'empty';
     if (n <= 0) return 'empty';
     if (n === 1) return 'few_1';
     if (n === 2) return 'few_2';
@@ -524,7 +526,9 @@ export function createMosaicController(root, ctx) {
         knownIds.add(pledge.id);
         pledgeById.set(pledge.id, pledge);
         pledges.push(pledge);
-        if (pledges.length >= 4) {
+        if (cfg.displayMode === 'qr') {
+          updateHeader();
+        } else if (pledges.length >= 4) {
           priorityQueue.unshift(pledge.id);
           updateHeader();
         } else {
