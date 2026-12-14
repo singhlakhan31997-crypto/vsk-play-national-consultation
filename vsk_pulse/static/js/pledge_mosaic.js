@@ -163,6 +163,7 @@ export function createMosaicController(root, ctx) {
     </main>
   `;
 
+  const wallRootEl = root.querySelector('#pl-wall-root');
   const viewportEl = root.querySelector('#pl-wall-viewport');
   const spotlightEl = root.querySelector('#pl-wall-spotlight');
   const countEl = root.querySelector('#pl-wall-count');
@@ -273,6 +274,7 @@ export function createMosaicController(root, ctx) {
   function rebuildStage() {
     const nextKind = determineLayoutKind(pledges.length);
     layoutKind = nextKind;
+    wallRootEl.classList.toggle('qr-mode', nextKind === 'empty');
     updateHeader();
     lanes = [];
     viewportEl.replaceChildren();
@@ -280,24 +282,37 @@ export function createMosaicController(root, ctx) {
 
     if (nextKind === 'empty') {
       const joinUrl = `${location.origin}/pledge/play/${encodeURIComponent(ctx.code)}`;
+      const entityCount = snap?.stats?.participatingEntities ?? new Set(pledges.map((p) => p.entityId).filter(Boolean)).size;
       viewportEl.innerHTML = `
-        <div class="pl-wall-empty">
-          <div class="pl-wall-empty-info">
-            <h2>Share Your Action</h2>
-            <p class="pl-wall-empty-sub">Scan the QR code with your phone camera to submit your commitment for the National Consultation.</p>
-            <ul class="pl-wall-empty-steps">
-              <li><span>1</span>Open camera or QR scanner and scan the code</li>
-              <li><span>2</span>Select your State, UT, or Autonomous Body</li>
-              <li><span>3</span>Write or speak your action — it will appear live on this wall</li>
-            </ul>
-            <div class="pl-wall-empty-meta">
-              <div class="pl-wall-empty-code">${esc(ctx.code)}</div>
-              <div class="pl-wall-empty-url">${esc(joinUrl)}</div>
+        <div class="pl-qr-shell">
+          <header class="pl-qr-hdr">
+            <div style="display:flex;align-items:center;gap:14px">
+              <img src="/static/assets/national_consultation_2026.webp" alt="National Consultation 2026" style="height:54px;width:auto;object-fit:contain">
+              <span class="pl-qr-hdr-pill">VSK Action Wall</span>
             </div>
-          </div>
-          <div class="pl-wall-empty-qr">
-            <img src="/api/pledge/sessions/${encodeURIComponent(ctx.code)}/qr" alt="Join QR">
-            <div class="pl-wall-empty-qr-code">${esc(ctx.code)}</div>
+            <div style="flex:1;display:flex;justify-content:center;align-items:center">
+              <img src="/static/assets/official_logos_pill.webp" alt="MoE · NCERT · Govt of Assam" style="height:60px;width:auto;object-fit:contain;border-radius:99px;background:#FFF;padding:4px 16px">
+            </div>
+            <span class="pl-qr-live-pill"><span class="dot"></span> LIVE · ${esc(ctx.code)}</span>
+          </header>
+          <div class="pl-qr-main">
+            <img class="pl-qr-watermark" src="/static/assets/env/grand_finale.webp" alt="">
+            <div class="pl-wall-empty">
+              <div class="pl-wall-empty-info">
+                <span class="pl-qr-tag">National Consultation 2026 · Guwahati, Assam</span>
+                <h2>VSK Action Wall — National Consultation</h2>
+                <p class="pl-wall-empty-sub">Scan the QR code with your mobile camera or visit <span style="color:#1E40AF">${esc(joinUrl)}</span> to submit your action live.</p>
+                <div class="pl-qr-kpis">
+                  <div class="pl-qr-kpi"><small>Actions Recorded</small><b class="num" id="pl-qr-total">${pledges.length}</b></div>
+                  <div class="pl-qr-kpi"><small>States / UTs Active</small><b class="num" id="pl-qr-entities">${entityCount}</b></div>
+                </div>
+              </div>
+              <div class="pl-wall-empty-qr">
+                <img src="/api/pledge/sessions/${encodeURIComponent(ctx.code)}/qr" alt="Join QR">
+                <div class="pl-wall-empty-qr-lbl">SESSION CODE</div>
+                <div class="pl-wall-empty-qr-code num">${esc(ctx.code)}</div>
+              </div>
+            </div>
           </div>
         </div>
       `;
@@ -536,6 +551,10 @@ export function createMosaicController(root, ctx) {
         pledges.push(pledge);
         if (cfg.displayMode === 'qr') {
           updateHeader();
+          const tEl = root.querySelector('#pl-qr-total');
+          if (tEl) tEl.textContent = String(pledges.length);
+          const eEl = root.querySelector('#pl-qr-entities');
+          if (eEl) eEl.textContent = String(new Set(pledges.map((p) => p.entityId).filter(Boolean)).size);
         } else if (pledges.length >= 4) {
           priorityQueue.unshift(pledge.id);
           updateHeader();
