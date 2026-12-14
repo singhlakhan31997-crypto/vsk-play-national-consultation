@@ -2026,9 +2026,9 @@ async function runDisplay(code) {
             <p style="color:var(--ink-soft);font-size:16px;font-weight:700;margin-top:16px">Short URL: <b style="color:var(--indigo)">${esc(location.origin)}/rt2/play/${s.code}</b></p>
           </div>
           ${s.showQr ? `
-            <div style="background:#FFF;padding:20px;border-radius:22px;border:3px solid var(--ink);box-shadow:0 8px 0 var(--indigo);text-align:center;width:320px;justify-self:center">
-              <img src="/api/rt2/sessions/${s.code}/qr.svg" alt="Join QR" style="width:clamp(300px,28vw,460px);height:auto;display:block;margin:0 auto">
-              <div class="num" style="color:var(--ink);font-weight:800;font-size:26px;letter-spacing:.1em;margin-top:8px">${s.code}</div>
+            <div style="background:#FFF;padding:22px 26px;border-radius:26px;border:3px solid var(--ink);box-shadow:0 10px 0 var(--indigo);text-align:center;width:fit-content;max-width:100%;justify-self:center">
+              <img src="/api/rt2/sessions/${s.code}/qr.svg" alt="Join QR" style="width:clamp(280px,26vw,420px);max-width:100%;height:auto;display:block;margin:0 auto">
+              <div class="num" style="color:var(--ink);font-weight:800;font-size:28px;letter-spacing:.12em;margin-top:10px">${s.code}</div>
             </div>
           ` : `<div style="text-align:center;color:var(--ink-soft);font-weight:700">QR Hidden by Moderator</div>`}
         </div>
