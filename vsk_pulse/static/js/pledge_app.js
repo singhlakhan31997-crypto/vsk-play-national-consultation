@@ -1,7 +1,7 @@
 /** VSK Pledge — Unified Router, WebSocket Sync & Offline Recovery */
-import { renderPledgeMobile, bindPledgeMobile } from './pledge_mobile.js';
-import { createMosaicController } from './pledge_mosaic.js';
-import { renderPledgeModerator, bindPledgeModerator } from './pledge_moderator.js';
+import { renderPledgeMobile, bindPledgeMobile } from './pledge_mobile.js?v=12';
+import { createMosaicController } from './pledge_mosaic.js?v=12';
+import { renderPledgeModerator, bindPledgeModerator } from './pledge_moderator.js?v=12';
 
 const root = document.getElementById('pledge-app');
 const toastRoot = document.getElementById('pledge-toast');
@@ -136,6 +136,11 @@ function connectWs() {
         await refreshState();
         if (mode === 'display' && mosaicCtrl && msg.pledge) mosaicCtrl.onNewPledge(msg.pledge);
       } else if (msg.type === 'pledge_moderated' || msg.type === 'session_updated') {
+        if (msg.type === 'session_updated' && msg.session) {
+          ctx.snap = msg.session;
+          if (mode === 'display' && mosaicCtrl) await mosaicCtrl.onSnapshot(ctx.snap);
+          else render();
+        }
         await refreshState();
       } else if (msg.type === 'display_command' && mode === 'display' && mosaicCtrl) {
         if (msg.command === 'pause' || msg.command === 'resume') await refreshState();
