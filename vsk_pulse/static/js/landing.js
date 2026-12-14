@@ -88,18 +88,6 @@ export function renderLanding(meta) {
 
           <article class="module-card">
             <div style="display:flex;justify-content:flex-start;align-items:center">
-              <img src="/static/assets/icon_arcade.webp" alt="VSK Arcade" style="width:84px;height:84px;object-fit:contain">
-            </div>
-            <h3>VSK Arcade</h3>
-            <p>Gamified 6A team challenges, interactive mini-games, and Suryapur district investigation rounds.</p>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-              <a class="btn btn-sun" href="${arcadeUrl}?view=host">Moderator Desk</a>
-              <a class="btn btn-ghost" href="#join-code-input" onclick="document.getElementById('join-code-input')?.focus();return false;">Join Game</a>
-            </div>
-          </article>
-
-          <article class="module-card">
-            <div style="display:flex;justify-content:flex-start;align-items:center">
               <img src="/static/assets/icons/accreditation.webp" alt="VSK Action Wall" style="width:84px;height:84px;object-fit:contain">
             </div>
             <h3>VSK Action Wall</h3>
@@ -107,6 +95,18 @@ export function renderLanding(meta) {
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
               <a class="btn btn-sun" href="/pledge/moderator">Moderator Panel</a>
               <a class="btn btn-ghost" href="/pledge">Open Action Wall</a>
+            </div>
+          </article>
+
+          <article class="module-card">
+            <div style="display:flex;justify-content:flex-start;align-items:center">
+              <img src="/static/assets/icon_arcade.webp" alt="VSK Arcade" style="width:84px;height:84px;object-fit:contain">
+            </div>
+            <h3>VSK Arcade</h3>
+            <p>Gamified 6A team challenges, interactive mini-games, and Suryapur district investigation rounds.</p>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <a class="btn btn-sun" href="${arcadeUrl}?view=host">Moderator Desk</a>
+              <a class="btn btn-ghost" href="#join-code-input" onclick="document.getElementById('join-code-input')?.focus();return false;">Join Game</a>
             </div>
           </article>
         </div>
