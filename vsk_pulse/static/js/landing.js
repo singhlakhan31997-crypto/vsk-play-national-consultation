@@ -88,7 +88,7 @@ export function renderLanding(meta) {
 
           <article class="module-card">
             <div style="display:flex;justify-content:flex-start;align-items:center">
-              <img src="/static/assets/icons/accreditation.webp" alt="VSK Action Wall" style="width:84px;height:84px;object-fit:contain">
+              <img src="/static/assets/icon_action_wall.webp" alt="VSK Action Wall" style="width:84px;height:84px;object-fit:contain">
             </div>
             <h3>VSK Action Wall</h3>
             <p>Collective commitments from 41 States, UTs &amp; autonomous bodies showcased live on an Adaptive Living Mosaic.</p>

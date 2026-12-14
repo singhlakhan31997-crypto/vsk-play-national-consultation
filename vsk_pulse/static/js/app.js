@@ -1,5 +1,5 @@
 import { PulseClient, toast } from './api.js';
-import { renderLanding, bindLanding } from './landing.js?v=4';
+import { renderLanding, bindLanding } from './landing.js?v=5';
 import { renderStudio, bindStudio } from './studio.js?v=6';
 import { renderParticipant, bindParticipant } from './participant.js';
 import { renderScreen, postRenderScreen } from './screen.js';

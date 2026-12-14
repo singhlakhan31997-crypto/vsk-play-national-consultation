@@ -36,7 +36,7 @@ export function renderPledgeModerator(ctx) {
       <main class="pl-mod-shell">
         <header class="pl-mod-top">
           <div style="display:flex;align-items:center;gap:12px">
-            <img src="/static/assets/icons/accreditation.webp" alt="VSK Action Wall" style="width:36px;height:36px;object-fit:contain">
+            <img src="/static/assets/icon_action_wall.webp" alt="VSK Action Wall" style="width:36px;height:36px;object-fit:contain">
             <div>
               <strong style="font-family:var(--font-display);font-size:19px;color:var(--pl-navy)">VSK Action Wall — Moderator Console</strong>
               <div style="font-size:12px;color:var(--pl-ink-soft)">National Consultation · Living Wall</div>
@@ -112,7 +112,7 @@ export function renderPledgeModerator(ctx) {
     <main class="pl-mod-shell">
       <header class="pl-mod-top">
         <div style="display:flex;align-items:center;gap:12px">
-          <img src="/static/assets/icons/accreditation.webp" alt="VSK Pledge" style="width:36px;height:36px;object-fit:contain">
+          <img src="/static/assets/icon_action_wall.webp" alt="VSK Pledge" style="width:36px;height:36px;object-fit:contain">
           <div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
               <strong style="font-family:var(--font-display);font-size:18px;color:var(--pl-navy)">${esc(snap.title)}</strong>

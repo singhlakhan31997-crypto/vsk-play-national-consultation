@@ -1,7 +1,7 @@
 /** VSK Pledge — Unified Router, WebSocket Sync & Offline Recovery */
-import { renderPledgeMobile, bindPledgeMobile } from './pledge_mobile.js?v=17';
-import { createMosaicController } from './pledge_mosaic.js?v=17';
-import { renderPledgeModerator, bindPledgeModerator } from './pledge_moderator.js?v=17';
+import { renderPledgeMobile, bindPledgeMobile } from './pledge_mobile.js?v=18';
+import { createMosaicController } from './pledge_mosaic.js?v=18';
+import { renderPledgeModerator, bindPledgeModerator } from './pledge_moderator.js?v=18';
 
 const root = document.getElementById('pledge-app');
 const toastRoot = document.getElementById('pledge-toast');
