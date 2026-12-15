@@ -1602,13 +1602,19 @@ async def api_export(req: web.Request) -> web.Response:
             "aiStatus": ai_row["status"] if ai_row else "none",
             "aiConclusion": json.loads(ai_row["report_json"]).get("consolidatedConclusion", "") if ai_row else "",
         })
-        for resp in agg.get("moderationList", []):
+        all_resps = await db_rows(
+            "SELECT r.*, p.state_ut, p.display_name FROM pulse_responses r LEFT JOIN participants p ON r.participant_id=p.id WHERE r.question_id=? ORDER BY r.created_at ASC",
+            qr["id"],
+        )
+        for r in all_resps:
+            pl = json.loads(r["payload_json"])
+            resp_text = str(pl.get("text") or pl.get("word") or r["normalized_text"] or json.dumps(pl))
             responses_flat.append({
                 "question": qr["prompt"],
                 "type": qr["q_type"],
-                "stateUt": resp["stateUt"],
-                "text": resp["text"],
-                "hidden": resp["isHidden"],
+                "stateUt": r["state_ut"] or "",
+                "text": resp_text,
+                "hidden": bool(r["is_hidden"]),
             })
 
     data = {
@@ -1645,7 +1651,7 @@ async def api_export(req: web.Request) -> web.Response:
         story = [Paragraph(f"VSK Pulse — National Consultation 2026 ({code})", styles["Title"])]
         for sec, rs in data.items():
             story.append(Paragraph(sec, styles["Heading2"]))
-            for row in rs[:150]:
+            for row in rs:
                 line = " | ".join(f"{k}: {v}" for k, v in row.items())
                 story.extend([Paragraph(xml_escape(line), styles["BodyText"]), Spacer(1, 4)])
         SimpleDocTemplate(out).build(story)
