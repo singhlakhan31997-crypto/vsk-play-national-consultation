@@ -375,9 +375,8 @@ export function createMosaicController(root, ctx) {
         laneObj.items.push(item);
         markShown(p);
 
-        if (dir > 0 && cursor > vw + BUFFER_PX) break;
-        if (dir < 0 && cursor < -BUFFER_PX) break;
-        if (pledges.length <= 6 && usedIds.size >= pledges.length) break;
+        if (dir > 0 && cursor > vw + BUFFER_PX * 2) break;
+        if (dir < 0 && cursor < -BUFFER_PX * 2) break;
       }
       lanes.push(laneObj);
     }
@@ -432,7 +431,7 @@ export function createMosaicController(root, ctx) {
               item.el.innerHTML = tileInnerHtml(nextP, m.fontSize, cfg);
               markShown(nextP);
             }
-            item.x = Math.max(vw + BUFFER_PX, maxRight + GAP_PX);
+            item.x = maxRight + GAP_PX;
           }
         }
       } else {
@@ -456,7 +455,7 @@ export function createMosaicController(root, ctx) {
               item.el.innerHTML = tileInnerHtml(nextP, m.fontSize, cfg);
               markShown(nextP);
             }
-            item.x = Math.min(-BUFFER_PX, minX - GAP_PX - item.width);
+            item.x = minX - GAP_PX - item.width;
           }
         }
       }
