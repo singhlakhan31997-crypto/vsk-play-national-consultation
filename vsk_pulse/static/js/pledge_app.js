@@ -80,7 +80,15 @@ async function refreshState() {
   if (mode === 'moderator' && ctx.modKey) headers['X-Moderator-Key'] = ctx.modKey;
   try {
     const res = await fetch(`/api/pledge/sessions/${encodeURIComponent(code)}/state`, { headers });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) {
+      if ((res.status === 400 || res.status === 404) && !ctx.snap) {
+        ctx.notFound = true;
+        render();
+        return;
+      }
+      throw new Error(await res.text());
+    }
+    ctx.notFound = false;
     const snap = await res.json();
     ctx.snap = snap;
     try { sessionStorage.setItem(`vsk-pledge-cache:${code}`, JSON.stringify(snap)); } catch { /* ignore */ }

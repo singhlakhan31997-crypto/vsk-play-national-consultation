@@ -45,6 +45,18 @@ export function renderPledgeMobile(ctx) {
     `;
   }
 
+  if (ctx.notFound && !snap) {
+    return `
+      <main class="pl-mobile-shell" style="justify-content:center;align-items:center;text-align:center">
+        <div class="pl-mobile-card" style="width:100%">
+          <h2 style="margin:0;font-family:var(--font-display);color:var(--pl-navy)">Session Not Found</h2>
+          <p style="margin:0;color:var(--pl-ink-soft);font-size:14px">Room code <b>${esc(code)}</b> does not exist or has ended.</p>
+          <a class="pl-btn pl-btn-primary" href="/pledge" style="margin-top:8px">Enter Another Code</a>
+        </div>
+      </main>
+    `;
+  }
+
   if (!snap) {
     return `
       <main class="pl-mobile-shell" style="justify-content:center;align-items:center;text-align:center">

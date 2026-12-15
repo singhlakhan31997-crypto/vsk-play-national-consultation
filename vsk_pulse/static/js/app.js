@@ -100,7 +100,7 @@ function handleState(snap) {
     me: snap.me,
     mr: snap.myResponse,
     stats: snap.stats,
-    qc: snap.questions?.length || 0,
+    qs: (snap.questions || []).map((x) => `${x.id}:${x.prompt}:${x.segment}`).join('|'),
   });
   if (sig !== state.lastSig) {
     state.lastSig = sig;
@@ -314,6 +314,8 @@ function render() {
   } else if (route === 'sim') {
     appEl.innerHTML = renderSimLab({ modKey: state.modKey, meta: state.meta, simState: state.simState });
     bindSimLab(appEl, ctx);
+  } else if (state.notFound && !state.snap) {
+    appEl.innerHTML = `<main class="mobile-shell" style="padding-top:48px;text-align:center"><section class="panel"><h2 style="font-family:var(--font-display);margin:0 0 8px">Session Not Found</h2><p style="color:var(--ink-soft);margin:0 0 14px">Room code <b>${code}</b> does not exist or has ended.</p><a class="btn btn-primary" href="/pulse">Enter Another Code</a></section></main>`;
   } else {
     appEl.innerHTML = renderParticipant({ code, snap: state.snap, meta: state.meta, connected: state.connected, local: state.local });
     bindParticipant(appEl, ctx);
@@ -341,7 +343,9 @@ function render() {
     await state.client.fetchState().catch(() => {});
   } else if (route === 'screen' && code) {
     connectClient('screen');
-    await state.client.fetchState().catch(() => {});
+    await state.client.fetchState().catch((err) => {
+      if (!state.snap) { state.notFound = err?.message || 'Session not found'; state.client?.close?.(); }
+    });
   } else if (route === 'join' && code) {
     connectClient('participant');
     if (state.participantId) {
@@ -351,7 +355,9 @@ function render() {
         body: JSON.stringify({ participantId: state.participantId }),
       }).catch(() => {});
     }
-    await state.client.fetchState().catch(() => {});
+    await state.client.fetchState().catch((err) => {
+      if (!state.snap) { state.notFound = err?.message || 'Session not found'; state.client?.close?.(); }
+    });
   }
 
   render();

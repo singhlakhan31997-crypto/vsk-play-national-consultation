@@ -370,6 +370,10 @@ async function runModerator(initialCode) {
     const loadPast = async () => {
       const box = document.getElementById('rt2-past-list');
       if (!box) return;
+      if (!modKey) {
+        box.innerHTML = '<small style="color:var(--ink-mut)">Enter Moderator Key above to view saved sessions.</small>';
+        return;
+      }
       try {
         const res = await api('/api/rt2/sessions', { headers: { 'X-Mod-Key': modKey } });
         box.innerHTML = res.sessions.length ? res.sessions.map((ss) => `
