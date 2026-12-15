@@ -452,6 +452,7 @@ export function bindParticipant(root, ctx) {
       ctx.local.editingQid = null;
       ctx.local.draft = null;
       try { localStorage.removeItem(draftKey(ctx.snap.code, q.id)); } catch { /* ignore */ }
+      ctx.rerender();
     } catch (err) {
       toast(err.message);
       if (btn) btn.disabled = false;
