@@ -3,6 +3,13 @@ import { renderRoundtableRing } from './rt_visuals.js';
 
 const APP = document.getElementById('rt2-app');
 
+function lsGet(k) {
+  try { return localStorage.getItem(k) || ''; } catch { return ''; }
+}
+function lsSet(k, v) {
+  try { localStorage.setItem(k, v); } catch { /* private / in-app webview */ }
+}
+
 function parseRoute() {
   const parts = location.pathname.replace(/\/+$/, '').split('/').filter(Boolean);
   // /rt2, /rt2/moderator, /rt2/moderator/{code}, /rt2/play/{code}, /rt2/coordinator/{code}/{group}, /rt2/display/{code}, /rt2/presenter/{code}
@@ -1006,11 +1013,18 @@ async function runModerator(initialCode) {
 
 // ── 2. Participant Mobile View ────────────────────────────────────────────────
 async function runParticipant(code) {
+  APP.innerHTML = `<main class="rt2-wrap" style="max-width:480px;text-align:center;padding-top:40px"><div class="card"><b>Connecting to Session ${esc(code)}…</b><p style="color:var(--ink-soft);margin:8px 0 0">Please wait a moment.</p></div></main>`;
   const tokKey = `rt2_ptok_${code}`;
   const getCookie = (k) => document.cookie.split('; ').find((r) => r.startsWith(k + '='))?.split('=')[1] || '';
-  let token = localStorage.getItem(tokKey) || decodeURIComponent(getCookie(tokKey)) || '';
-  if (token) localStorage.setItem(tokKey, token);
-  let seed = await api('/api/rt2/seed');
+  let token = lsGet(tokKey) || decodeURIComponent(getCookie(tokKey)) || '';
+  if (token) lsSet(tokKey, token);
+  let seed = null;
+  try {
+    seed = await api('/api/rt2/seed');
+  } catch (err) {
+    APP.innerHTML = `<main class="rt2-wrap" style="max-width:480px;text-align:center;padding-top:40px"><div class="card"><h3>Unable to reach server</h3><p style="color:var(--ink-soft)">${esc(err?.message || 'Network error')}</p><button class="btn" onclick="location.reload()">Retry</button></div></main>`;
+    return;
+  }
   let state = null;
   let qIdx = 0;
   let reviewMode = false;
@@ -1050,8 +1064,15 @@ async function runParticipant(code) {
   let pptUploading = false;
 
   async function refresh() {
-    await flushOfflineQueue();
-    state = await api(`/api/rt2/sessions/${code}/state?role=participant&token=${encodeURIComponent(token)}`);
+    try {
+      await flushOfflineQueue();
+      state = await api(`/api/rt2/sessions/${code}/state?role=participant&token=${encodeURIComponent(token)}`);
+    } catch (err) {
+      if (!state) {
+        APP.innerHTML = `<main class="rt2-wrap" style="max-width:480px;text-align:center;padding-top:40px"><div class="card"><h3>Session Unavailable</h3><p style="color:var(--ink-soft)">${esc(err?.message || 'Could not load session')}</p><button class="btn" onclick="location.reload()">Retry</button></div></main>`;
+      }
+      return;
+    }
     const curPresGroup = state?.session?.activePresGroup || 0;
     const curDisplayMode = state?.session?.displayMode || '';
     if (curDisplayMode === 'presentation' && (lastDisplayMode !== 'presentation' || curPresGroup !== lastActivePresGroup)) {
@@ -1066,10 +1087,11 @@ async function runParticipant(code) {
 
     const hasPubPres = Boolean(state.publishedPresentations?.[curPresGroup] || Object.keys(state.publishedPresentations || {}).length);
     const activeEl = document.activeElement;
-    const isTypingInBox = activeEl && (activeEl.id === 'pt-sugg-in' || activeEl.id === 'pt-entity' || activeEl.id === 'pt-org' || activeEl.id === 'pt-name');
+    const isTypingJoin = activeEl && (activeEl.id === 'pt-entity' || activeEl.id === 'pt-org' || activeEl.id === 'pt-name');
+    const isTypingSugg = activeEl && activeEl.id === 'pt-sugg-in';
 
     if (!state.participant) {
-      if (!isTypingInBox) renderJoin();
+      if (!isTypingJoin || !document.getElementById('pt-join-form')) renderJoin();
     } else if (viewMode === 'presentation' && hasPubPres) {
       renderPresentation();
     } else if (viewMode === 'auto' && curDisplayMode === 'presentation' && hasPubPres) {
@@ -1077,7 +1099,7 @@ async function runParticipant(code) {
     } else if (state.participant.submittedAll && viewMode !== 'questions') {
       renderWaitingPresentation();
     } else {
-      if (!isTypingInBox) renderQuestions();
+      if (!isTypingSugg) renderQuestions();
     }
   }
 
@@ -1183,8 +1205,13 @@ async function runParticipant(code) {
         refresh();
       } catch (err) { toast(err.message); }
     };
+    let joinBusy = false;
     document.getElementById('pt-join-form').onsubmit = async (e) => {
       e.preventDefault();
+      if (joinBusy) return;
+      joinBusy = true;
+      const btn = document.querySelector('#pt-join-form button[type="submit"]');
+      if (btn) { btn.disabled = true; btn.textContent = 'Joining…'; }
       try {
         const res = await api(`/api/rt2/sessions/${code}/join`, {
           method: 'POST',
@@ -1196,9 +1223,15 @@ async function runParticipant(code) {
           }),
         });
         token = res.token;
-        localStorage.setItem(tokKey, token);
-        refresh();
-      } catch (err) { toast(err.message); }
+        lsSet(tokKey, token);
+        try { document.activeElement?.blur?.(); } catch { /* ignore */ }
+        await refresh();
+      } catch (err) {
+        toast(err.message || 'Could not join. Please try again.');
+        if (btn) { btn.disabled = false; btn.textContent = 'Join Knowledge Exchange Lab →'; }
+      } finally {
+        joinBusy = false;
+      }
     };
   }
 

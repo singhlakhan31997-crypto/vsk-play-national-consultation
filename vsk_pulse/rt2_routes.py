@@ -5,6 +5,7 @@ import asyncio
 import base64
 import json
 import logging
+import os
 import re
 import secrets
 import shutil
@@ -345,7 +346,13 @@ CREATE TABLE IF NOT EXISTS rt2_slide_files (
 
     async def api_qr_svg(request: web.Request) -> web.Response:
         code = request.match_info["code"].upper()
-        base_url = f"{request.scheme}://{request.host}"
+        pub_origin = (os.getenv("PUBLIC_ORIGIN") or "").strip().rstrip("/")
+        if pub_origin:
+            base_url = pub_origin
+        else:
+            proto = (request.headers.get("X-Forwarded-Proto") or request.scheme or "http").split(",")[0].strip()
+            host = (request.headers.get("X-Forwarded-Host") or request.host).split(",")[0].strip()
+            base_url = f"{proto}://{host}"
         join_url = f"{base_url}/rt2/play/{code}"
         svg = make_qr_svg(join_url)
         return web.Response(body=svg, content_type="image/svg+xml", headers={"Cache-Control": "no-store"})

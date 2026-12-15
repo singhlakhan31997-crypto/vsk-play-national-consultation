@@ -313,14 +313,25 @@ export function bindParticipant(root, ctx) {
     if (val) location.href = `/pulse/join/${encodeURIComponent(val)}`;
   });
 
+  let joining = false;
   root.querySelector('#p-join-form')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    await ctx.join({
-      stateUt: root.querySelector('#p-state')?.value || '',
-      displayName: root.querySelector('#p-name')?.value.trim() || '',
-      institution: root.querySelector('#p-inst')?.value.trim() || '',
-      consentAccepted: Boolean(root.querySelector('#p-consent-check')?.checked),
-    });
+    if (joining) return;
+    joining = true;
+    const btn = root.querySelector('#p-join-form button[type="submit"]');
+    if (btn) { btn.disabled = true; btn.textContent = 'Joining…'; }
+    try {
+      await ctx.join({
+        stateUt: root.querySelector('#p-state')?.value || '',
+        displayName: root.querySelector('#p-name')?.value.trim() || '',
+        institution: root.querySelector('#p-inst')?.value.trim() || '',
+        consentAccepted: Boolean(root.querySelector('#p-consent-check')?.checked),
+      });
+    } catch {
+      if (btn) { btn.disabled = false; btn.textContent = 'Join Consultation →'; }
+    } finally {
+      joining = false;
+    }
   });
 
   root.querySelector('#p-edit-btn')?.addEventListener('click', () => {

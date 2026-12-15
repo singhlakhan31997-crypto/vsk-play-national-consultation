@@ -249,11 +249,16 @@ const ctx = {
       const res = await state.client.api(`/api/pulse/sessions/${code}/join`, { method: 'POST', body: payload });
       state.participantId = res.participantId;
       state.client.participantId = res.participantId;
-      localStorage.setItem(`vsk-pulse-pid:${code}`, res.participantId);
+      try { localStorage.setItem(`vsk-pulse-pid:${code}`, res.participantId); } catch { /* private mode */ }
+      try { document.activeElement?.blur?.(); } catch { /* ignore */ }
       state.client.destroy();
       connectClient('participant');
       await state.client.fetchState();
-    } catch (err) { toast(err.message); }
+      render();
+    } catch (err) {
+      toast(err.message || 'Unable to join session.');
+      throw err;
+    }
   },
 
   async submitResponse(questionId, payload) {
@@ -316,8 +321,14 @@ function render() {
     await initRoundtableApp(appEl, parsedRoute.sub, code);
     return;
   }
-  const res = await fetch('/api/meta');
-  state.meta = await res.json();
+  try {
+    const res = await fetch('/api/meta');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    state.meta = await res.json();
+  } catch (err) {
+    appEl.innerHTML = `<main class="mobile-shell" style="padding-top:40px;text-align:center"><section class="panel"><h2>Connecting…</h2><p style="color:var(--ink-soft)">${err?.message || 'Network error'}</p><button class="btn btn-primary" onclick="location.reload()">Retry</button></section></main>`;
+    return;
+  }
 
   if (route === 'studio' && !code && state.modKey) {
     await ctx.loadSessions();
