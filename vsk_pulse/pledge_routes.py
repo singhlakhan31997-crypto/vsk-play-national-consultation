@@ -24,7 +24,9 @@ AUTONOMOUS_ENTITIES = [
     ("KVS", "Kendriya Vidyalaya Sangathan (KVS)", "autonomous_body"),
     ("NVS", "Navodaya Vidyalaya Samiti (NVS)", "autonomous_body"),
     ("CBSE", "Central Board of Secondary Education (CBSE)", "autonomous_body"),
+    ("NIOS", "National Institute of Open Schooling (NIOS)", "autonomous_body"),
     ("NCERT", "National Council of Educational Research & Training (NCERT)", "institution"),
+    ("NCTE", "National Council for Teacher Education (NCTE)", "autonomous_body"),
     ("CIET", "Central Institute of Educational Technology (CIET)", "institution"),
 ]
 
@@ -46,6 +48,7 @@ def build_pledge_entities(states_uts: list[str]) -> tuple[list[dict[str, Any]], 
         item = {"id": eid, "name": full_name, "shortName": code, "type": etype}
         entities.append(item)
         by_id[eid] = item
+    entities.sort(key=lambda e: e["name"].lower())
     return entities, by_id
 
 

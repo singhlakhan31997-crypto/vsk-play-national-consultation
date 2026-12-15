@@ -319,7 +319,7 @@ export function createMosaicController(root, ctx) {
                 <p class="pl-wall-empty-sub">Scan the QR code with your mobile camera or visit <span style="color:#1E40AF">${esc(joinUrl)}</span> to submit your action live.</p>
                 <div class="pl-qr-kpis">
                   <div class="pl-qr-kpi"><small>Actions Recorded</small><b class="num" id="pl-qr-total">${pledges.length}</b></div>
-                  <div class="pl-qr-kpi"><small>States / UTs Active</small><b class="num" id="pl-qr-entities">${entityCount}</b></div>
+                  <div class="pl-qr-kpi"><small>States / UTs / CABs Joined</small><b class="num" id="pl-qr-entities">${entityCount}</b></div>
                 </div>
               </div>
               <div class="pl-wall-empty-qr">

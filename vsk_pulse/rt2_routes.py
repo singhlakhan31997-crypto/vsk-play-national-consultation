@@ -78,6 +78,7 @@ def _build_entity_map(seed: dict[str, Any]) -> tuple[dict[str, tuple[int, str]],
             etype = "institution" if ab == "NCERT" else "autonomous_body"
             lookup[ab.lower()] = (gn, etype)
             entities.append({"name": ab, "type": etype, "groupNumber": gn, "groupName": g["name"]})
+    entities.sort(key=lambda e: e["name"].lower())
     return lookup, entities
 
 

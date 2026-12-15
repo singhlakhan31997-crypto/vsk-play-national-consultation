@@ -55,9 +55,9 @@ export function renderParticipant({ code, snap, meta, connected, local }) {
           <p style="font-size:14px;color:var(--ink-soft);margin:0 0 16px">No registration required. Share minimal details to begin.</p>
           <form id="p-join-form">
             <label class="field-label">
-              State / Union Territory ${reqState ? '*' : '(optional)'}
+              State / UT / Autonomous Body ${reqState ? '*' : '(optional)'}
               <select id="p-state" class="select" ${reqState ? 'required' : ''}>
-                <option value="">Select State / UT</option>
+                <option value="">Select State / UT / CAB</option>
                 ${states.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('')}
               </select>
             </label>

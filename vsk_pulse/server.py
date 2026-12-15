@@ -51,15 +51,21 @@ RETENTION_DAYS = int(os.getenv("VSK_RETENTION_DAYS", "30"))
 STATIC_DIR = BASE / "static"
 LOGGER = logging.getLogger(__name__)
 
-STATES_UTS = [
-    "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa",
-    "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala",
+STATES_UTS = sorted([
+    "Andaman & Nicobar Islands", "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar",
+    "Central Board of Secondary Education (CBSE)",
+    "Central Institute of Educational Technology (CIET)",
+    "Chandigarh", "Chhattisgarh", "Dadra & Nagar Haveli and Daman & Diu", "Delhi", "Goa",
+    "Gujarat", "Haryana", "Himachal Pradesh", "Jammu & Kashmir", "Jharkhand", "Karnataka",
+    "Kendriya Vidyalaya Sangathan (KVS)", "Kerala", "Ladakh", "Lakshadweep",
     "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland",
-    "Odisha", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana",
-    "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal",
-    "Andaman & Nicobar Islands", "Chandigarh", "Dadra & Nagar Haveli and Daman & Diu",
-    "Delhi", "Jammu & Kashmir", "Ladakh", "Lakshadweep", "Puducherry",
-]
+    "National Council for Teacher Education (NCTE)",
+    "National Council of Educational Research & Training (NCERT)",
+    "National Institute of Open Schooling (NIOS)",
+    "Navodaya Vidyalaya Samiti (NVS)",
+    "Odisha", "Puducherry", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu",
+    "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal",
+], key=str.lower)
 
 PROFANITY_WORDS = {
     "fuck", "shit", "bitch", "asshole", "bastard", "idiot", "stupid", "crap",
