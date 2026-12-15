@@ -185,7 +185,7 @@ export function renderStudio({ code, modKey, sessions, snap, meta, connected, ti
         <div class="panel">
           <span class="badge badge-cobalt" style="margin-bottom:8px">VSK Pulse · Moderator Access</span>
           <h1 style="font-size:24px;margin:0 0 8px">Sign In to Moderator Studio</h1>
-          <p style="font-size:14px;color:var(--ink-soft);margin:0 0 16px">Use your Moderator Key (<code>vsk2026</code>) to manage sessions, live polls, moderation, and AI synthesis.</p>
+          <p style="font-size:14px;color:var(--ink-soft);margin:0 0 16px">Enter your Moderator Key to manage sessions, live polls, moderation, and reports.</p>
           <form id="mod-login-form">
             <label class="field-label">
               Moderator Key
@@ -480,7 +480,7 @@ export function bindStudio(root, ctx) {
       if (!confirm(`Delete Pulse session ${code} permanently?`)) return;
       const res = await fetch(`/api/pulse/sessions/${encodeURIComponent(code)}`, {
         method: 'DELETE',
-        headers: { 'X-Moderator-Key': ctx.modKey || localStorage.getItem('vsk_pulse_mod_key') || 'vsk2026' },
+        headers: { 'X-Moderator-Key': ctx.modKey || sessionStorage.getItem('vsk-pulse-mod-key') || '' },
       });
       if (res.ok) {
         toast(`Deleted session ${code}`);
@@ -510,7 +510,7 @@ export function bindStudio(root, ctx) {
   const renameSeg = async (oldName) => {
     const newName = prompt('Rename Presentation:', oldName)?.trim();
     if (!newName || newName === oldName) return;
-    const key = ctx.modKey || sessionStorage.getItem('vsk-pulse-mod-key') || 'vsk2026';
+    const key = ctx.modKey || sessionStorage.getItem('vsk-pulse-mod-key') || '';
     try {
       const res = await fetch(`/api/pulse/sessions/${encodeURIComponent(ctx.snap.code)}/segments/rename`, {
         method: 'POST',
@@ -532,7 +532,7 @@ export function bindStudio(root, ctx) {
 
   const deleteSeg = async (name) => {
     if (!confirm(`Delete "${name}" and all its slides?`)) return;
-    const key = ctx.modKey || sessionStorage.getItem('vsk-pulse-mod-key') || 'vsk2026';
+    const key = ctx.modKey || sessionStorage.getItem('vsk-pulse-mod-key') || '';
     try {
       const res = await fetch(`/api/pulse/sessions/${encodeURIComponent(ctx.snap.code)}/segments/delete`, {
         method: 'POST',
@@ -561,7 +561,7 @@ export function bindStudio(root, ctx) {
       const swapIdx = idx + dir;
       if (swapIdx < 0 || swapIdx >= segs.length) return;
       [segs[idx], segs[swapIdx]] = [segs[swapIdx], segs[idx]];
-      const key = ctx.modKey || sessionStorage.getItem('vsk-pulse-mod-key') || 'vsk2026';
+      const key = ctx.modKey || sessionStorage.getItem('vsk-pulse-mod-key') || '';
       const res = await fetch(`/api/pulse/sessions/${encodeURIComponent(ctx.snap.code)}/segments/reorder`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Moderator-Key': key },
@@ -577,7 +577,7 @@ export function bindStudio(root, ctx) {
 
   root.querySelector('#pulse-save-consent')?.addEventListener('click', async () => {
     const txt = root.querySelector('#pulse-consent-text')?.value?.trim() || '';
-    const key = ctx.modKey || sessionStorage.getItem('vsk-pulse-mod-key') || 'vsk2026';
+    const key = ctx.modKey || sessionStorage.getItem('vsk-pulse-mod-key') || '';
     const res = await fetch(`/api/pulse/sessions/${encodeURIComponent(ctx.snap.code)}/control`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Moderator-Key': key },
@@ -628,7 +628,7 @@ export function bindStudio(root, ctx) {
       const fileEl = root.querySelector('#imp-file');
       const rawTxt = root.querySelector('#imp-raw')?.value.trim() || '';
       const replaceExisting = Boolean(root.querySelector('#imp-replace')?.checked);
-      const key = ctx.modKey || sessionStorage.getItem('vsk-pulse-mod-key') || 'vsk2026';
+      const key = ctx.modKey || sessionStorage.getItem('vsk-pulse-mod-key') || '';
       try {
         let res;
         if (fileEl?.files?.length) {
@@ -761,7 +761,7 @@ export function bindStudio(root, ctx) {
     const nextTitle = prompt('Rename Pulse Session:', ctx.snap?.title || '')?.trim();
     if (!nextTitle) return;
     try {
-      const key = ctx.modKey || sessionStorage.getItem('vsk-pulse-mod-key') || 'vsk2026';
+      const key = ctx.modKey || sessionStorage.getItem('vsk-pulse-mod-key') || '';
       const res = await fetch(`/api/pulse/sessions/${encodeURIComponent(ctx.snap.code)}/rename`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Moderator-Key': key },

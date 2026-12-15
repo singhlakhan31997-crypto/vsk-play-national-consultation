@@ -75,7 +75,7 @@ function renderHub() {
 
 // ── 1. Moderator Console (Create + Live Control Centre) ───────────────────────
 async function runModerator(initialCode) {
-  let modKey = localStorage.getItem('rt2_mod_key') || 'vsk2026';
+  let modKey = localStorage.getItem('rt2_mod_key') || '';
   let seed = await api('/api/rt2/seed');
   let masterData = await api('/api/rt2/master-groups');
   let masterGroups = masterData.groups || [];

@@ -23,7 +23,7 @@ export function renderRtDesk({ modKey, sessions, code, snap, connected, timeLeft
           <h2 style="margin:0 0 8px">Moderator Desk Sign-In</h2>
           <p style="color:var(--ink-soft);margin:0 0 16px;font-size:14px">Enter the unified VSK PLAY Moderator Key to run Roundtable sessions.</p>
           <form id="rt-mod-login" style="display:grid;gap:12px">
-            <input class="input" id="rt-mod-key" type="password" placeholder="Moderator Key (vsk2026)" required>
+            <input class="input" id="rt-mod-key" type="password" placeholder="Enter Moderator Key" required>
             <button class="btn btn-sun btn-lg" type="submit">Unlock Desk →</button>
           </form>
         </div>
