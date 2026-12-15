@@ -82,12 +82,13 @@ def _render_pdf_to_pngs(pdf_path: Path, out_dir: Path, url_prefix: str, ver: int
     urls: list[str] = []
     doc = fitz.open(str(pdf_path))
     try:
-        mat = fitz.Matrix(1.6, 1.6)
         for i, page in enumerate(doc, 1):
-            pix = page.get_pixmap(matrix=mat, alpha=False)
+            # Target >=2400px width for razor-sharp 1080p/4K auditorium LED display
+            zoom = max(2.5, min(4.0, 2400.0 / max(1.0, float(page.rect.width))))
+            pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
             im = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
             fname = f"slide_{i:02d}.webp"
-            im.save(str(out_dir / fname), format="WEBP", quality=86, method=4)
+            im.save(str(out_dir / fname), format="WEBP", quality=94, method=4)
             urls.append(f"{url_prefix}/{fname}?v={ver}")
     finally:
         doc.close()
