@@ -188,7 +188,8 @@ export function createMosaicController(root, ctx) {
     if (n === 1) return 'few_1';
     if (n === 2) return 'few_2';
     if (n === 3) return 'few_3';
-    let rows = n <= 6 ? 2 : 3;
+    if (n <= 8 && cfg.layoutMode === 'auto') return 'few_grid';
+    let rows = n <= 15 ? 2 : 3;
     if (cfg.layoutMode === 'lanes_1') rows = 1;
     else if (cfg.layoutMode === 'lanes_2') rows = 2;
     else if (cfg.layoutMode === 'lanes_3') rows = 3;
@@ -322,10 +323,13 @@ export function createMosaicController(root, ctx) {
     if (nextKind.startsWith('few_')) {
       viewportEl.classList.add('few');
       if (nextKind === 'few_1') viewportEl.classList.add('single');
-      pledges.slice(0, 3).forEach((p, idx) => {
+      if (nextKind === 'few_grid') viewportEl.classList.add('grid');
+      const limit = nextKind === 'few_grid' ? 8 : 3;
+      const fSize = nextKind === 'few_grid' ? 20 : 24;
+      pledges.slice(0, limit).forEach((p, idx) => {
         const el = document.createElement('div');
         el.className = `pl-wall-tile ${nextColorClass(idx)}`;
-        el.innerHTML = tileInnerHtml(p, 24, cfg, ' ');
+        el.innerHTML = tileInnerHtml(p, fSize, cfg, ' ');
         viewportEl.appendChild(el);
         markShown(p);
       });
@@ -523,7 +527,7 @@ export function createMosaicController(root, ctx) {
       prevCfg.showState !== cfg.showState ||
       prevCfg.typographyScale !== cfg.typographyScale;
 
-    if (targetKind !== layoutKind || pledges.length <= 3) {
+    if (targetKind !== layoutKind || pledges.length <= 8) {
       rebuildStage();
     } else if (metaChanged) {
       for (const lane of lanes) {
@@ -555,7 +559,7 @@ export function createMosaicController(root, ctx) {
           if (tEl) tEl.textContent = String(pledges.length);
           const eEl = root.querySelector('#pl-qr-entities');
           if (eEl) eEl.textContent = String(new Set(pledges.map((p) => p.entityId).filter(Boolean)).size);
-        } else if (pledges.length >= 4) {
+        } else if (pledges.length >= 9) {
           priorityQueue.unshift(pledge.id);
           updateHeader();
         } else {
