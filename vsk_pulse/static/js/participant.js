@@ -93,17 +93,17 @@ export function renderParticipant({ code, snap, meta, connected, local }) {
   const st = snap.state;
 
   const header = `
-    <div style="display:flex;justify-content:space-between;align-items:center;background:#FFFFFF;border:2.5px solid var(--line);border-radius:18px;box-shadow:0 4px 0 #D4DCF0;padding:8px 12px">
-      <div style="display:flex;align-items:center;gap:10px;min-width:0">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;max-width:100%;box-sizing:border-box;background:#FFFFFF;border:2.5px solid var(--line);border-radius:18px;box-shadow:0 4px 0 #D4DCF0;padding:8px 12px">
+      <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0">
         <div style="width:40px;height:40px;border-radius:12px;background:#EEF7D5;border:2px solid var(--ink);display:grid;place-items:center;flex-shrink:0">
           <img src="/static/assets/icons/ai_insights.webp" alt="AI & Insights" style="width:32px;height:32px;object-fit:contain">
         </div>
-        <div style="min-width:0">
+        <div style="min-width:0;flex:1">
           <strong style="font-family:var(--font-display);font-size:15px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(snap.me.displayName)}</strong>
-          <small style="color:var(--ink-soft);font-size:12px;font-weight:700">${escapeHtml(snap.me.stateUt || 'Delegate')} · ${escapeHtml(snap.code)}</small>
+          <small style="color:var(--ink-soft);font-size:12px;font-weight:700;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(snap.me.stateUt || 'Delegate')} · ${escapeHtml(snap.code)}</small>
         </div>
       </div>
-      <span class="badge ${connected ? 'badge-live' : 'badge-muted'}"><span class="dot-live ${connected ? '' : 'off'}"></span> ${connected ? 'Live' : 'Reconnecting'}</span>
+      <span class="badge ${connected ? 'badge-live' : 'badge-muted'}" style="flex-shrink:0;white-space:nowrap"><span class="dot-live ${connected ? '' : 'off'}"></span> ${connected ? 'Live' : 'Reconnecting'}</span>
     </div>
   `;
 

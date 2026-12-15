@@ -688,7 +688,9 @@ a { color: inherit; }
 }
 
 /* Participant Mobile Shell */
-.mobile-shell { max-width: 480px; margin: 0 auto; padding: 14px 16px 44px; display: grid; gap: 14px; }
+.mobile-shell { width: 100%; max-width: 480px; margin: 0 auto; padding: 14px 16px 44px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; box-sizing: border-box; }
+.mobile-shell > * { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.mobile-shell .panel { min-width: 0; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
 
 .choice-btn {
   width: 100%;

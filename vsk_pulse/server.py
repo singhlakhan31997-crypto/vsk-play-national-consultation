@@ -146,8 +146,7 @@ async def log_dpdp_consent(
 def sanitize_text(val: Any, max_len: int = 500) -> str:
     txt = unicodedata.normalize("NFC", str(val or ""))
     txt = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", txt)
-    txt = html.escape(txt.strip(), quote=False)
-    return txt[:max_len]
+    return txt.strip()[:max_len]
 
 
 def clean_csv_cell(val: Any) -> str:
