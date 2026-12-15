@@ -35,7 +35,7 @@ export function renderScreen({ snap, connected, timeLeft }) {
               <strong class="num">${snap.stats.participants}</strong>
             </div>
             <div class="kpi-box" style="min-width:160px">
-              <small>States / UTs / CABs Joined</small>
+              <small style="text-transform:none">States/UTs/CABs Joined</small>
               <strong class="num">${snap.stats.uniqueStates}</strong>
             </div>
           </div>
