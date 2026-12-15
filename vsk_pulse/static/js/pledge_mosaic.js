@@ -202,24 +202,32 @@ export function createMosaicController(root, ctx) {
     return `lanes_${rows}`;
   }
 
-  function getActiveVisibleIds() {
+  function normPledgeText(p) {
+    return (p?.pledgeText || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  }
+
+  function getActiveVisibleState() {
     const ids = new Set();
+    const texts = new Set();
     for (const lane of lanes) {
       for (const item of lane.items) {
         if (item.pledge?.id) ids.add(item.pledge.id);
+        const nt = normPledgeText(item.pledge);
+        if (nt) texts.add(nt);
       }
     }
-    return ids;
+    return { ids, texts };
   }
 
-  function pickNextPledge(excludeIds) {
+  function pickNextPledge(excludeIds, excludeTexts = new Set()) {
     if (!pledges.length) return null;
     while (priorityQueue.length) {
       const pid = priorityQueue.shift();
       const p = pledgeById.get(pid);
-      if (p && !excludeIds.has(p.id)) return p;
+      if (p && !excludeIds.has(p.id) && !excludeTexts.has(normPledgeText(p))) return p;
     }
-    let candidates = pledges.filter((p) => !excludeIds.has(p.id));
+    let candidates = pledges.filter((p) => !excludeIds.has(p.id) && !excludeTexts.has(normPledgeText(p)));
+    if (!candidates.length) candidates = pledges.filter((p) => !excludeIds.has(p.id));
     if (!candidates.length) candidates = pledges;
     candidates.sort((a, b) => {
       const ca = (a.displayCount || 0) + (localShownCounts.get(a.id) || 0);
@@ -347,6 +355,7 @@ export function createMosaicController(root, ctx) {
     const vh = viewportEl.clientHeight || (window.innerHeight - 130);
     const laneH = Math.max(110, Math.floor((vh - 12 * (rows - 1)) / rows));
     const usedIds = new Set();
+    const usedTexts = new Set();
 
     for (let r = 0; r < rows; r++) {
       const laneEl = document.createElement('div');
@@ -362,9 +371,11 @@ export function createMosaicController(root, ctx) {
       let guard = 0;
       while (guard < 16) {
         guard += 1;
-        const p = pickNextPledge(usedIds);
+        const p = pickNextPledge(usedIds, usedTexts);
         if (!p) break;
         usedIds.add(p.id);
+        const nt = normPledgeText(p);
+        if (nt) usedTexts.add(nt);
         const item = buildLaneTile(p, laneH, r + guard);
         if (dir > 0) {
           // Moving R -> L: lay out from left (-BUFFER) rightward across viewport
@@ -425,9 +436,11 @@ export function createMosaicController(root, ctx) {
               if (o !== item && o.x + o.width > maxRight) maxRight = o.x + o.width;
             }
             if (!Number.isFinite(maxRight)) maxRight = vw;
-            const activeIds = getActiveVisibleIds();
+            const { ids: activeIds, texts: activeTexts } = getActiveVisibleState();
             if (item.pledge?.id) activeIds.delete(item.pledge.id);
-            const nextP = pickNextPledge(activeIds);
+            const curTxt = normPledgeText(item.pledge);
+            if (curTxt) activeTexts.delete(curTxt);
+            const nextP = pickNextPledge(activeIds, activeTexts);
             if (nextP) {
               const m = measureTileMetrics(nextP, lane.height, cfg);
               item.pledge = nextP;
@@ -449,9 +462,11 @@ export function createMosaicController(root, ctx) {
               if (o !== item && o.x < minX) minX = o.x;
             }
             if (!Number.isFinite(minX)) minX = 0;
-            const activeIds = getActiveVisibleIds();
+            const { ids: activeIds, texts: activeTexts } = getActiveVisibleState();
             if (item.pledge?.id) activeIds.delete(item.pledge.id);
-            const nextP = pickNextPledge(activeIds);
+            const curTxt = normPledgeText(item.pledge);
+            if (curTxt) activeTexts.delete(curTxt);
+            const nextP = pickNextPledge(activeIds, activeTexts);
             if (nextP) {
               const m = measureTileMetrics(nextP, lane.height, cfg);
               item.pledge = nextP;
