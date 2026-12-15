@@ -27,14 +27,18 @@ function parseRoute() {
 const parsedRoute = parseRoute();
 const { route, code } = parsedRoute;
 
+function safeGet(kind, key) {
+  try { return (kind === 'session' ? sessionStorage : localStorage).getItem(key) || ''; } catch { return ''; }
+}
+
 const state = {
   meta: null,
-  modKey: sessionStorage.getItem('vsk-pulse-mod-key') || '',
+  modKey: safeGet('session', 'vsk-pulse-mod-key'),
   sessions: [],
   snap: null,
   client: null,
   connected: false,
-  participantId: code ? localStorage.getItem(`vsk-pulse-pid:${code}`) || '' : '',
+  participantId: code ? safeGet('local', `vsk-pulse-pid:${code}`) : '',
   local: { editingQ: null, previewQ: null, editingQid: null, draft: null },
   simState: { running: false, metrics: null },
   lastQId: '',

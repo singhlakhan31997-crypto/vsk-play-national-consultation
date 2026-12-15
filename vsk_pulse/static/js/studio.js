@@ -683,7 +683,8 @@ export function bindStudio(root, ctx) {
   });
 
   root.querySelectorAll('[data-q-preview]').forEach((b) => {
-    b.addEventListener('click', () => {
+    b.addEventListener('click', (ev) => {
+      ev.stopPropagation();
       const q = qs.find((x) => x.id === b.dataset.qPreview);
       if (q) { ctx.local.previewQ = q; ctx.rerender(); }
     });

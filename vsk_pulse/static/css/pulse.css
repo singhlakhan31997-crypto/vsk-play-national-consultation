@@ -315,16 +315,13 @@ a { color: inherit; }
   display: flex;
   gap: 4px;
   margin-top: 8px;
-  opacity: 0;
-  max-height: 0;
-  overflow: hidden;
-  transition: opacity 0.14s ease, max-height 0.14s ease;
+  opacity: 0.85;
+  transition: opacity 0.14s ease;
 }
 
 .slide-card:hover .slide-tools,
 .slide-card.selected .slide-tools {
   opacity: 1;
-  max-height: 40px;
 }
 
 /* Studio Center Stage */

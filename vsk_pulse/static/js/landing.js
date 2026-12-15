@@ -106,7 +106,7 @@ export function renderLanding(meta) {
             <p>Gamified 6A team challenges, interactive mini-games, and Suryapur district investigation rounds.</p>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
               <a class="btn btn-sun" href="${arcadeUrl}?view=host">Moderator Desk</a>
-              <a class="btn btn-ghost" href="#join-code-input" onclick="document.getElementById('join-code-input')?.focus();return false;">Join Game</a>
+              <a class="btn btn-ghost" href="#landing-code-input" onclick="const el=document.getElementById('landing-code-input');if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.focus();}return false;">Join Game</a>
             </div>
           </article>
         </div>
