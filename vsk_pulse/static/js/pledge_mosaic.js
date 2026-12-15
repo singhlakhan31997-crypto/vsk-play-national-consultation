@@ -182,17 +182,23 @@ export function createMosaicController(root, ctx) {
     pauseBadgeEl.style.display = snap?.paused ? 'inline' : 'none';
   }
 
+  function minCardsForLane() {
+    const vw = viewportEl.clientWidth || window.innerWidth || 1280;
+    return Math.max(6, Math.ceil((vw + BUFFER_PX * 2) / 280));
+  }
+
   function determineLayoutKind(n) {
     if (cfg.displayMode === 'qr') return 'empty';
     if (n <= 0) return 'empty';
     if (n === 1) return 'few_1';
     if (n === 2) return 'few_2';
     if (n === 3) return 'few_3';
-    if (n <= 8 && cfg.layoutMode === 'auto') return 'few_grid';
-    let rows = n <= 15 ? 2 : 3;
+    const perLane = minCardsForLane();
+    if (n < perLane * 2 && cfg.layoutMode === 'auto') return 'few_grid';
+    let rows = n < perLane * 3 ? 2 : 3;
     if (cfg.layoutMode === 'lanes_1') rows = 1;
-    else if (cfg.layoutMode === 'lanes_2') rows = 2;
-    else if (cfg.layoutMode === 'lanes_3') rows = 3;
+    else if (cfg.layoutMode === 'lanes_2') rows = n >= perLane * 2 ? 2 : 1;
+    else if (cfg.layoutMode === 'lanes_3') rows = n >= perLane * 3 ? 3 : (n >= perLane * 2 ? 2 : 1);
     return `lanes_${rows}`;
   }
 
@@ -324,8 +330,8 @@ export function createMosaicController(root, ctx) {
       viewportEl.classList.add('few');
       if (nextKind === 'few_1') viewportEl.classList.add('single');
       if (nextKind === 'few_grid') viewportEl.classList.add('grid');
-      const limit = nextKind === 'few_grid' ? 8 : 3;
-      const fSize = nextKind === 'few_grid' ? 20 : 24;
+      const limit = nextKind === 'few_grid' ? pledges.length : 3;
+      const fSize = nextKind === 'few_grid' ? (pledges.length > 10 ? 17 : 20) : 24;
       pledges.slice(0, limit).forEach((p, idx) => {
         const el = document.createElement('div');
         el.className = `pl-wall-tile ${nextColorClass(idx)}`;
@@ -526,7 +532,7 @@ export function createMosaicController(root, ctx) {
       prevCfg.showState !== cfg.showState ||
       prevCfg.typographyScale !== cfg.typographyScale;
 
-    if (targetKind !== layoutKind || pledges.length <= 8) {
+    if (targetKind !== layoutKind || targetKind.startsWith('few_')) {
       rebuildStage();
     } else if (metaChanged) {
       for (const lane of lanes) {
@@ -558,7 +564,7 @@ export function createMosaicController(root, ctx) {
           if (tEl) tEl.textContent = String(pledges.length);
           const eEl = root.querySelector('#pl-qr-entities');
           if (eEl) eEl.textContent = String(new Set(pledges.map((p) => p.entityId).filter(Boolean)).size);
-        } else if (pledges.length >= 9) {
+        } else if (!layoutKind.startsWith('few_') && layoutKind !== 'empty') {
           priorityQueue.unshift(pledge.id);
           updateHeader();
         } else {
