@@ -1039,7 +1039,8 @@ async function runParticipant(code) {
 
   async function flushOfflineQueue() {
     const qKey = `rt2_q_${code}`;
-    const queue = JSON.parse(localStorage.getItem(qKey) || '[]');
+    let queue = [];
+    try { queue = JSON.parse(lsGet(qKey) || '[]'); } catch { queue = []; }
     if (!queue.length || !token) return;
     const rem = [];
     for (const item of queue) {
@@ -1053,7 +1054,7 @@ async function runParticipant(code) {
         rem.push(item);
       }
     }
-    localStorage.setItem(qKey, JSON.stringify(rem));
+    lsSet(qKey, JSON.stringify(rem));
   }
 
   let lastActivePresGroup = 0;
@@ -1200,7 +1201,7 @@ async function runParticipant(code) {
           body: JSON.stringify({ participantId: document.getElementById('pt-resume-id').value }),
         });
         token = res.token;
-        localStorage.setItem(tokKey, token);
+        lsSet(tokKey, token);
         toast('Session resumed!');
         refresh();
       } catch (err) { toast(err.message); }
@@ -1238,8 +1239,12 @@ async function runParticipant(code) {
   function renderQuestions() {
     const s = state.session;
     const g = state.group;
-    const qs = g.questions || [];
+    const qs = (g && g.questions) || [];
     const q = qs[qIdx] || qs[0];
+    if (!q) {
+      APP.innerHTML = `${topbar(`GROUP 0${g?.groupNumber || 1}`, `<span class="pill pill-live">${esc(state.participant.entityName)}</span>`)}<main class="rt2-mobile-wrap"><div class="card" style="text-align:center"><h3>Waiting for Questions</h3><p style="color:var(--ink-soft)">Questions for this working group are being prepared.</p></div></main>`;
+      return;
+    }
     const mySuggs = state.suggestions || [];
     const qSuggs = mySuggs.filter((x) => x.question_id === q.id);
     const existingAns = qSuggs[0] || null;
@@ -1565,9 +1570,10 @@ async function runParticipant(code) {
           return;
         }
         const qKey = `rt2_q_${code}`;
-        const queue = JSON.parse(localStorage.getItem(qKey) || '[]');
+        let queue = [];
+        try { queue = JSON.parse(lsGet(qKey) || '[]'); } catch { queue = []; }
         queue.push(payload);
-        localStorage.setItem(qKey, JSON.stringify(queue));
+        lsSet(qKey, JSON.stringify(queue));
         toast('Offline: saved locally & will sync on reconnect');
       }
     };
