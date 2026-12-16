@@ -46,42 +46,37 @@
         {
           "id": "g1_q1",
           "order": 1,
-          "prompt": "Which attendance indicators matter most?",
-          "subquestions": [
-            "Daily attendance?",
-            "Chronic absenteeism?",
-            "Seasonal dropouts?",
-            "Teacher attendance?"
-          ]
+          "prompt": "What key attendance indicators should be integrated into the VSK dashboard to effectively monitor student and teacher attendance patterns at school, block, district and State/UT levels?",
+          "subquestions": []
         },
         {
           "id": "g1_q2",
           "order": 2,
-          "prompt": "How can attendance data be used as an early warning mechanism?",
+          "prompt": "How can VSK data be used to identify students with irregular attendance, chronic absenteeism and potential dropout risks?",
           "subquestions": []
         },
         {
           "id": "g1_q3",
           "order": 3,
-          "prompt": "Which students should be automatically flagged for intervention?",
+          "prompt": "What data-driven parameters and thresholds should be considered for developing an Attendance Risk Prediction Model to identify students at risk of dropping out?",
           "subquestions": []
         },
         {
           "id": "g1_q4",
           "order": 4,
-          "prompt": "Can RVSK create a National Attendance Risk Index?",
+          "prompt": "How can attendance data be correlated with other indicators, such as academic performance, student demographics, school infrastructure and teacher attendance, to identify the underlying causes of absenteeism?",
           "subquestions": []
         },
         {
           "id": "g1_q5",
           "order": 5,
-          "prompt": "What interventions have produced measurable improvements?",
+          "prompt": "What mechanisms can be established through VSK for generating automated alerts and triggering timely interventions by teachers, school heads and district officials in cases of prolonged or irregular student absence?",
           "subquestions": []
         },
         {
           "id": "g1_q6",
           "order": 6,
-          "prompt": "Shifting / jumping analysis (Govt to Pvt schools and its vice-versa)",
+          "prompt": "What successful practices and innovative interventions adopted by States/UTs for attendance monitoring, reducing absenteeism and preventing dropouts can be integrated into a common VSK framework?",
           "subquestions": []
         }
       ],
@@ -140,48 +135,79 @@
         {
           "id": "g2_q1",
           "order": 1,
-          "prompt": "What decisions are taken daily, weekly and monthly by:",
-          "subquestions": [
-            "Headmasters",
-            "BEOs",
-            "DEOs",
-            "State officials"
-          ]
+          "prompt": "Does the State/UT have its own Enterprise Resource Planning (ERP) solution for school administration, or does it primarily rely on UDISE+ for administrative data management?",
+          "subquestions": []
         },
         {
           "id": "g2_q2",
           "order": 2,
-          "prompt": "Which processes are still manual?",
+          "prompt": "What main challenges do State/UT face in timely submission of data?",
           "subquestions": []
         },
         {
           "id": "g2_q3",
           "order": 3,
-          "prompt": "Which administrative bottlenecks can data help solve?",
+          "prompt": "What main challenges do schools face during data collection and submission?",
           "subquestions": []
         },
         {
           "id": "g2_q4",
           "order": 4,
-          "prompt": "What should every District Collector see on a dashboard?",
+          "prompt": "How are roles and responsibilities defined to ensure data accuracy?",
           "subquestions": []
         },
         {
           "id": "g2_q5",
           "order": 5,
-          "prompt": "How can VSK reduce reporting burden?",
+          "prompt": "What innovative practices have States/UTs adopted to improve data quality?",
           "subquestions": []
         },
         {
           "id": "g2_q6",
           "order": 6,
-          "prompt": "Dependencies on UDISE+",
+          "prompt": "How can UDISE+ be integrated with other portals to avoid duplication?",
           "subquestions": []
         },
         {
           "id": "g2_q7",
           "order": 7,
-          "prompt": "Overlapping areas of state, UT and central schemes.",
+          "prompt": "How can VSK reduce duplication of reporting across different systems?",
+          "subquestions": []
+        },
+        {
+          "id": "g2_q8",
+          "order": 8,
+          "prompt": "What measures are taken to ensure data security and privacy?",
+          "subquestions": []
+        },
+        {
+          "id": "g2_q9",
+          "order": 9,
+          "prompt": "What mechanisms can help share best practices across State/UT?",
+          "subquestions": []
+        },
+        {
+          "id": "g2_q10",
+          "order": 10,
+          "prompt": "What are the most common decisions taken by State/UT, District and Block officials that require reliable data?",
+          "subquestions": []
+        },
+        {
+          "id": "g2_q11",
+          "order": 11,
+          "prompt": "Can UDISE+ data be used to develop a school infrastructure gap index to identify schools needing priority intervention?",
+          "subquestions": []
+        },
+        {
+          "id": "g2_q12",
+          "order": 12,
+          "prompt": "How can enrolment, transition, and retention data be analysed to identify students at risk of dropping out?",
+          "subquestions": []
+        },
+        {
+          "id": "g2_q13",
+          "order": 13,
+          "prompt": "How can UDISE+ evolve from a data collection system to an effective decision-support tool for evidence-based educational planning?",
           "subquestions": []
         }
       ],
@@ -230,37 +256,43 @@
         {
           "id": "g3_q1",
           "order": 1,
-          "prompt": "1. How are states implementing the SQAAF framework for school accreditation?",
+          "prompt": "What is the status of accreditation related initiatives in the State/UT?",
           "subquestions": []
         },
         {
           "id": "g3_q2",
           "order": 2,
-          "prompt": "2. What roles and mechanisms are established through the School Standards Authority at the state level?",
+          "prompt": "What should be the appropriate frequency of school accreditation and reassessment across States/UTs?",
           "subquestions": []
         },
         {
           "id": "g3_q3",
           "order": 3,
-          "prompt": "3. How are states adapting accreditation processes to their specific geographical, infrastructural and educational contexts?",
+          "prompt": "What should be the minimum common indicators for assessing school quality across all States/UTs?",
           "subquestions": []
         },
         {
           "id": "g3_q4",
           "order": 4,
-          "prompt": "4. How can states address challenges such as low internet connectivity in the North Eastern region while ensuring effective accreditation?",
+          "prompt": "What common accreditation process flows, or digital Systems are required for effective accreditation across States/UTs?",
           "subquestions": []
         },
         {
           "id": "g3_q5",
           "order": 5,
-          "prompt": "5. How can VSK support state-level monitoring, assessment and accreditation processes?",
+          "prompt": "What challenges are expected in implementing accreditation?",
           "subquestions": []
         },
         {
           "id": "g3_q6",
           "order": 6,
-          "prompt": "6. What institutional mechanisms are needed to ensure effective implementation, monitoring and continuous improvement of accreditation?",
+          "prompt": "How can smaller and geographically remote schools be effectively covered?",
+          "subquestions": []
+        },
+        {
+          "id": "g3_q7",
+          "order": 7,
+          "prompt": "How can VSK support monitoring of infrastructure, safety, learning environment and school performance?",
           "subquestions": []
         }
       ],
@@ -305,25 +337,49 @@
         {
           "id": "g4_q1",
           "order": 1,
-          "prompt": "Which indicators best identify learning gaps? How do we connect DIKSHA usage to learning outcomes?",
+          "prompt": "How does the state define adaptive learning, and which platform or approach does it rely on?",
           "subquestions": []
         },
         {
           "id": "g4_q2",
           "order": 2,
-          "prompt": "How can teachers use VSK insights in classrooms?",
+          "prompt": "Does the state have an order, scheme, or PAB-approved activity on adaptive or personalized learning? Which grades and subjects?",
           "subquestions": []
         },
         {
           "id": "g4_q3",
           "order": 3,
-          "prompt": "What interventions should be triggered automatically?",
+          "prompt": "Which digital platforms or content are used for personalized or adaptive learning (DIKSHA, vendor tools, state apps)? What device, connectivity, and user-adoption levels limit student-level digital learning in government schools?",
           "subquestions": []
         },
         {
           "id": "g4_q4",
           "order": 4,
-          "prompt": "How can actual learning improvement be distinguished from platform usage?\nHow can equal learning opportunities be ensured from students with limited digital access?",
+          "prompt": "What usage data comes back to the state (logins, time spent, questions attempted, mastery)? At what level (student, school, district)?",
+          "subquestions": []
+        },
+        {
+          "id": "g4_q5",
+          "order": 5,
+          "prompt": "Are results recorded at the student and competency level, or only as school or district averages?",
+          "subquestions": []
+        },
+        {
+          "id": "g4_q6",
+          "order": 6,
+          "prompt": "Which state outcomes (NIPUN targets, PARAKH, board results) is meant to improve?",
+          "subquestions": []
+        },
+        {
+          "id": "g4_q7",
+          "order": 7,
+          "prompt": "Is the platform data integrated into VSK, and through what route (API, file upload, manual)? Who owns the integration?",
+          "subquestions": []
+        },
+        {
+          "id": "g4_q8",
+          "order": 8,
+          "prompt": "Is learning content mapped to competencies, so a student's weak area can be matched to remedial content?",
           "subquestions": []
         }
       ],
@@ -375,43 +431,37 @@
         {
           "id": "g5_q1",
           "order": 1,
-          "prompt": "What types of Assessments ( Summative, Formative, PATs, PRS etc.) are being conducted across the states/UTs and what is their frequency ?",
+          "prompt": "What types of assessments are conducted in the State/UT, and to what extent are they digitised or managed through dedicated digital platforms?",
           "subquestions": []
         },
         {
           "id": "g5_q2",
           "order": 2,
-          "prompt": "Are the assessments aligned with the NCF and NIPUN BHARAT learning outcomes ?",
+          "prompt": "Which key grade-wise, subject-wise and competency wise assessment indicators should be integrated into the VSK dashboard to identify learning gaps and monitor student learning outcomes across different administrative levels of States/UTs?",
           "subquestions": []
         },
         {
           "id": "g5_q3",
           "order": 3,
-          "prompt": "Are the assessments ( grade/subject wise) being conducted digitized, and which platforms are being used ?",
+          "prompt": "How can VSKs translate assessment data into actionable insights that enable teachers to undertake targeted remedial interventions, help students improve their learning and support administrators in monitoring academic progress?",
           "subquestions": []
         },
         {
           "id": "g5_q4",
           "order": 4,
-          "prompt": "Which assessment data is readily available to feed into RVSK via an API?",
+          "prompt": "How can assessment analytics generate through VSKs support evidence-based academic planning, policy formulation and resource allocation at State/UT level?",
           "subquestions": []
         },
         {
           "id": "g5_q5",
           "order": 5,
-          "prompt": "What are the key challenges for integrating assessment data with RVSK?",
+          "prompt": "How are assessment results being communicated to teachers, schools, parents, and administrators for informed decision-making?",
           "subquestions": []
         },
         {
           "id": "g5_q6",
           "order": 6,
-          "prompt": "What should District and State officials see from assessment data?",
-          "subquestions": []
-        },
-        {
-          "id": "g5_q7",
-          "order": 7,
-          "prompt": "How can assessment data help teachers?",
+          "prompt": "What are the major technical or administrative challenges faced by the State/UT in integrating assessment data with VSK/RVSK?",
           "subquestions": []
         }
       ],
@@ -456,37 +506,37 @@
         {
           "id": "g6_q1",
           "order": 1,
-          "prompt": "Which AI use cases should be prioritised nationally?",
+          "prompt": "What AI-based initiatives are currently being used in your State/UT? How have they helped improve school education or administration?",
           "subquestions": []
         },
         {
           "id": "g6_q2",
           "order": 2,
-          "prompt": "How can AI support:",
-          "subquestions": [
-            "Students",
-            "Teachers",
-            "Headmasters",
-            "Administrators",
-            "Policymakers"
-          ]
+          "prompt": "How can AI make the daily work of teachers, school heads and education officials easier, particularly in preparing reports, lesson plans, assessments and managing school activities?",
+          "subquestions": []
         },
         {
           "id": "g6_q3",
           "order": 3,
-          "prompt": "Which decisions should remain human-led?",
+          "prompt": "How can AI help identify students with low attendance or learning gaps, improve data accuracy and suggest timely actions through VSK?",
           "subquestions": []
         },
         {
           "id": "g6_q4",
           "order": 4,
-          "prompt": "How should AI be governed in school education?",
+          "prompt": "How can AI tools such as chatbots, voice assistants and smart dashboards help teachers, parents and education officials, especially in regional languages and areas with limited internet connectivity?",
           "subquestions": []
         },
         {
           "id": "g6_q5",
           "order": 5,
-          "prompt": "What data readiness is required for AI adoption?",
+          "prompt": "What are the main challenges your State/UT faces in adopting AI, such as data availability, infrastructure, technical skills and data privacy? What support would be helpful from MoE, NCERT and RVSK?",
+          "subquestions": []
+        },
+        {
+          "id": "g6_q6",
+          "order": 6,
+          "prompt": "What are three simple and practical AI initiatives that your State/UT would like to introduce through VSK in the next 6–12 months? What support would be needed to implement them?",
           "subquestions": []
         }
       ],
