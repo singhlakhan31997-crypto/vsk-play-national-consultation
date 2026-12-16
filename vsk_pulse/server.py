@@ -54,7 +54,6 @@ LOGGER = logging.getLogger(__name__)
 STATES_UTS = sorted([
     "Andaman & Nicobar Islands", "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar",
     "Central Board of Secondary Education (CBSE)",
-    "Central Institute of Educational Technology (CIET)",
     "Chandigarh", "Chhattisgarh", "Dadra & Nagar Haveli and Daman & Diu", "Delhi", "Goa",
     "Gujarat", "Haryana", "Himachal Pradesh", "Jammu & Kashmir", "Jharkhand", "Karnataka",
     "Kendriya Vidyalaya Sangathan (KVS)", "Kerala", "Ladakh", "Lakshadweep",

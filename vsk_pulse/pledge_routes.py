@@ -27,7 +27,6 @@ AUTONOMOUS_ENTITIES = [
     ("NIOS", "National Institute of Open Schooling (NIOS)", "autonomous_body"),
     ("NCERT", "National Council of Educational Research & Training (NCERT)", "institution"),
     ("NCTE", "National Council for Teacher Education (NCTE)", "autonomous_body"),
-    ("CIET", "Central Institute of Educational Technology (CIET)", "institution"),
 ]
 
 
