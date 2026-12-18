@@ -5,6 +5,7 @@ import { renderPledgeModerator, bindPledgeModerator } from './pledge_moderator.j
 
 const root = document.getElementById('pledge-app');
 const toastRoot = document.getElementById('pledge-toast');
+let lastMobileSig = '';
 
 function toast(msg) {
   if (!toastRoot) return;
@@ -95,7 +96,16 @@ async function refreshState() {
     if (mode === 'display') {
       if (!mosaicCtrl) mosaicCtrl = createMosaicController(root, ctx);
       await mosaicCtrl.onSnapshot(snap);
+    } else if (mode !== 'moderator' && document.getElementById('pl-submit-form')) {
+      const wc = snap.session?.wallConfig || {};
+      const msig = JSON.stringify([snap.session?.status, wc.collectName, wc.consentEnabled, wc.consentText, wc.maxChars, ctx.local.submittedSuccess]);
+      if (msig !== lastMobileSig) {
+        lastMobileSig = msig;
+        render();
+      }
     } else {
+      const wc = snap.session?.wallConfig || {};
+      lastMobileSig = JSON.stringify([snap.session?.status, wc.collectName, wc.consentEnabled, wc.consentText, wc.maxChars, ctx.local.submittedSuccess]);
       render();
     }
   } catch {

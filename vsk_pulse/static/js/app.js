@@ -92,16 +92,24 @@ function handleState(snap) {
     return;
   }
 
-  const sig = JSON.stringify({
-    st: snap.state,
-    q: snap.activeQuestion,
-    res: snap.results,
-    ai: snap.aiReport,
-    me: snap.me,
-    mr: snap.myResponse,
-    stats: snap.stats,
-    qs: (snap.questions || []).map((x) => `${x.id}:${x.prompt}:${x.segment}`).join('|'),
-  });
+  const sig = route === 'join'
+    ? JSON.stringify({
+        st: snap.state,
+        q: snap.activeQuestion,
+        me: snap.me,
+        mr: snap.myResponse,
+        settings: snap.settings,
+      })
+    : JSON.stringify({
+        st: snap.state,
+        q: snap.activeQuestion,
+        res: snap.results,
+        ai: snap.aiReport,
+        me: snap.me,
+        mr: snap.myResponse,
+        stats: snap.stats,
+        qs: (snap.questions || []).map((x) => `${x.id}:${x.prompt}:${x.segment}`).join('|'),
+      });
   if (sig !== state.lastSig) {
     state.lastSig = sig;
     render();

@@ -1063,6 +1063,7 @@ async function runParticipant(code) {
 
   let lastActivePresGroup = 0;
   let lastDisplayMode = '';
+  let lastJoinSig = '';
 
   let lastCtrlAt = 0;
   let wsRefreshTimer = null;
@@ -1096,7 +1097,12 @@ async function runParticipant(code) {
     const isTypingSugg = activeEl && activeEl.id === 'pt-sugg-in';
 
     if (!state.participant) {
-      if (!isTypingJoin || !document.getElementById('pt-join-form')) renderJoin();
+      const s = state.session || {};
+      const joinSig = JSON.stringify([s.title, s.collectName, s.collectDesignation, s.consentEnabled, s.consentText]);
+      if (!document.getElementById('pt-join-form') || joinSig !== lastJoinSig) {
+        lastJoinSig = joinSig;
+        renderJoin();
+      }
     } else if (viewMode === 'presentation' && hasPubPres) {
       renderPresentation();
     } else if (viewMode === 'auto' && curDisplayMode === 'presentation' && hasPubPres) {
