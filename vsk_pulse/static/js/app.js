@@ -93,13 +93,15 @@ function handleState(snap) {
   }
 
   const sig = route === 'join'
-    ? JSON.stringify({
-        st: snap.state,
-        q: snap.activeQuestion,
-        me: snap.me,
-        mr: snap.myResponse,
-        settings: snap.settings,
-      })
+    ? (!snap.me
+        ? JSON.stringify({ me: null, settings: snap.settings })
+        : JSON.stringify({
+            st: snap.state,
+            q: snap.activeQuestion,
+            me: snap.me,
+            mr: snap.myResponse,
+            settings: snap.settings,
+          }))
     : JSON.stringify({
         st: snap.state,
         q: snap.activeQuestion,
